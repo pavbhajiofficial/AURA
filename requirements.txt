@@ -1,0 +1,9 @@
+numpy
+pandas
+mne
+PyWavelets
+torch
+scikit-learn
+mealpy
+matplotlib
+joblib

@@ -1,0 +1,81 @@
+"""
+optimization/onset_latency.py
+
+Measures a clinically meaningful metric accuracy alone doesn't capture:
+how many seconds after a seizure actually starts does the system first
+flag it? This needs predictions IN TIME ORDER on a continuous recording
+-- not a shuffled train/test split -- so it evaluates on one full file
+at a time, sequentially, exactly as a wearable would run in real life.
+"""
+
+import numpy as np
+import torch
+
+
+def get_ordered_predictions(model, X_seq_ordered):
+    """
+    X_seq_ordered: windows from ONE recording, in original time order
+    (not shuffled). Returns predicted class per window, same order.
+    """
+    with torch.no_grad():
+        logits = model(torch.tensor(X_seq_ordered, dtype=torch.float32))
+        preds = logits.argmax(dim=1).numpy()
+    return preds
+
+
+def compute_onset_latency(preds, window_sec, seizure_intervals, seizure_class=1):
+    """
+    preds: array of predicted classes, one per window, IN TIME ORDER
+    window_sec: window length used when building these windows
+    seizure_intervals: [(start_sec, end_sec), ...] from the summary file
+    seizure_class: which predicted label counts as "seizure detected"
+
+    Returns a list of latencies in seconds, one per seizure in this
+    recording. A missed seizure (never flagged during its own interval)
+    is recorded as None.
+    """
+    latencies = []
+    for (onset, offset) in seizure_intervals:
+        detected_at = None
+        for i, pred in enumerate(preds):
+            window_start = i * window_sec
+            if window_start < onset:
+                continue
+            if window_start > offset:
+                break
+            if pred == seizure_class:
+                detected_at = window_start
+                break
+        latencies.append(detected_at - onset if detected_at is not None else None)
+    return latencies
+
+
+def summarize_latencies(all_latencies):
+    """all_latencies: flat list across every seizure/recording tested."""
+    detected = [l for l in all_latencies if l is not None]
+    missed = len(all_latencies) - len(detected)
+
+    print(f"Seizures evaluated: {len(all_latencies)}")
+    print(f"Detected: {len(detected)}  |  Missed entirely: {missed}")
+    result = {
+        "n_seizures": len(all_latencies),
+        "n_detected": len(detected),
+        "n_missed": missed,
+        "median_latency": None,
+        "mean_latency": None,
+        "max_latency": None,
+    }
+    if detected:
+        result["median_latency"] = float(np.median(detected))
+        result["mean_latency"] = float(np.mean(detected))
+        result["max_latency"] = float(np.max(detected))
+        print(f"Median onset-to-detection latency: {result['median_latency']:.1f} sec")
+        print(f"Mean onset-to-detection latency:   {result['mean_latency']:.1f} sec")
+        print(f"Worst-case (max) latency:           {result['max_latency']:.1f} sec")
+    return result
+
+
+if __name__ == "__main__":
+    print("Needs: a trained model, an ORDERED (not shuffled) sequence of windows")
+    print("from one recording, and that recording's seizure_intervals from")
+    print("windowing.parse_summary_file(). See run_advanced_metrics.py for full usage.")
