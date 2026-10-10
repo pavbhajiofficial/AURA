@@ -64,18 +64,6 @@ python optimization/gwo_tuning.py
 python optimization/ablation_table.py
 ```
 
-## 7. What "Week 1 done" looks like
-`run_pipeline.py` finishes without errors and prints a nonzero sensitivity
-for at least the Random Forest baseline. That's proof your features carry
-real signal — the actual finish line, not perfect accuracy.
-
-## 8. Git workflow — commit after every stage, not just at week's end
-```bash
-git add .
-git commit -m "Stage 1: baseline pipeline working"
-git push
-```
-
 ## Notes for whoever gets stuck
 - `windowing.py`'s summary-file parser assumes CHB-MIT's standard text
   format. If a specific file's timestamps don't parse, that's a known
