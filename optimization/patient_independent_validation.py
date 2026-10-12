@@ -22,11 +22,15 @@ from evaluation import evaluate
 from ablation_table import log_result
 
 
-def leave_one_patient_out(patient_data, hidden_size=32, epochs=20):
+def leave_one_patient_out(patient_data, hidden_size=32, epochs=20, device=None):
     """
     patient_data: {patient_id: (X, y)} from multi_patient.py
     Returns {patient_id: metrics} for each held-out result.
     """
+    if device is None:
+        device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    print(f"Executing LOPO validation on device: {device} ({torch.cuda.get_device_name(0) if device.type == 'cuda' else 'CPU'})")
+
     patient_ids = list(patient_data.keys())
     results = {}
 
@@ -41,10 +45,10 @@ def leave_one_patient_out(patient_data, hidden_size=32, epochs=20):
             print(f"Skipping {held_out}: not enough seizure examples in the remaining training data")
             continue
 
-        model, _, _ = train_fastgrnn(train_X, train_y, hidden_size=hidden_size, epochs=epochs)
+        model, _, _ = train_fastgrnn(train_X, train_y, hidden_size=hidden_size, epochs=epochs, device=device)
 
         with torch.no_grad():
-            preds = model(torch.tensor(test_X, dtype=torch.float32)).argmax(dim=1).numpy()
+            preds = model(torch.tensor(test_X, dtype=torch.float32, device=device)).argmax(dim=1).cpu().numpy()
 
         metrics = evaluate(test_y, preds, model_name=f"LOPO held-out: {held_out}")
         results[held_out] = metrics
