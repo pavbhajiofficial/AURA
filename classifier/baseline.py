@@ -27,13 +27,14 @@ def train_baseline(X, y):
         X, y, test_size=0.2, random_state=42, stratify=stratify
     )
 
-    clf = RandomForestClassifier(n_estimators=100, random_state=42)
+    clf = RandomForestClassifier(n_estimators=100, random_state=42, n_jobs=-1)
     clf.fit(X_train, y_train)
 
     return clf, X_test, y_test
 
 
 if __name__ == "__main__":
+    print("Running Baseline Random Forest (scikit-learn multi-thread CPU)")
     X, y = load_features()
     print(f"Loaded {X.shape[0]} windows, {int(y.sum())} seizure windows")
 
