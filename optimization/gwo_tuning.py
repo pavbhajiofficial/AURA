@@ -46,20 +46,22 @@ class FastGRNNClassifier(nn.Module):
 
     def forward(self, x):
         batch, seq_len, _ = x.shape
-        h = torch.zeros(batch, self.hidden_size)
+        h = torch.zeros(batch, self.hidden_size, device=x.device, dtype=x.dtype)
         for t in range(seq_len):
             h = self.cell(x[:, t, :], h)  # causal: only sees up to timestep t
         return self.fc(h)
 
 
-def train_and_get_error(hidden_size, X_train, y_train, X_val, y_val, epochs=10):
+def train_and_get_error(hidden_size, X_train, y_train, X_val, y_val, epochs=10, device=None):
     """Quick training run. Returns (1 - accuracy) and the trained model."""
-    model = FastGRNNClassifier(input_size=X_train.shape[2], hidden_size=hidden_size)
+    if device is None:
+        device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model = FastGRNNClassifier(input_size=X_train.shape[2], hidden_size=hidden_size).to(device)
     optimizer = torch.optim.Adam(model.parameters(), lr=0.001)
     loss_fn = nn.CrossEntropyLoss()
 
-    X_train_t = torch.tensor(X_train, dtype=torch.float32)
-    y_train_t = torch.tensor(y_train, dtype=torch.long)
+    X_train_t = torch.tensor(X_train, dtype=torch.float32, device=device)
+    y_train_t = torch.tensor(y_train, dtype=torch.long, device=device)
 
     for _ in range(epochs):
         optimizer.zero_grad()
@@ -69,14 +71,14 @@ def train_and_get_error(hidden_size, X_train, y_train, X_val, y_val, epochs=10):
         optimizer.step()
 
     with torch.no_grad():
-        X_val_t = torch.tensor(X_val, dtype=torch.float32)
-        preds = model(X_val_t).argmax(dim=1).numpy()
+        X_val_t = torch.tensor(X_val, dtype=torch.float32, device=device)
+        preds = model(X_val_t).argmax(dim=1).cpu().numpy()
     accuracy = (preds == y_val).mean()
     return 1 - accuracy, model
 
 
 def deployment_aware_fitness(solution, X_train, y_train, X_val, y_val, seq_len,
-                              alpha=0.6, beta=0.2, gamma=0.2):
+                              alpha=0.6, beta=0.2, gamma=0.2, device=None):
     """
     Combined objective:
         alpha * classification_error
@@ -89,7 +91,7 @@ def deployment_aware_fitness(solution, X_train, y_train, X_val, y_val, seq_len,
     """
     hidden_size = int(solution[0])
 
-    error, model = train_and_get_error(hidden_size, X_train, y_train, X_val, y_val)
+    error, model = train_and_get_error(hidden_size, X_train, y_train, X_val, y_val, device=device)
     memory = count_params(model)
     macs = estimate_macs(X_train.shape[2], hidden_size, seq_len)
 
@@ -102,9 +104,13 @@ def deployment_aware_fitness(solution, X_train, y_train, X_val, y_val, seq_len,
     return fitness
 
 
-def run_deployment_aware_gwo(X_train, y_train, X_val, y_val, seq_len, epoch=15, pop_size=8):
+def run_deployment_aware_gwo(X_train, y_train, X_val, y_val, seq_len, epoch=15, pop_size=8, device=None):
+    if device is None:
+        device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    print(f"Running GWO tuning on device: {device} ({torch.cuda.get_device_name(0) if device.type == 'cuda' else 'CPU'})")
+
     def fitness_wrapper(solution):
-        return deployment_aware_fitness(solution, X_train, y_train, X_val, y_val, seq_len)
+        return deployment_aware_fitness(solution, X_train, y_train, X_val, y_val, seq_len, device=device)
 
     problem = {
         "obj_func": fitness_wrapper,
