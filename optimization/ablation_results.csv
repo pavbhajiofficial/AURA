@@ -1,0 +1,7 @@
+configuration,accuracy,sensitivity,params,macs_estimate,notes
+DWT + Random Forest,1.0,1.0,N/A,N/A,Week 1 baseline
+DWT + LSTM,0.9888888888888889,0.0,4930,N/A,Week 2 basic RNN
+DWT + FastGRNN,0.9888888888888889,0.0,1284,N/A,Week 2/3 lightweight classifier
+Controlled baseline: DWT + LSTM,0.9888888888888889,0.0,4930,N/A,Same train/test split as FastGRNN row -- for fair comparison
+Controlled proposed: DWT + FastGRNN,0.9888888888888889,0.0,1284,N/A,Same train/test split as LSTM row -- for fair comparison
+FastGRNN + onset latency metric,N/A,N/A,N/A,N/A,"Median latency: None sec, missed: 1/1"
