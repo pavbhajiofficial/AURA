@@ -8,6 +8,7 @@ right after evaluating any model -- baseline or fancy.
 """
 
 import csv
+import numbers
 import os
 
 ABLATION_LOG_PATH = "optimization/ablation_results.csv"
