@@ -39,12 +39,15 @@ def load_recording(name, mean, std):
 
 
 def main():
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    print(f"Executing advanced metrics on device: {device} ({torch.cuda.get_device_name(0) if device.type == 'cuda' else 'CPU'})")
+
     X_train = np.load("data_pipeline/features_out/X_seq.npy")
     y_train = np.load("data_pipeline/features_out/y.npy")
     stats = np.load("data_pipeline/features_out/norm_stats.npz")
     mean, std = stats["mean"], stats["std"]
     print(f"Training windows: {len(y_train)} ({int(y_train.sum())} seizure)")
-    model, _, _ = train_fastgrnn(X_train, y_train)
+    model, _, _ = train_fastgrnn(X_train, y_train, device=device)
 
     tests = []
     for name in TEST_FILES:
@@ -57,7 +60,7 @@ def main():
 
     X_test_all = np.concatenate([t[1] for t in tests])
     y_test_all = np.concatenate([t[2] for t in tests])
-    probs = [get_seizure_probs(model, t[1]) for t in tests]
+    probs = [get_seizure_probs(model, t[1], device=device) for t in tests]
     preds = [(p >= THRESHOLD).astype(int) for p in probs]
 
     print("\n=== Held-out window-level metrics ===")
@@ -107,15 +110,15 @@ def main():
     y_val = np.concatenate([c[1] for c in calib])
 
     with torch.no_grad():
-        raw_probs = torch.softmax(model(torch.tensor(X_test_all, dtype=torch.float32)), dim=1).numpy()
+        raw_probs = torch.softmax(model(torch.tensor(X_test_all, dtype=torch.float32, device=device)), dim=1).cpu().numpy()
     ece_before = expected_calibration_error(
         raw_probs.max(axis=1), (raw_probs.argmax(axis=1) == y_test_all).astype(float))
 
     scaler = TemperatureScaler(model)
-    scaler.fit(X_val, y_val)
+    scaler.fit(X_val, y_val, device=device)
 
     with torch.no_grad():
-        cal_probs = torch.softmax(scaler(torch.tensor(X_test_all, dtype=torch.float32)), dim=1).numpy()
+        cal_probs = torch.softmax(scaler(torch.tensor(X_test_all, dtype=torch.float32, device=device)), dim=1).cpu().numpy()
     ece_after = expected_calibration_error(
         cal_probs.max(axis=1), (cal_probs.argmax(axis=1) == y_test_all).astype(float))
 
