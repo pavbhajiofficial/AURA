@@ -29,12 +29,18 @@ from evaluation import evaluate
 from ablation_table import log_result
 
 
-def train_model(model, X_train, y_train, epochs=200, lr=0.01, seed=0):
+def train_model(model, X_train, y_train, epochs=200, lr=0.01, seed=0, device=None):
+    if device is None:
+        device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     torch.manual_seed(seed)
+    if device.type == "cuda":
+        torch.cuda.manual_seed_all(seed)
+
+    model = model.to(device)
     optimizer = torch.optim.Adam(model.parameters(), lr=lr)
-    loss_fn = nn.CrossEntropyLoss(weight=balanced_class_weights(y_train))
-    X_train_t = torch.tensor(X_train, dtype=torch.float32)
-    y_train_t = torch.tensor(y_train, dtype=torch.long)
+    loss_fn = nn.CrossEntropyLoss(weight=balanced_class_weights(y_train, device=device))
+    X_train_t = torch.tensor(X_train, dtype=torch.float32, device=device)
+    y_train_t = torch.tensor(y_train, dtype=torch.long, device=device)
     for _ in range(epochs):
         optimizer.zero_grad()
         out = model(X_train_t)
@@ -45,6 +51,9 @@ def train_model(model, X_train, y_train, epochs=200, lr=0.01, seed=0):
 
 
 def main():
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    print(f"Executing baseline comparison on device: {device} ({torch.cuda.get_device_name(0) if device.type == 'cuda' else 'CPU'})")
+
     X = np.load("data_pipeline/features_out/X_seq.npy")
     y = np.load("data_pipeline/features_out/y.npy")
 
@@ -56,9 +65,9 @@ def main():
 
     print("=== Baseline: DWT + plain LSTM ===")
     baseline = SimpleRNN(input_size=X.shape[2], hidden_size=32)
-    baseline = train_model(baseline, X_train, y_train)
+    baseline = train_model(baseline, X_train, y_train, device=device)
     with torch.no_grad():
-        base_preds = baseline(torch.tensor(X_test, dtype=torch.float32)).argmax(dim=1).numpy()
+        base_preds = baseline(torch.tensor(X_test, dtype=torch.float32, device=device)).argmax(dim=1).cpu().numpy()
     base_metrics = evaluate(y_test, base_preds, model_name="Baseline: DWT + LSTM")
     base_params = sum(p.numel() for p in baseline.parameters())
     log_result("Controlled baseline: DWT + LSTM", base_metrics["accuracy"],
@@ -67,9 +76,9 @@ def main():
 
     print("\n=== Proposed: DWT + FastGRNN ===")
     proposed = FastGRNNClassifier(input_size=X.shape[2], hidden_size=32)
-    proposed = train_model(proposed, X_train, y_train)
+    proposed = train_model(proposed, X_train, y_train, device=device)
     with torch.no_grad():
-        prop_preds = proposed(torch.tensor(X_test, dtype=torch.float32)).argmax(dim=1).numpy()
+        prop_preds = proposed(torch.tensor(X_test, dtype=torch.float32, device=device)).argmax(dim=1).cpu().numpy()
     prop_metrics = evaluate(y_test, prop_preds, model_name="Proposed: DWT + FastGRNN")
     prop_params = sum(p.numel() for p in proposed.parameters())
     log_result("Controlled proposed: DWT + FastGRNN", prop_metrics["accuracy"],

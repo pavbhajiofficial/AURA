@@ -26,6 +26,9 @@ from ablation_table import log_result
 
 
 def main():
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    print(f"Executing pipeline on device: {device} ({torch.cuda.get_device_name(0) if device.type == 'cuda' else 'CPU'})")
+
     # --- Stage 1: baseline (flat features, Random Forest) ---
     X_flat = np.load("data_pipeline/features_out/X_flat.npy")
     y = np.load("data_pipeline/features_out/y.npy")
@@ -39,18 +42,18 @@ def main():
     # --- Stage 2: basic RNN (sequential features) ---
     X_seq = np.load("data_pipeline/features_out/X_seq.npy")
 
-    rnn_model, X_test_seq, y_test_seq = train_rnn(X_seq, y)
+    rnn_model, X_test_seq, y_test_seq = train_rnn(X_seq, y, device=device)
     with torch.no_grad():
-        rnn_preds = rnn_model(torch.tensor(X_test_seq, dtype=torch.float32)).argmax(dim=1).numpy()
+        rnn_preds = rnn_model(torch.tensor(X_test_seq, dtype=torch.float32, device=device)).argmax(dim=1).cpu().numpy()
     metrics = evaluate(y_test_seq, rnn_preds, model_name="DWT + LSTM")
     rnn_params = sum(p.numel() for p in rnn_model.parameters())
     log_result("DWT + LSTM", metrics["accuracy"], metrics["sensitivity"],
                params=rnn_params, macs_estimate="N/A", notes="Week 2 basic RNN")
 
     # --- Stage 3: FastGRNN (lightweight, causal) ---
-    fg_model, X_test_fg, y_test_fg = train_fastgrnn(X_seq, y)
+    fg_model, X_test_fg, y_test_fg = train_fastgrnn(X_seq, y, device=device)
     with torch.no_grad():
-        fg_preds = fg_model(torch.tensor(X_test_fg, dtype=torch.float32)).argmax(dim=1).numpy()
+        fg_preds = fg_model(torch.tensor(X_test_fg, dtype=torch.float32, device=device)).argmax(dim=1).cpu().numpy()
     metrics = evaluate(y_test_fg, fg_preds, model_name="DWT + FastGRNN")
     fg_params = sum(p.numel() for p in fg_model.parameters())
     log_result("DWT + FastGRNN", metrics["accuracy"], metrics["sensitivity"],
