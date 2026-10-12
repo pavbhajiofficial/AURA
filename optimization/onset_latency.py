@@ -12,15 +12,14 @@ import numpy as np
 import torch
 
 
-def get_ordered_predictions(model, X_seq_ordered):
-    """
-    X_seq_ordered: windows from ONE recording, in original time order
-    (not shuffled). Returns predicted class per window, same order.
-    """
+def get_seizure_probs(model, X_seq_ordered):
     with torch.no_grad():
         logits = model(torch.tensor(X_seq_ordered, dtype=torch.float32))
-        preds = logits.argmax(dim=1).numpy()
-    return preds
+        return torch.softmax(logits, dim=1)[:, 1].numpy()
+
+
+def get_ordered_predictions(model, X_seq_ordered, threshold=0.5):
+    return (get_seizure_probs(model, X_seq_ordered) >= threshold).astype(int)
 
 
 def compute_onset_latency(preds, window_sec, seizure_intervals, seizure_class=1):

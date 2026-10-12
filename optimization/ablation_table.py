@@ -13,6 +13,8 @@ import os
 ABLATION_LOG_PATH = "optimization/ablation_results.csv"
 COLUMNS = ["configuration", "accuracy", "sensitivity", "params", "macs_estimate", "notes"]
 
+def _fmt(x):
+    return f"{x:.3f}" if isinstance(x, numbers.Real) else str(x)
 
 def log_result(configuration, accuracy, sensitivity, params, macs_estimate, notes=""):
     file_exists = os.path.exists(ABLATION_LOG_PATH)
@@ -21,8 +23,7 @@ def log_result(configuration, accuracy, sensitivity, params, macs_estimate, note
         if not file_exists:
             writer.writerow(COLUMNS)
         writer.writerow([configuration, accuracy, sensitivity, params, macs_estimate, notes])
-    print(f"Logged: {configuration} -> acc={accuracy:.3f}, sens={sensitivity:.3f}")
-
+    print(f"Logged: {configuration} -> acc={_fmt(accuracy)}, sens={_fmt(sensitivity)}")
 
 def print_table():
     if not os.path.exists(ABLATION_LOG_PATH):

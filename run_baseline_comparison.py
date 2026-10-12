@@ -23,14 +23,16 @@ import torch.nn as nn
 from sklearn.model_selection import train_test_split
 
 from rnn_model import SimpleRNN
+from training_utils import balanced_class_weights
 from fastgrnn_model import FastGRNNClassifier
 from evaluation import evaluate
 from ablation_table import log_result
 
 
-def train_model(model, X_train, y_train, epochs=20, lr=0.001):
+def train_model(model, X_train, y_train, epochs=200, lr=0.01, seed=0):
+    torch.manual_seed(seed)
     optimizer = torch.optim.Adam(model.parameters(), lr=lr)
-    loss_fn = nn.CrossEntropyLoss()
+    loss_fn = nn.CrossEntropyLoss(weight=balanced_class_weights(y_train))
     X_train_t = torch.tensor(X_train, dtype=torch.float32)
     y_train_t = torch.tensor(y_train, dtype=torch.long)
     for _ in range(epochs):

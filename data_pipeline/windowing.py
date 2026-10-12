@@ -9,10 +9,15 @@ I/O, slicing, and labeling.
 
 import os
 import re
+import warnings
 import numpy as np
 import mne
 
-from features import dwt_features_flat, dwt_features_sequential
+from features import (
+    dwt_features_flat, dwt_features_sequential, fit_normalizer, apply_normalizer,
+)
+
+warnings.filterwarnings("ignore", message="Channel names are not unique")
 
 
 def parse_summary_file(summary_path, target_filename):
@@ -27,11 +32,13 @@ def parse_summary_file(summary_path, target_filename):
     blocks = text.split("File Name:")
     intervals = []
     for block in blocks:
-        if target_filename in block:
-            starts = re.findall(r"Seizure Start Time:\s*(\d+)", block)
-            ends = re.findall(r"Seizure End Time:\s*(\d+)", block)
-            for s, e in zip(starts, ends):
-                intervals.append((int(s), int(e)))
+        tokens = block.split()
+        if not tokens or tokens[0] != target_filename:
+            continue
+        starts = re.findall(r"Seizure(?:\s+\d+)?\s+Start Time:\s*(\d+)", block)
+        ends = re.findall(r"Seizure(?:\s+\d+)?\s+End Time:\s*(\d+)", block)
+        for st, en in zip(starts, ends):
+            intervals.append((int(st), int(en)))
     return intervals
 
 
@@ -82,19 +89,53 @@ def build_dataset(edf_path, summary_path, window_sec=4, feature_fn=dwt_features_
     return np.array(X), np.array(y)
 
 
+def build_multi_file_dataset(edf_paths, summary_path, window_sec=4):
+    flat_parts, seq_parts, y_parts, group_parts = [], [], [], []
+    for path in edf_paths:
+        name = os.path.basename(path)
+        if not os.path.exists(path):
+            print(f"  SKIP {name}: file not found")
+            continue
+        try:
+            data, sfreq = load_edf(path)
+        except Exception as e:
+            print(f"  SKIP {name}: unreadable ({type(e).__name__}) -- likely an incomplete download")
+            continue
+        intervals = parse_summary_file(summary_path, name)
+        windows, labels = window_and_label(data, sfreq, intervals, window_sec)
+        flat_parts.append(np.array([dwt_features_flat(w) for w in windows]))
+        seq_parts.append(np.array([dwt_features_sequential(w) for w in windows]))
+        y_parts.append(np.array(labels))
+        group_parts.append(np.array([name] * len(labels)))
+        print(f"  {name}: {len(labels)} windows, {int(sum(labels))} seizure windows "
+              f"(seizures at {intervals})")
+    if not y_parts:
+        raise RuntimeError("No EDF files could be loaded -- check data/chb01/")
+    return (np.concatenate(flat_parts), np.concatenate(seq_parts),
+            np.concatenate(y_parts), np.concatenate(group_parts))
+
+
 if __name__ == "__main__":
-    EDF_PATH = "data/chb01/chb01_03.edf"
-    SUMMARY_PATH = "data/chb01/chb01-summary.txt"
+    DATA_DIR = "data/chb01"
+    SUMMARY_PATH = f"{DATA_DIR}/chb01-summary.txt"
+    TRAIN_FILES = ["chb01_03.edf", "chb01_15.edf", "chb01_16.edf", "chb01_18.edf"]
 
     os.makedirs("data_pipeline/features_out", exist_ok=True)
 
-    X_flat, y = build_dataset(EDF_PATH, SUMMARY_PATH, feature_fn=dwt_features_flat)
+    print("Building training set:")
+    X_flat, X_seq_raw, y, groups = build_multi_file_dataset(
+        [f"{DATA_DIR}/{f}" for f in TRAIN_FILES], SUMMARY_PATH
+    )
+
+    mean, std = fit_normalizer(X_seq_raw)
+    X_seq = apply_normalizer(X_seq_raw, mean, std)
+
     np.save("data_pipeline/features_out/X_flat.npy", X_flat)
-    np.save("data_pipeline/features_out/y.npy", y)
-    print("Flat features:", X_flat.shape, "| seizure windows:", int(y.sum()), "/", len(y))
-
-    X_seq, _ = build_dataset(EDF_PATH, SUMMARY_PATH, feature_fn=dwt_features_sequential)
     np.save("data_pipeline/features_out/X_seq.npy", X_seq)
-    print("Sequential features:", X_seq.shape)
+    np.save("data_pipeline/features_out/y.npy", y)
+    np.save("data_pipeline/features_out/groups.npy", groups)
+    np.savez("data_pipeline/features_out/norm_stats.npz", mean=mean, std=std)
 
+    print("Flat features:", X_flat.shape, "| seizure windows:", int(y.sum()), "/", len(y))
+    print("Sequential features:", X_seq.shape)
     print("Saved everything to data_pipeline/features_out/")

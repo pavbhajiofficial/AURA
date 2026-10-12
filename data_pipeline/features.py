@@ -66,3 +66,19 @@ def selective_dwt_features_sequential(window, energy_threshold_percentile=40):
         else:
             rows.append([0.0, 0.0, 0.0, 0.0])
     return np.array(rows), bands_processed
+
+_EPS = 1e-30
+
+
+def fit_normalizer(X_seq):
+    logged = np.log10(np.clip(X_seq, _EPS, None))
+    mean = logged.mean(axis=0)
+    std = logged.std(axis=0)
+    std[std < 1e-8] = 1.0
+    return mean, std
+
+
+def apply_normalizer(X_seq, mean, std):
+    logged = np.log10(np.clip(X_seq, _EPS, None))
+    z = (logged - mean) / std
+    return np.clip(z, -10, 10).astype(np.float32)

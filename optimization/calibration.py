@@ -39,16 +39,11 @@ class TemperatureScaler(nn.Module):
         with torch.no_grad():
             logits = self.model(X_val_t)
 
-        optimizer = optim.LBFGS([self.temperature], lr=lr, max_iter=max_iter)
         loss_fn = nn.CrossEntropyLoss()
-
-        def closure():
-            optimizer.zero_grad()
-            loss = loss_fn(logits / self.temperature, y_val_t)
-            loss.backward()
-            return loss
-
-        optimizer.step(closure)
+        temps = torch.logspace(-1, 1, 200)
+        with torch.no_grad():
+            losses = [loss_fn(logits / t, y_val_t).item() for t in temps]
+        self.temperature.data.fill_(temps[int(np.argmin(losses))].item())
         print(f"Fitted temperature: {self.temperature.item():.3f}")
         return self.temperature.item()
 
