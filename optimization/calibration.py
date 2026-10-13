@@ -29,18 +29,20 @@ class TemperatureScaler(nn.Module):
 
     def forward(self, x):
         logits = self.model(x)
-        return logits / self.temperature
+        return logits / self.temperature.to(logits.device)
 
-    def fit(self, X_val, y_val, lr=0.01, max_iter=50):
+    def fit(self, X_val, y_val, lr=0.01, max_iter=50, device=None):
         """Fit temperature on a VALIDATION set, separate from your test set."""
-        X_val_t = torch.tensor(X_val, dtype=torch.float32)
-        y_val_t = torch.tensor(y_val, dtype=torch.long)
+        if device is None:
+            device = next(self.model.parameters()).device if list(self.model.parameters()) else torch.device("cpu")
+        X_val_t = torch.tensor(X_val, dtype=torch.float32, device=device)
+        y_val_t = torch.tensor(y_val, dtype=torch.long, device=device)
 
         with torch.no_grad():
             logits = self.model(X_val_t)
 
         loss_fn = nn.CrossEntropyLoss()
-        temps = torch.logspace(-1, 1, 200)
+        temps = torch.logspace(-1, 1, 200, device=device)
         with torch.no_grad():
             losses = [loss_fn(logits / t, y_val_t).item() for t in temps]
         self.temperature.data.fill_(temps[int(np.argmin(losses))].item())
