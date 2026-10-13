@@ -29,3 +29,11 @@ Controlled proposed: DWT + FastGRNN,0.9888888888888889,0.0,1284,N/A,Same train/t
 FastGRNN + onset latency metric,N/A,N/A,N/A,N/A,"Median latency: None sec, missed: 1/1"
 FastGRNN + temporal smoothing,N/A,N/A,N/A,N/A,False alarm rate 0.0 -> 0.0
 FastGRNN + temperature calibration,N/A,N/A,N/A,N/A,ECE 0.2556 -> 0.3206
+DWT + Random Forest (Week 1 baseline),0.0,0.0,N/A,N/A,Week 1 sanity-check baseline
+DWT + Random Forest (Week 1 baseline),0.0,0.0,N/A,N/A,Week 1 sanity-check baseline
+Controlled baseline: DWT + LSTM,0.9916666666666667,0.75,4930,N/A,Same train/test split as FastGRNN row -- for fair comparison
+Controlled proposed: DWT + FastGRNN,0.9944444444444445,0.75,1284,N/A,Same train/test split as LSTM row -- for fair comparison
+"FastGRNN, held-out recordings (window-level)",0.9988888888888889,0.875,1284,N/A,"Train 4 files, test ['chb01_04.edf'], threshold 0.5"
+FastGRNN + onset latency metric,N/A,N/A,N/A,N/A,"Median latency: 1.0 sec, missed: 0/1"
+FastGRNN + temporal smoothing,N/A,N/A,N/A,N/A,False alarm rate 0.0 -> 0.0
+DWT + Random Forest (Week 1 baseline),0.0,0.0,N/A,N/A,Week 1 sanity-check baseline

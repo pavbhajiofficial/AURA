@@ -9,6 +9,8 @@ right after evaluating any model -- baseline or fancy.
 
 import csv
 import os
+import numbers
+
 
 ABLATION_LOG_PATH = "optimization/ablation_results.csv"
 COLUMNS = ["configuration", "accuracy", "sensitivity", "params", "macs_estimate", "notes"]

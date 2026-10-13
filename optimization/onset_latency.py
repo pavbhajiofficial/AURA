@@ -12,14 +12,18 @@ import numpy as np
 import torch
 
 
-def get_seizure_probs(model, X_seq_ordered):
+def get_seizure_probs(model, X_seq_ordered, device=None):
+    if device is None:
+        device = next(model.parameters()).device if list(model.parameters()) else torch.device("cpu")
     with torch.no_grad():
-        logits = model(torch.tensor(X_seq_ordered, dtype=torch.float32))
-        return torch.softmax(logits, dim=1)[:, 1].numpy()
+        logits = model(torch.tensor(X_seq_ordered, dtype=torch.float32, device=device))
+        return torch.softmax(logits, dim=1)[:, 1].cpu().numpy()
 
 
-def get_ordered_predictions(model, X_seq_ordered, threshold=0.5):
-    return (get_seizure_probs(model, X_seq_ordered) >= threshold).astype(int)
+def get_ordered_predictions(model, X_seq_ordered, threshold=0.5, device=None):
+    return (get_seizure_probs(model, X_seq_ordered, device=device) >= threshold).astype(int)
+
+
 
 
 def compute_onset_latency(preds, window_sec, seizure_intervals, seizure_class=1):
