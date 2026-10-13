@@ -1,4 +1,4 @@
-# Seizure Detection — Full September Pipeline
+# Seizure Detection
 
 ## 1. Clone the repo (each teammate)
 ```bash
