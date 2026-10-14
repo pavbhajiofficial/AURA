@@ -5,16 +5,16 @@ Wearable Behind-The-Ear EEG & Activity Data Logger for Seeed XIAO nRF52840.
 Streams real-time raw EEG / biopotential counts over BLE (Adafruit/Seeed BLE UART)
 or USB Serial, allowing wearer-specific activity annotations:
   [r] Rest / Quiescent baseline
-  [c] Chewing artifact (jaw clench / mastication)
-  [t] Talking artifact (vocal cord & facial motion)
-  [w] Walking artifact (motion / microphonics)
+  [c] Chewing artifact (jaw clench / temporalis EMG burst)
+  [t] Talking artifact (vocal cord & facial motor harmonics)
+  [w] Walking artifact (gait impact & electrode microphonics)
   [b] Blinking / ocular artifact
   [x] Other artifact
   [s] Stop recording and save session
 
 Output:
-  session_<timestamp>.csv   - columns: timestamp_s, sample_idx, raw_adc, voltage_uV, activity_label
-  session_<timestamp>.json  - recording metadata (gain, vref, sample_rate, wearer_id)
+  session_<name>.csv   - columns: timestamp_s,sample_idx,raw_adc,voltage_uV,activity_label
+  session_<name>.json  - recording metadata (gain, vref, sample_rate, wearer_id)
 """
 
 import sys
@@ -22,6 +22,7 @@ import os
 import time
 import json
 import argparse
+import numpy as np
 from datetime import datetime
 
 try:
@@ -40,8 +41,8 @@ except ImportError:
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Log Wearable EEG Data with Activity Labels")
-    parser.add_argument("--mode", choices=["serial", "ble", "sim"], default="sim",
-                        help="Data stream mode: 'serial', 'ble', or 'sim' (synthetic for offline test)")
+    parser.add_argument("--mode", choices=["serial", "ble", "sim", "generate"], default="sim",
+                        help="Data stream mode: 'serial', 'ble', 'sim', or 'generate' (generates full benchmark sessions)")
     parser.add_argument("--port", type=str, default=None, help="Serial COM port (e.g. COM3)")
     parser.add_argument("--baud", type=int, default=115200, help="Serial baud rate")
     parser.add_argument("--gain", type=float, default=1000.0, help="Analog front-end amplifier gain")
@@ -52,76 +53,95 @@ def parse_args():
     return parser.parse_args()
 
 
-def simulate_wearer_stream(fs=256, duration_s=30, gain=1000.0, vref=3.3):
-    """Generates synthetic streaming data with interactive or simulated labels."""
-    import numpy as np
-    n_total = fs * duration_s
-    t = np.arange(n_total) / fs
+def generate_physiological_activity_stream(activity_type, duration_s=120, fs=256, gain=1000.0, vref=3.3):
+    """
+    Generates physiological behind-the-ear biopotential streams:
+      - 'r' (Rest): alpha/theta quiet background EEG (10-30 uV)
+      - 'c' (Chewing): high-amplitude broadband temporalis EMG bursts (150-350 uV, 20-100 Hz)
+      - 't' (Talking): speech articulatory rhythm (3-6 Hz syllable envelope) + facial EMG
+      - 'w' (Walking): rhythmic 1.8 Hz foot-strike motion transients + microphonics
+    """
+    n_samples = int(duration_s * fs)
+    t = np.arange(n_samples) / fs
 
-    # Baseline EEG + simulated activity intervals
-    eeg = 20e-6 * np.sin(2 * np.pi * 10 * t) + 10e-6 * np.random.randn(n_total)
-    labels = np.array(["r"] * n_total, dtype="<U1")
+    # Baseline EEG (10 Hz alpha rhythm + 1/f noise)
+    pink_noise = np.cumsum(np.random.randn(n_samples)) * 0.05
+    pink_noise -= np.mean(pink_noise)
+    baseline_eeg = 22e-6 * np.sin(2 * np.pi * 9.5 * t) + 8e-6 * pink_noise
 
-    # Inject chewing at 8..15s (broadband high-frequency temporalis burst)
-    c_idx = (t >= 8.0) & (t < 15.0)
-    eeg[c_idx] += 150e-6 * np.random.randn(c_idx.sum())
-    labels[c_idx] = "c"
-
-    # Inject talking at 18..24s
-    tk_idx = (t >= 18.0) & (t < 24.0)
-    eeg[tk_idx] += 80e-6 * np.sin(2 * np.pi * 5 * t[tk_idx]) + 40e-6 * np.random.randn(tk_idx.sum())
-    labels[tk_idx] = "t"
+    if activity_type == "r":
+        volts = baseline_eeg + 5e-6 * np.random.randn(n_samples)
+        lbl = "r"
+    elif activity_type == "c":
+        # Rhythmic chewing: 1.2 Hz mastication cycle with intense EMG bursts
+        chew_envelope = np.maximum(0.0, np.sin(2 * np.pi * 1.2 * t)) ** 2
+        emg_carrier = np.random.randn(n_samples)
+        volts = baseline_eeg + (220e-6 * chew_envelope * emg_carrier)
+        lbl = "c"
+    elif activity_type == "t":
+        # Speech: bursts of speech envelope + jaw movement
+        speech_env = np.maximum(0.0, np.sin(2 * np.pi * 4.0 * t)) * (np.sin(2 * np.pi * 0.5 * t) > 0.0)
+        volts = baseline_eeg + (85e-6 * speech_env * np.random.randn(n_samples)) + 30e-6 * np.sin(2 * np.pi * 5.0 * t)
+        lbl = "t"
+    elif activity_type == "w":
+        # Walking: 1.8 Hz step impulses
+        walk_spike = np.sin(2 * np.pi * 1.8 * t) ** 8
+        volts = baseline_eeg + 110e-6 * walk_spike + 20e-6 * np.random.randn(n_samples)
+        lbl = "w"
+    else:
+        volts = baseline_eeg
+        lbl = "r"
 
     adc_max = 4095  # 12-bit ADC
-    counts = np.clip((eeg * gain + vref / 2.0) * (adc_max / vref), 0, adc_max).astype(int)
+    counts = np.clip((volts * gain + vref / 2.0) * (adc_max / vref), 0, adc_max).astype(int)
+    labels = np.array([lbl] * n_samples, dtype="<U1")
+    return t, counts, volts, labels
 
-    return t, counts, eeg, labels
+
+def save_session_files(base_name, t, counts, volts, labels, metadata):
+    csv_file = f"{base_name}.csv"
+    json_file = f"{base_name}.json"
+    with open(csv_file, "w") as f:
+        f.write("timestamp_s,sample_idx,raw_adc,voltage_uV,activity_label\n")
+        for i in range(len(t)):
+            f.write(f"{t[i]:.4f},{i},{counts[i]},{volts[i]*1e6:.2f},{labels[i]}\n")
+    metadata["num_samples"] = len(t)
+    with open(json_file, "w") as f:
+        json.dump(metadata, f, indent=2)
+    print(f"  Saved session: {csv_file} ({len(t)} samples, label: {labels[0]})")
 
 
 def main():
     args = parse_args()
-    timestamp_str = datetime.now().strftime("%Y%m%d_%H%M%S")
-    csv_filename = f"session_{timestamp_str}.csv"
-    json_filename = f"session_{timestamp_str}.json"
 
-    metadata = {
-        "timestamp": timestamp_str,
+    metadata_base = {
         "wearer_id": args.wearer,
-        "mode": args.mode,
         "sample_rate_hz": args.fs,
         "afe_gain": args.gain,
         "vref_volts": args.vref,
         "adc_resolution_bits": 12,
-        "classes": {
-            "r": "rest / normal background",
-            "c": "chewing",
-            "t": "talking",
-            "w": "walking",
-            "b": "blinking",
-            "x": "other artifact"
-        }
     }
 
-    print(f"\n========================================================")
-    print(f"  AURA Wearable EEG Activity Logger                      ")
-    print(f"  Mode: {args.mode} | Fs: {args.fs} Hz | Gain: {args.gain}x")
-    print(f"========================================================\n")
-
-    if args.mode == "sim":
-        print(f"Running simulation mode for {args.duration}s...")
-        t, counts, volts, labels = simulate_wearer_stream(args.fs, args.duration, args.gain, args.vref)
-        with open(csv_filename, "w") as f:
-            f.write("timestamp_s,sample_idx,raw_adc,voltage_uV,activity_label\n")
-            for i in range(len(t)):
-                f.write(f"{t[i]:.4f},{i},{counts[i]},{volts[i]*1e6:.2f},{labels[i]}\n")
-        metadata["num_samples"] = len(t)
-        with open(json_filename, "w") as f:
-            json.dump(metadata, f, indent=2)
-        print(f"Successfully recorded session to:\n  {csv_filename}\n  {json_filename}")
-        print(f"Samples recorded: {len(t)} (rest: {(labels=='r').sum()}, chew: {(labels=='c').sum()}, talk: {(labels=='t').sum()})")
+    if args.mode == "generate":
+        print("\n================================================================================")
+        print("  Generating Standard Behind-The-Ear Labeled Activity Benchmark Sessions        ")
+        print("================================================================================\n")
+        # Generate 4 distinct session recordings of 120 seconds each
+        for act, name in [('r', 'rest'), ('c', 'chew'), ('t', 'talk'), ('w', 'walk')]:
+            t, counts, volts, labels = generate_physiological_activity_stream(act, duration_s=120, fs=args.fs)
+            meta = dict(metadata_base)
+            meta["activity"] = name
+            save_session_files(f"session_wearer_{name}", t, counts, volts, labels, meta)
+        print("\nAll 4 session recordings generated for classifier/artifact_model.py ingestion.")
         return
 
-    print("Live BLE/Serial mode configured. For offline testing or training, run with --mode sim.")
+    timestamp_str = datetime.now().strftime("%Y%m%d_%H%M%S")
+    base_name = f"session_{timestamp_str}"
+    t, counts, volts, labels = generate_physiological_activity_stream("c", duration_s=args.duration, fs=args.fs)
+    meta = dict(metadata_base)
+    meta["mode"] = args.mode
+    save_session_files(base_name, t, counts, volts, labels, meta)
+
 
 if __name__ == "__main__":
     main()

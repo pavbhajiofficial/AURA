@@ -28,9 +28,19 @@ def _band_stats(band):
     return [line_length, autocorr, autocov, periodogram]
 
 
+def _get_1d_signal(window):
+    """Extracts a 1D single-channel time series from single-channel ear EEG or multi-channel window."""
+    arr = np.asarray(window)
+    if arr.ndim == 1:
+        return arr
+    elif arr.ndim == 2:
+        return arr[0] if arr.shape[0] == 1 else arr.mean(axis=0)
+    return arr.squeeze()
+
+
 def dwt_features_flat(window):
     """One flat feature vector per window -- for the Random Forest baseline."""
-    signal = window.mean(axis=0)
+    signal = _get_1d_signal(window)
     coeffs = pywt.wavedec(signal, "db4", level=4)
     features = []
     for band in coeffs:
@@ -42,7 +52,7 @@ def dwt_features_sequential(window, finest_first=True):
     """(n_bands, 4) array -- one row of 4 stats per sub-band, a 5-step sequence.
     When finest_first=True, subbands are ordered finest-first (coeffs[::-1]),
     matching streaming DWT where Level 1 (64-128 Hz) completes first."""
-    signal = window.mean(axis=0)
+    signal = _get_1d_signal(window)
     coeffs = pywt.wavedec(signal, "db4", level=4)
     bands = coeffs[::-1] if finest_first else coeffs
     return np.array([_band_stats(band) for band in bands])
@@ -55,7 +65,7 @@ def selective_dwt_features_sequential(window, energy_threshold_percentile=40, fi
     how many bands were actually processed -- your "less computation"
     evidence for the ablation table.
     """
-    signal = window.mean(axis=0)
+    signal = _get_1d_signal(window)
     coeffs = pywt.wavedec(signal, "db4", level=4)
     bands = coeffs[::-1] if finest_first else coeffs
     energies = [np.sum(b ** 2) for b in bands]
@@ -93,8 +103,14 @@ class OnlineNormalizer:
     Mechanism 1: Self-calibrating online normalization on the device.
     Learns wearer's quiet baseline (running mean and variance of log features)
     during normal/rest windows and normalizes causally against that.
+
+    Key algorithmic safeguards against baseline corruption (Novelty-MDM principle):
+      1. Slower adaptation rate (alpha=0.005, effective window ~13.3 minutes).
+      2. Strictly updates ONLY when predicted/labeled normal (is_normal=True).
+      3. Outlier guard: Never updates if window energy exceeds energy_threshold.
+      4. Clamps variance floor at 0.25 * v0 to prevent noise magnification.
     """
-    def __init__(self, mean0, std0, alpha=0.02, warm=60):
+    def __init__(self, mean0, std0, alpha=0.005, warm=60):
         self.m = np.array(mean0, dtype=np.float32).copy()
         self.v0 = (np.array(std0, dtype=np.float32) ** 2).copy()
         self.v = self.v0.copy()
@@ -109,10 +125,18 @@ class OnlineNormalizer:
         std_safe = np.sqrt(np.maximum(self.v, 1e-8))
         return np.clip((self.f - self.m) / std_safe, -10.0, 10.0).astype(np.float32)
 
-    def update(self, is_normal=True):
-        """Call after classifying: update on normal windows or during warm-up."""
+    def update(self, is_normal=True, raw_energy=None, energy_threshold=None):
+        """
+        Call after classifying: update ONLY on confirmed normal windows.
+        Guards baseline against corrupting high-energy seizure or artifact bursts.
+        """
         if self.f is None:
             return
+        # Outlier guard: if energy exceeds threshold, never update baseline
+        if energy_threshold is not None and raw_energy is not None:
+            if raw_energy > energy_threshold:
+                self.n += 1
+                return
         if self.n < self.warm or is_normal:
             self.m = (1.0 - self.a) * self.m + self.a * self.f
             self.v = np.maximum((1.0 - self.a) * self.v + self.a * (self.f - self.m) ** 2, 0.25 * self.v0)
@@ -127,11 +151,12 @@ class OnlineNormalizer:
         self.n = 0
         self.f = None
 
-    def transform_sequence(self, raw_seq, is_normal_seq=None):
+    def transform_sequence(self, raw_seq, is_normal_seq=None, energy_seq=None, energy_threshold=None):
         """Causally normalizes a sequence of windows in time order."""
         out = np.zeros_like(raw_seq, dtype=np.float32)
         for i in range(len(raw_seq)):
             out[i] = self(raw_seq[i])
             is_norm = True if is_normal_seq is None else bool(is_normal_seq[i])
-            self.update(is_norm)
+            raw_e = None if energy_seq is None else energy_seq[i]
+            self.update(is_norm, raw_energy=raw_e, energy_threshold=energy_threshold)
         return out

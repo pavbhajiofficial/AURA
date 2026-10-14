@@ -42,54 +42,85 @@ def parse_summary_file(summary_path, target_filename):
     return intervals
 
 
-def load_edf(filepath):
-    """Load one EDF file, return raw signal (channels x samples) and sample rate."""
+# Clinical behind-the-ear (BTE) proxy channels over the mastoid/retroauricular area:
+# T7-P7: Left ear / posterior temporal-parietal
+# T8-P8: Right ear / posterior temporal-parietal
+BTE_CHANNEL_CANDIDATES = ["T7-P7", "T8-P8-0", "T8-P8-1", "T8-P8"]
+
+
+def load_edf(filepath, channel_mode="bte"):
+    """
+    Load one EDF file.
+    If channel_mode == 'bte':
+        Extracts exclusively the behind-the-ear channels (T7-P7 for left ear,
+        T8-P8 for right ear) matching physical mastoid electrode placement.
+    Else:
+        Loads all channels.
+    """
     raw = mne.io.read_raw_edf(filepath, preload=True, verbose=False)
-    data = raw.get_data()
     sfreq = raw.info["sfreq"]
-    return data, sfreq
+    ch_names = raw.ch_names
+    if channel_mode == "bte":
+        picks = []
+        for cand in BTE_CHANNEL_CANDIDATES:
+            if cand in ch_names and cand not in picks:
+                picks.append(cand)
+        if not picks:
+            picks = [c for c in ch_names if ("T7" in c or "T8" in c)]
+        if picks:
+            data = raw.get_data(picks=picks)
+            return data, sfreq, picks
+    data = raw.get_data()
+    return data, sfreq, ch_names
 
 
-def window_and_label(data, sfreq, seizure_intervals, window_sec=4):
-    """Slice into fixed-length windows; label 1 if it overlaps a seizure interval."""
+def window_and_label(data, sfreq, seizure_intervals, window_sec=4, channel_mode="bte"):
+    """
+    Slice into fixed-length windows; label 1 if it overlaps a seizure interval.
+    When channel_mode == 'bte', slices each behind-the-ear channel independently,
+    producing authentic single-channel (1, n_samples) ear windows.
+    """
     window_size = int(window_sec * sfreq)
     n_windows = data.shape[1] // window_size
+    n_channels = data.shape[0]
 
     windows, labels = [], []
-    for i in range(n_windows):
-        start_sample = i * window_size
-        end_sample = start_sample + window_size
-        window = data[:, start_sample:end_sample]
+    for ch_idx in range(n_channels):
+        ch_data = data[ch_idx:ch_idx+1, :]
+        for i in range(n_windows):
+            start_sample = i * window_size
+            end_sample = start_sample + window_size
+            window = ch_data[:, start_sample:end_sample]
 
-        t_start, t_end = start_sample / sfreq, end_sample / sfreq
-        label = 0
-        for (s_start, s_end) in seizure_intervals:
-            if t_start < s_end and t_end > s_start:
-                label = 1
-                break
+            t_start, t_end = start_sample / sfreq, end_sample / sfreq
+            label = 0
+            for (s_start, s_end) in seizure_intervals:
+                if t_start < s_end and t_end > s_start:
+                    label = 1
+                    break
 
-        windows.append(window)
-        labels.append(label)
+            windows.append(window)
+            labels.append(label)
 
     return windows, labels
 
 
-def build_dataset(edf_path, summary_path, window_sec=4, feature_fn=dwt_features_flat):
+def build_dataset(edf_path, summary_path, window_sec=4, feature_fn=dwt_features_flat, channel_mode="bte"):
     """
     Full pipeline for one file: load -> window+label -> extract features.
     Pass feature_fn=dwt_features_sequential to get RNN/FastGRNN-ready output.
     """
     filename = os.path.basename(edf_path)
-    data, sfreq = load_edf(edf_path)
+    data, sfreq, ch_picks = load_edf(edf_path, channel_mode=channel_mode)
     seizure_intervals = parse_summary_file(summary_path, filename)
-    windows, labels = window_and_label(data, sfreq, seizure_intervals, window_sec)
+    windows, labels = window_and_label(data, sfreq, seizure_intervals, window_sec, channel_mode=channel_mode)
 
     X = [feature_fn(w) for w in windows]
     y = labels
     return np.array(X), np.array(y)
 
 
-def build_multi_file_dataset(edf_paths, summary_path, window_sec=4):
+def build_multi_file_dataset(edf_paths, summary_path, window_sec=4, channel_mode="bte"):
     flat_parts, seq_parts, y_parts, group_parts = [], [], [], []
     for path in edf_paths:
         name = os.path.basename(path)
@@ -97,18 +128,18 @@ def build_multi_file_dataset(edf_paths, summary_path, window_sec=4):
             print(f"  SKIP {name}: file not found")
             continue
         try:
-            data, sfreq = load_edf(path)
+            data, sfreq, ch_picks = load_edf(path, channel_mode=channel_mode)
         except Exception as e:
             print(f"  SKIP {name}: unreadable ({type(e).__name__}) -- likely an incomplete download")
             continue
         intervals = parse_summary_file(summary_path, name)
-        windows, labels = window_and_label(data, sfreq, intervals, window_sec)
+        windows, labels = window_and_label(data, sfreq, intervals, window_sec, channel_mode=channel_mode)
         flat_parts.append(np.array([dwt_features_flat(w) for w in windows]))
         seq_parts.append(np.array([dwt_features_sequential(w) for w in windows]))
         y_parts.append(np.array(labels))
         group_parts.append(np.array([name] * len(labels)))
-        print(f"  {name}: {len(labels)} windows, {int(sum(labels))} seizure windows "
-              f"(seizures at {intervals})")
+        print(f"  {name}: {len(labels)} single-ear windows across BTE channels {ch_picks}, "
+              f"{int(sum(labels))} seizure windows (seizures at {intervals})")
     if not y_parts:
         raise RuntimeError("No EDF files could be loaded -- check data/chb01/")
     return (np.concatenate(flat_parts), np.concatenate(seq_parts),

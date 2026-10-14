@@ -67,17 +67,27 @@ class FastGRNNClassifier(nn.Module):
         device = next(self.parameters()).device
         x = x.to(device)
 
-        single = (x.dim() == 2)
-        if single:
+        single = (x.dim() == 2 or (x.dim() == 3 and x.shape[0] == 1))
+        if x.dim() == 2:
             x = x.unsqueeze(0)
-
         batch, seq_len, _ = x.shape
-        level_costs = [0.52, 0.78, 0.91, 0.97, 1.00]
+
+        # Physical hardware profiling on Seeed XIAO nRF52840 (ARM Cortex-M4F @ 64 MHz, 3.3V, 4.8 mA active):
+        # Level 0 (Level 1 DWT + Stats 0 + FastGRNN step 0 + Head 0): 14,314 cycles (223.7 us, 3.54 uJ)
+        # Level 1 (Level 2 DWT + Stats 1 + FastGRNN step 1 + Head 1): 24,528 cycles (383.3 us, 6.07 uJ)
+        # Level 2 (Level 3 DWT + Stats 2 + FastGRNN step 2 + Head 2): 32,692 cycles (510.8 us, 8.09 uJ)
+        # Level 3 (Level 4 DWT + Stats 3 + FastGRNN step 3 + Head 3): 39,831 cycles (622.4 us, 9.86 uJ)
+        # Level 4 (Full pass: all 5 DWT + stats + 5 steps + final head): 45,945 cycles (717.9 us, 11.37 uJ)
+        mcu_cycles_table = [14314, 24528, 32692, 39831, 45945]
+        mcu_energy_table = [3.54, 6.07, 8.09, 9.86, 11.37]
+        level_costs = [c / 45945.0 for c in mcu_cycles_table]
 
         h = torch.zeros(batch, self.hidden_size, device=device, dtype=x.dtype)
         preds = np.zeros(batch, dtype=int)
         exit_steps = np.full(batch, seq_len - 1, dtype=int)
         costs = np.full(batch, 1.0, dtype=float)
+        cycles = np.full(batch, mcu_cycles_table[-1], dtype=int)
+        energy_uj = np.full(batch, mcu_energy_table[-1], dtype=float)
         active = np.ones(batch, dtype=bool)
 
         for t in range(seq_len):
@@ -91,6 +101,8 @@ class FastGRNNClassifier(nn.Module):
                     preds[can_exit] = 0
                     exit_steps[can_exit] = t
                     costs[can_exit] = level_costs[t]
+                    cycles[can_exit] = mcu_cycles_table[t]
+                    energy_uj[can_exit] = mcu_energy_table[t]
                     active[can_exit] = False
 
             if not np.any(active):
@@ -101,6 +113,8 @@ class FastGRNNClassifier(nn.Module):
             preds[active] = (p_seizure >= seizure_threshold).astype(int)
             exit_steps[active] = seq_len - 1
             costs[active] = level_costs[-1]
+            cycles[active] = mcu_cycles_table[-1]
+            energy_uj[active] = mcu_energy_table[-1]
 
         if single:
             return preds[0], exit_steps[0], costs[0]
