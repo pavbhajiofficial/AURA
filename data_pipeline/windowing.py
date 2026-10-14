@@ -14,7 +14,7 @@ import numpy as np
 import mne
 
 from features import (
-    dwt_features_flat, dwt_features_sequential, fit_normalizer, apply_normalizer,
+    dwt_features_flat, dwt_features_sequential, fit_normalizer, apply_normalizer, OnlineNormalizer
 )
 
 warnings.filterwarnings("ignore", message="Channel names are not unique")
@@ -130,12 +130,25 @@ if __name__ == "__main__":
     mean, std = fit_normalizer(X_seq_raw)
     X_seq = apply_normalizer(X_seq_raw, mean, std)
 
+    # Mechanism 1: Self-calibrating online normalization (causal per recording)
+    online_parts = []
+    for g in np.unique(groups):
+        mask = (groups == g)
+        raw_g = X_seq_raw[mask]
+        y_g = y[mask]
+        norm = OnlineNormalizer(mean, std)
+        normed_g = norm.transform_sequence(raw_g, y_g == 0)
+        online_parts.append(normed_g)
+    X_seq_online = np.concatenate(online_parts)
+
     np.save("data_pipeline/features_out/X_flat.npy", X_flat)
+    np.save("data_pipeline/features_out/X_seq_raw.npy", X_seq_raw)
     np.save("data_pipeline/features_out/X_seq.npy", X_seq)
+    np.save("data_pipeline/features_out/X_seq_online.npy", X_seq_online)
     np.save("data_pipeline/features_out/y.npy", y)
     np.save("data_pipeline/features_out/groups.npy", groups)
     np.savez("data_pipeline/features_out/norm_stats.npz", mean=mean, std=std)
 
     print("Flat features:", X_flat.shape, "| seizure windows:", int(y.sum()), "/", len(y))
-    print("Sequential features:", X_seq.shape)
-    print("Saved everything to data_pipeline/features_out/")
+    print("Sequential features (frozen & online):", X_seq.shape)
+    print("Saved raw, frozen, and online normalized features to data_pipeline/features_out/")

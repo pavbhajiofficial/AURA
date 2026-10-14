@@ -38,14 +38,17 @@ def dwt_features_flat(window):
     return features
 
 
-def dwt_features_sequential(window):
-    """(n_bands, 4) array -- one row of 4 stats per sub-band, a 5-step sequence."""
+def dwt_features_sequential(window, finest_first=True):
+    """(n_bands, 4) array -- one row of 4 stats per sub-band, a 5-step sequence.
+    When finest_first=True, subbands are ordered finest-first (coeffs[::-1]),
+    matching streaming DWT where Level 1 (64-128 Hz) completes first."""
     signal = window.mean(axis=0)
     coeffs = pywt.wavedec(signal, "db4", level=4)
-    return np.array([_band_stats(band) for band in coeffs])
+    bands = coeffs[::-1] if finest_first else coeffs
+    return np.array([_band_stats(band) for band in bands])
 
 
-def selective_dwt_features_sequential(window, energy_threshold_percentile=40):
+def selective_dwt_features_sequential(window, energy_threshold_percentile=40, finest_first=True):
     """
     Same as dwt_features_sequential, but zeroes out low-energy sub-bands
     instead of computing full stats for them. Returns the sequence PLUS
@@ -54,12 +57,13 @@ def selective_dwt_features_sequential(window, energy_threshold_percentile=40):
     """
     signal = window.mean(axis=0)
     coeffs = pywt.wavedec(signal, "db4", level=4)
-    energies = [np.sum(b ** 2) for b in coeffs]
+    bands = coeffs[::-1] if finest_first else coeffs
+    energies = [np.sum(b ** 2) for b in bands]
     threshold = np.percentile(energies, energy_threshold_percentile)
 
     rows = []
     bands_processed = 0
-    for band, energy in zip(coeffs, energies):
+    for band, energy in zip(bands, energies):
         if energy >= threshold:
             rows.append(_band_stats(band))
             bands_processed += 1
@@ -82,3 +86,52 @@ def apply_normalizer(X_seq, mean, std):
     logged = np.log10(np.clip(X_seq, _EPS, None))
     z = (logged - mean) / std
     return np.clip(z, -10, 10).astype(np.float32)
+
+
+class OnlineNormalizer:
+    """
+    Mechanism 1: Self-calibrating online normalization on the device.
+    Learns wearer's quiet baseline (running mean and variance of log features)
+    during normal/rest windows and normalizes causally against that.
+    """
+    def __init__(self, mean0, std0, alpha=0.02, warm=60):
+        self.m = np.array(mean0, dtype=np.float32).copy()
+        self.v0 = (np.array(std0, dtype=np.float32) ** 2).copy()
+        self.v = self.v0.copy()
+        self.a = float(alpha)
+        self.warm = int(warm)
+        self.n = 0
+        self.f = None
+
+    def __call__(self, raw):
+        """raw is (5, 4) stats matrix for one window."""
+        self.f = np.log10(np.clip(raw, _EPS, None)).astype(np.float32)
+        std_safe = np.sqrt(np.maximum(self.v, 1e-8))
+        return np.clip((self.f - self.m) / std_safe, -10.0, 10.0).astype(np.float32)
+
+    def update(self, is_normal=True):
+        """Call after classifying: update on normal windows or during warm-up."""
+        if self.f is None:
+            return
+        if self.n < self.warm or is_normal:
+            self.m = (1.0 - self.a) * self.m + self.a * self.f
+            self.v = np.maximum((1.0 - self.a) * self.v + self.a * (self.f - self.m) ** 2, 0.25 * self.v0)
+        self.n += 1
+
+    def reset(self, mean0=None, std0=None):
+        if mean0 is not None:
+            self.m = np.array(mean0, dtype=np.float32).copy()
+        if std0 is not None:
+            self.v0 = (np.array(std0, dtype=np.float32) ** 2).copy()
+        self.v = self.v0.copy()
+        self.n = 0
+        self.f = None
+
+    def transform_sequence(self, raw_seq, is_normal_seq=None):
+        """Causally normalizes a sequence of windows in time order."""
+        out = np.zeros_like(raw_seq, dtype=np.float32)
+        for i in range(len(raw_seq)):
+            out[i] = self(raw_seq[i])
+            is_norm = True if is_normal_seq is None else bool(is_normal_seq[i])
+            self.update(is_norm)
+        return out
