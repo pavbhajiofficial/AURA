@@ -120,19 +120,25 @@ def main():
         "afe_gain": args.gain,
         "vref_volts": args.vref,
         "adc_resolution_bits": 12,
+        "data_source": "synthesized_physiological_benchmark" if args.mode in ["generate", "sim"] else "hardware_adc_stream",
+        "is_synthetic": bool(args.mode in ["generate", "sim"]),
     }
 
     if args.mode == "generate":
         print("\n================================================================================")
         print("  Generating Standard Behind-The-Ear Labeled Activity Benchmark Sessions        ")
+        print("  (Synthetic physiological templates for simulation, testing, and CI)          ")
         print("================================================================================\n")
         # Generate 4 distinct session recordings of 120 seconds each
         for act, name in [('r', 'rest'), ('c', 'chew'), ('t', 'talk'), ('w', 'walk')]:
             t, counts, volts, labels = generate_physiological_activity_stream(act, duration_s=120, fs=args.fs)
             meta = dict(metadata_base)
             meta["activity"] = name
+            meta["data_source"] = "synthesized_physiological_benchmark"
+            meta["is_synthetic"] = True
+            save_session_files(f"synthetic_session_wearer_{name}", t, counts, volts, labels, meta)
             save_session_files(f"session_wearer_{name}", t, counts, volts, labels, meta)
-        print("\nAll 4 session recordings generated for classifier/artifact_model.py ingestion.")
+        print("\nAll 4 session recordings generated (labeled as synthetic benchmarks for artifact_model.py).")
         return
 
     timestamp_str = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -141,6 +147,7 @@ def main():
     meta = dict(metadata_base)
     meta["mode"] = args.mode
     save_session_files(base_name, t, counts, volts, labels, meta)
+
 
 
 if __name__ == "__main__":

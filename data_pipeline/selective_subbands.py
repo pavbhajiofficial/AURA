@@ -16,6 +16,9 @@ import numpy as np
 import pywt
 
 
+from features import _band_stats
+
+
 def band_energy(band):
     """Cheap first-pass check: how much energy is in this sub-band."""
     return np.sum(band ** 2)
@@ -25,14 +28,12 @@ def selective_extract_features(window, energy_threshold_percentile=40):
     """
     1. Run the wavelet decomposition (this part is always cheap).
     2. Compute energy per sub-band.
-    3. Skip full feature extraction on the lowest-energy bands -- they're
-       unlikely to carry seizure-relevant information.
-    4. Only compute the full 4-stat feature set on the remaining bands.
+    3. Skip full feature extraction on the lowest-energy bands.
+    4. Compute the full 4-stat feature set on the remaining bands.
 
-    Returns (feature_vector, bands_processed). bands_processed is your
-    "we did less computation" evidence -- log it every time.
+    Returns (feature_vector, bands_processed).
     """
-    signal = window.mean(axis=0)
+    signal = window.mean(axis=0) if window.ndim == 2 else window
     coeffs = pywt.wavedec(signal, "db4", level=4)
 
     energies = [band_energy(b) for b in coeffs]
@@ -42,17 +43,13 @@ def selective_extract_features(window, energy_threshold_percentile=40):
     bands_processed = 0
     for band, energy in zip(coeffs, energies):
         if energy >= threshold:
-            line_length = np.sum(np.abs(np.diff(band)))
-            autocorr = np.correlate(band, band, mode="full")[len(band) - 1]
-            autocov = np.cov(band)
-            periodogram = np.mean(np.abs(np.fft.fft(band)) ** 2)
-            features.extend([line_length, autocorr, autocov, periodogram])
+            features.extend(_band_stats(band))
             bands_processed += 1
         else:
-            # keep the feature vector a consistent length across windows
             features.extend([0.0, 0.0, 0.0, 0.0])
 
     return features, bands_processed
+
 
 
 if __name__ == "__main__":

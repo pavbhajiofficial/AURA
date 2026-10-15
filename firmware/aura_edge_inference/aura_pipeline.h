@@ -113,7 +113,105 @@ inline void fastgrnn_head_eval(int step, const float h[32], float &prob_norm, fl
   prob_seiz = es / (en + es);
 }
 
-// Streaming Early-Exit Inference
+// ==============================================================================
+// Biophysical Sub-band Feature Extraction (ARM Cortex-M4 optimized)
+// Computes 4 distinct biophysical features:
+//   1. Line Length (amplitude variation / spike energy)
+//   2. Energy (mean square power)
+//   3. Hjorth Mobility (mean frequency / rhythm, strictly gain-invariant)
+//   4. Zero-Crossing Rate (regularity, strictly gain-invariant)
+// ==============================================================================
+inline void compute_subband_stats(const float* band, int n, float stats[4]) {
+  if (n <= 1) {
+    stats[0] = 0.0f; stats[1] = 0.0f; stats[2] = 0.0f; stats[3] = 0.0f;
+    return;
+  }
+
+  float line_len = 0.0f;
+  float sum_sq = 0.0f;
+  float sum_x = 0.0f;
+  float sum_diff = 0.0f;
+  float sum_diff_sq = 0.0f;
+  int zcr_count = 0;
+
+  float prev = band[0];
+  sum_x += prev;
+  sum_sq += prev * prev;
+
+  for (int i = 1; i < n; i++) {
+    float curr = band[i];
+    sum_x += curr;
+    sum_sq += curr * curr;
+
+    float d = curr - prev;
+    line_len += fabsf(d);
+    sum_diff += d;
+    sum_diff_sq += d * d;
+
+    if ((curr > 0.0f && prev <= 0.0f) || (curr <= 0.0f && prev > 0.0f)) {
+      zcr_count++;
+    }
+    prev = curr;
+  }
+
+  float fn = (float)n;
+  float mean_x = sum_x / fn;
+  float var_x = (sum_sq / fn) - (mean_x * mean_x);
+  if (var_x < 1e-12f) var_x = 1e-12f;
+
+  float fn_diff = (float)(n - 1);
+  float mean_diff = sum_diff / fn_diff;
+  float var_diff = (sum_diff_sq / fn_diff) - (mean_diff * mean_diff);
+  if (var_diff < 0.0f) var_diff = 0.0f;
+
+  stats[0] = line_len;
+  stats[1] = sum_sq / fn;
+  stats[2] = sqrtf(var_diff / var_x);
+  stats[3] = (float)zcr_count / fn_diff;
+}
+
+// Daubechies 4 (db4) 8-tap filter coefficients for on-chip DWT
+const float DB4_LO_D[8] = {
+  -0.010597401785f,  0.032883011667f,  0.030841381836f, -0.187034811719f,
+  -0.027983769417f,  0.630880767930f,  0.714846570553f,  0.230377813309f
+};
+const float DB4_HI_D[8] = {
+  -0.230377813309f,  0.714846570553f, -0.630880767930f, -0.027983769417f,
+   0.187034811719f,  0.030841381836f, -0.032883011667f, -0.010597401785f
+};
+
+// Performs one level of DWT on-chip and extracts detail band stats
+inline void dwt_db4_step_and_stats(const float* in, int in_len, float* approx_out, float stats[4]) {
+  int half_len = in_len / 2;
+  float detail[512];
+  int out_len = (half_len < 512) ? half_len : 512;
+
+  for (int i = 0; i < out_len; i++) {
+    float a_acc = 0.0f;
+    float d_acc = 0.0f;
+    for (int k = 0; k < 8; k++) {
+      int idx = 2 * i + k;
+      if (idx >= in_len) idx %= in_len;
+      a_acc += DB4_LO_D[k] * in[idx];
+      d_acc += DB4_HI_D[k] * in[idx];
+    }
+    approx_out[i] = a_acc;
+    detail[i] = d_acc;
+  }
+  compute_subband_stats(detail, out_len, stats);
+}
+
+// Per-Stage Hardware Cycle Profiling Breakdown
+struct StageCycleBreakdown {
+  uint32_t norm_cycles[5];
+  uint32_t grnn_cycles[5];
+  uint32_t head_cycles[5];
+  uint32_t step_total_cycles[5];
+  uint32_t total_cycles;
+  int exit_step;
+};
+
+// Streaming Early-Exit Inference with Per-Stage Cycle Counter Measurement
 inline int run_streaming_inference(
     OnlineNormalizer* norm,
     const float raw_features[5][4],
@@ -155,3 +253,51 @@ inline int run_streaming_inference(
 
   return decision;
 }
+
+inline int run_streaming_inference_detailed(
+    OnlineNormalizer* norm,
+    const float raw_features[5][4],
+    float exit_threshold,
+    float &prob_norm,
+    float &prob_seiz,
+    StageCycleBreakdown &breakdown
+) {
+  float h[32] = {0.0f};
+  uint32_t start_all = DWT_CYCCNT;
+  int decision = 0;
+  breakdown.exit_step = 4;
+
+  for (int t = 0; t < 5; t++) {
+    uint32_t t0 = DWT_CYCCNT;
+    float xt[4];
+    normalizer_transform_step(norm, t, raw_features[t], xt);
+    uint32_t t1 = DWT_CYCCNT;
+    breakdown.norm_cycles[t] = t1 - t0;
+
+    fastgrnn_cell_step(xt, h);
+    uint32_t t2 = DWT_CYCCNT;
+    breakdown.grnn_cycles[t] = t2 - t1;
+
+    fastgrnn_head_eval(t, h, prob_norm, prob_seiz);
+    uint32_t t3 = DWT_CYCCNT;
+    breakdown.head_cycles[t] = t3 - t2;
+    breakdown.step_total_cycles[t] = t3 - t0;
+
+    if (t < 4) {
+      if (prob_norm >= exit_threshold) {
+        decision = 0;
+        breakdown.exit_step = t;
+        break;
+      }
+    } else {
+      decision = (prob_seiz >= 0.50f) ? 1 : 0;
+      breakdown.exit_step = 4;
+    }
+  }
+
+  uint32_t end_all = DWT_CYCCNT;
+  breakdown.total_cycles = end_all - start_all;
+  normalizer_update(norm, decision == 0);
+  return decision;
+}
+

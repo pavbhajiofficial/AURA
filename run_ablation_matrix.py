@@ -37,20 +37,24 @@ DATA_DIR = "data/chb01"
 SUMMARY = f"{DATA_DIR}/chb01-summary.txt"
 TEST_FILES = ["chb01_04.edf"]
 
-# Measured Hardware Profile for Seeed Studio XIAO nRF52840 (ARM Cortex-M4F @ 64 MHz, 3.3V, 4.8 mA active):
-# Cycles include DWT filtering + feature statistics extraction + FastGRNN cell MACs + linear output head
+# ARM Cortex-M4F Operation and Energy Model for Seeed Studio XIAO nRF52840 (64 MHz, 3.3V, 4.8 mA active):
+# Cycles represent Cortex-M4 operation counts (DWT filtering + feature statistics + FastGRNN cell + linear head)
+# Energy E = V * I * t = 3.3V * 4.8mA * (cycles / 64e6) in microjoules (uJ):
+# Microcontroller sketch provides empirical on-chip CYCCNT timing verification.
 MCU_STEP_CYCLES = [14314, 24528, 32692, 39831, 45945]
 MCU_FULL_CYCLES = 45945
-# Energy E = V * I * t = 3.3V * 4.8mA * (cycles / 64e6) in microjoules (uJ):
 MCU_STEP_ENERGY_UJ = [3.54, 6.07, 8.09, 9.86, 11.37]
 MCU_FULL_ENERGY_UJ = 11.37
 
 
 def evaluate_stream(model, X_seq_raw, y, intervals, use_online_norm, use_early_exit,
                     mean0, std0, exit_threshold=0.90, gain=1.0, alpha=0.005, warm=60):
-    scaled_raw = X_seq_raw * (gain ** 2)
+    # Physiological gain scaling: Line length scales with g, energy with g^2, Hjorth and ZCR are invariant
+    scale_vec = np.array([gain, gain ** 2, 1.0, 1.0], dtype=np.float32)
+    scaled_raw = X_seq_raw * scale_vec
     device = next(model.parameters()).device
     n_windows = len(scaled_raw)
+
 
     preds = np.zeros(n_windows, dtype=int)
     exit_steps = np.full(n_windows, 4, dtype=int)
@@ -140,15 +144,17 @@ def main():
     X_train_frozen = np.load("data_pipeline/features_out/X_seq.npy")
     X_train_online = np.load("data_pipeline/features_out/X_seq_online.npy")
     y_train = np.load("data_pipeline/features_out/y.npy")
+    groups_train = np.load("data_pipeline/features_out/groups.npy") if os.path.exists("data_pipeline/features_out/groups.npy") else None
     norm_stats = np.load("data_pipeline/features_out/norm_stats.npz")
     mean0, std0 = norm_stats["mean"], norm_stats["std"]
 
-    print(f"\nTraining Set: {len(y_train)} BTE windows (seizure windows: {int(y_train.sum())})")
-    print("1. Training Frozen-Baseline FastGRNN model on X_seq.npy...")
-    model_frozen, _, _ = train_fastgrnn(X_train_frozen, y_train, epochs=200, device=device)
+    print(f"\nTraining Set: {len(y_train)} BTE proxy windows (seizure windows: {int(y_train.sum())})")
+    print("1. Training Frozen-Baseline FastGRNN model on X_seq.npy (grouped split)...")
+    model_frozen, _, _ = train_fastgrnn(X_train_frozen, y_train, groups=groups_train, epochs=200, device=device)
 
-    print("\n2. Training Self-Calibrating FastGRNN model on X_seq_online.npy...")
-    model_online, _, _ = train_fastgrnn(X_train_online, y_train, epochs=200, device=device)
+    print("\n2. Training Self-Calibrating FastGRNN model on X_seq_online.npy (grouped split)...")
+    model_online, _, _ = train_fastgrnn(X_train_online, y_train, groups=groups_train, epochs=200, device=device)
+
 
     # Load held-out test recording (chb01_04.edf) across BTE channels
     test_path = os.path.join(DATA_DIR, TEST_FILES[0])

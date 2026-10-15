@@ -15,8 +15,10 @@ sys.path.append("data_pipeline")
 sys.path.append("classifier")
 sys.path.append("optimization")
 
+import os
 import numpy as np
 import torch
+
 
 from baseline import train_baseline
 from rnn_model import train_rnn
@@ -51,13 +53,15 @@ def main():
                params=rnn_params, macs_estimate="N/A", notes="Week 2 basic RNN")
 
     # --- Stage 3: FastGRNN (lightweight, causal) ---
-    fg_model, X_test_fg, y_test_fg = train_fastgrnn(X_seq, y, device=device)
+    groups = np.load("data_pipeline/features_out/groups.npy") if os.path.exists("data_pipeline/features_out/groups.npy") else None
+    fg_model, X_test_fg, y_test_fg = train_fastgrnn(X_seq, y, groups=groups, device=device)
     with torch.no_grad():
         fg_preds = fg_model(torch.tensor(X_test_fg, dtype=torch.float32, device=device)).argmax(dim=1).cpu().numpy()
     metrics = evaluate(y_test_fg, fg_preds, model_name="DWT + FastGRNN")
     fg_params = sum(p.numel() for p in fg_model.parameters())
     log_result("DWT + FastGRNN", metrics["accuracy"], metrics["sensitivity"],
                params=fg_params, macs_estimate="N/A", notes="Week 2/3 lightweight classifier")
+
 
     print("\nStages 1-3 done. See optimization/ablation_results.csv for the running table.")
     print("Run optimization/gwo_tuning.py separately (it's slower, does many training runs)")

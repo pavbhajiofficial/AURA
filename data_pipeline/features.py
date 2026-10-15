@@ -21,11 +21,50 @@ import pywt
 
 
 def _band_stats(band):
-    line_length = np.sum(np.abs(np.diff(band)))
-    autocorr = np.correlate(band, band, mode="full")[len(band) - 1]
-    autocov = np.cov(band)
-    periodogram = np.mean(np.abs(np.fft.fft(band)) ** 2)
-    return [line_length, autocorr, autocov, periodogram]
+    """
+    Extracts 4 distinct biophysical features per DWT sub-band:
+      1. Line Length (amplitude variation / spike energy)
+      2. Band Energy (mean square power)
+      3. Hjorth Mobility (mean frequency / rhythm, strictly gain-invariant)
+      4. Zero-Crossing Rate (regularity / waveform periodicity, strictly gain-invariant)
+    
+    Replacing the redundant autocorr/periodogram (which were mathematically identical
+    under Parseval's theorem) with Hjorth mobility and zero-crossing rate provides
+    essential frequency and regularity cues without increasing computational cost,
+    and protects the classifier against electrode impedance / amplifier gain shifts.
+    """
+    band = np.asarray(band, dtype=np.float64)
+    n = len(band)
+    if n <= 1:
+        return [0.0, 0.0, 0.0, 0.0]
+
+    diff_band = np.diff(band)
+    line_length = float(np.sum(np.abs(diff_band)))
+    energy = float(np.mean(band ** 2))
+
+    var_band = float(np.var(band))
+    var_diff = float(np.var(diff_band))
+    mobility = float(np.sqrt(var_diff / (var_band + 1e-12)))
+
+    # Zero crossing rate: fraction of samples where sign changes
+    zcr = float(np.mean(np.diff(band > 0) != 0))
+
+    return [line_length, energy, mobility, zcr]
+
+
+def apply_gain_augmentation(X_seq, gain_range=(0.7, 1.5)):
+    """
+    Mild gain augmentation (0.7x to 1.5x) modeling electrode impedance fluctuations
+    and analog front-end gain drift.
+    Feature 0 (Line Length) scales linearly with gain: g
+    Feature 1 (Band Energy) scales quadratically with gain: g^2
+    Feature 2 (Hjorth Mobility) is scale/gain-invariant: g^0 = 1.0
+    Feature 3 (Zero Crossing Rate) is scale/gain-invariant: g^0 = 1.0
+    """
+    g = np.random.uniform(gain_range[0], gain_range[1])
+    scale_vector = np.array([g, g ** 2, 1.0, 1.0], dtype=np.float32)
+    return X_seq * scale_vector
+
 
 
 def _get_1d_signal(window):

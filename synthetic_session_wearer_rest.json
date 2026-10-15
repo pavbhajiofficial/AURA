@@ -1,0 +1,11 @@
+{
+  "wearer_id": "wearer_01",
+  "sample_rate_hz": 256,
+  "afe_gain": 1000.0,
+  "vref_volts": 3.3,
+  "adc_resolution_bits": 12,
+  "data_source": "synthesized_physiological_benchmark",
+  "is_synthetic": true,
+  "activity": "rest",
+  "num_samples": 30720
+}

@@ -57,11 +57,19 @@ def main():
     X = np.load("data_pipeline/features_out/X_seq.npy")
     y = np.load("data_pipeline/features_out/y.npy")
 
-    # ONE split, reused for both models -- this is what makes it controlled
-    stratify = y if y.sum() > 1 and (len(y) - y.sum()) > 1 else None
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.2, random_state=42, stratify=stratify
-    )
+    # ONE split, reused for both models -- grouped by recording to prevent leakage
+    groups = np.load("data_pipeline/features_out/groups.npy") if os.path.exists("data_pipeline/features_out/groups.npy") else None
+    if groups is not None and len(np.unique(groups)) > 1:
+        from sklearn.model_selection import GroupShuffleSplit
+        gss = GroupShuffleSplit(n_splits=1, test_size=0.2, random_state=42)
+        train_idx, test_idx = next(gss.split(X, y, groups=groups))
+        X_train, X_test = X[train_idx], X[test_idx]
+        y_train, y_test = y[train_idx], y[test_idx]
+    else:
+        split_idx = int(0.8 * len(X))
+        X_train, X_test = X[:split_idx], X[split_idx:]
+        y_train, y_test = y[:split_idx], y[split_idx:]
+
 
     print("=== Baseline: DWT + plain LSTM ===")
     baseline = SimpleRNN(input_size=X.shape[2], hidden_size=32)

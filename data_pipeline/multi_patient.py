@@ -19,8 +19,8 @@ from windowing import build_dataset
 from features import dwt_features_sequential
 
 
-def build_multi_patient_dataset(data_dir="data", feature_fn=dwt_features_sequential):
-    """Returns {patient_id: (X, y)}, windows concatenated across each patient's files."""
+def build_multi_patient_dataset(data_dir="data", stride_sec=1.0, feature_fn=dwt_features_sequential):
+    """Returns {patient_id: (X, y, groups)}, windows concatenated across each patient's files."""
     patient_data = {}
 
     patient_folders = sorted(glob.glob(os.path.join(data_dir, "chb*")))
@@ -32,21 +32,27 @@ def build_multi_patient_dataset(data_dir="data", feature_fn=dwt_features_sequent
             continue
 
         edf_files = sorted(glob.glob(os.path.join(folder, "*.edf")))
-        X_list, y_list = [], []
+        X_list, y_list, g_list = [], [], []
         for edf_path in edf_files:
             try:
-                X, y = build_dataset(edf_path, summary_path, feature_fn=feature_fn)
+                X, y = build_dataset(edf_path, summary_path, stride_sec=stride_sec, feature_fn=feature_fn)
                 X_list.append(X)
                 y_list.append(y)
+                g_list.append(np.array([os.path.basename(edf_path)] * len(y)))
             except Exception as e:
                 print(f"Skipping {edf_path}: {e}")
 
         if X_list:
-            patient_data[patient_id] = (np.concatenate(X_list), np.concatenate(y_list))
+            patient_data[patient_id] = (
+                np.concatenate(X_list),
+                np.concatenate(y_list),
+                np.concatenate(g_list)
+            )
             print(f"{patient_id}: {patient_data[patient_id][0].shape[0]} windows, "
-                  f"{int(patient_data[patient_id][1].sum())} seizure windows")
+                  f"{int(patient_data[patient_id][1].sum())} seizure windows across {len(X_list)} recordings")
 
     return patient_data
+
 
 
 if __name__ == "__main__":

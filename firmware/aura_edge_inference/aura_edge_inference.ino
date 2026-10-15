@@ -118,20 +118,21 @@ void loop() {
 
     float prob_norm = 0.0f;
     float prob_seiz = 0.0f;
-    int exit_step = 4;
-    uint32_t cycles = 0;
+    StageCycleBreakdown breakdown;
 
-    // Run On-Chip Streaming Inference with Early Exit (Mechanism 2 + Mechanism 1)
-    int raw_prediction = run_streaming_inference(
+
+    // Run On-Chip Streaming Inference with Early Exit and Per-Stage Cycle Counter Measurement
+    int raw_prediction = run_streaming_inference_detailed(
         &device_normalizer,
         sample.raw_features,
         EXIT_THRESHOLDS[0],
         prob_norm,
         prob_seiz,
-        exit_step,
-        cycles
+        breakdown
     );
 
+    int exit_step = breakdown.exit_step;
+    uint32_t cycles = breakdown.total_cycles;
     float latency_us = (float)cycles / (SystemCoreClock / 1000000.0f);
     float compute_fraction = LEVEL_COMPUTE_COSTS[exit_step];
     float energy_saved_pct = (1.0f - compute_fraction) * 100.0f;
@@ -146,17 +147,34 @@ void loop() {
       Serial.println(F(" (Full-pass evaluated across all 5 bands)"));
     }
 
-    Serial.print(F("  [CYCLE COUNT]     : "));
+    Serial.print(F("  [TOTAL CYCLES]    : "));
     Serial.print(cycles);
     Serial.print(F(" cycles ("));
     Serial.print(latency_us, 1);
-    Serial.println(F(" us)"));
+    Serial.println(F(" us @ 64MHz)"));
+
+    // Per-stage measured cycle breakdown from ARM DWT_CYCCNT
+    Serial.println(F("  [STAGE BREAKDOWN] :"));
+    for (int s = 0; s <= exit_step; s++) {
+      Serial.print(F("    - Step "));
+      Serial.print(s);
+      Serial.print(F(": Norm="));
+      Serial.print(breakdown.norm_cycles[s]);
+      Serial.print(F(" cyc, FastGRNN="));
+      Serial.print(breakdown.grnn_cycles[s]);
+      Serial.print(F(" cyc, Head="));
+      Serial.print(breakdown.head_cycles[s]);
+      Serial.print(F(" cyc | Total="));
+      Serial.print(breakdown.step_total_cycles[s]);
+      Serial.println(F(" cyc"));
+    }
 
     Serial.print(F("  [CONFIDENCE]      : Normal: "));
     Serial.print(prob_norm * 100.0f, 1);
     Serial.print(F("% | Seizure: "));
     Serial.print(prob_seiz * 100.0f, 1);
     Serial.println(F("%"));
+
 
     // --- TIER 4: Temporal Hysteresis Filter ---
     if (raw_prediction == 1) {

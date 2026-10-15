@@ -30,8 +30,8 @@ def load_recording(name, mean, std):
         print(f"SKIP {name}: file not found")
         return None
     try:
-        X, y = build_dataset(path, SUMMARY, window_sec=WINDOW_SEC,
-                             feature_fn=dwt_features_sequential)
+        X, y = build_dataset(path, SUMMARY, window_sec=WINDOW_SEC, stride_sec=1.0,
+                             feature_fn=dwt_features_sequential, channel_mode="bte")
     except Exception as e:
         print(f"SKIP {name}: unreadable ({type(e).__name__}) -- likely an incomplete download")
         return None
@@ -44,10 +44,12 @@ def main():
 
     X_train = np.load("data_pipeline/features_out/X_seq.npy")
     y_train = np.load("data_pipeline/features_out/y.npy")
+    groups_train = np.load("data_pipeline/features_out/groups.npy") if os.path.exists("data_pipeline/features_out/groups.npy") else None
     stats = np.load("data_pipeline/features_out/norm_stats.npz")
     mean, std = stats["mean"], stats["std"]
     print(f"Training windows: {len(y_train)} ({int(y_train.sum())} seizure)")
-    model, _, _ = train_fastgrnn(X_train, y_train, device=device)
+    model, _, _ = train_fastgrnn(X_train, y_train, groups=groups_train, device=device)
+
 
     tests = []
     for name in TEST_FILES:
