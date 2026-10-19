@@ -41,7 +41,6 @@ def load_recorded_session_files(session_dir=".", window_sec=4, fs=256):
     """
     session_files = sorted(
         glob.glob(os.path.join(session_dir, "synthetic_session_*.csv")) +
-        glob.glob(os.path.join(session_dir, "session_wearer_*.csv")) +
         glob.glob(os.path.join(session_dir, "session_*.csv"))
     )
     # Deduplicate while preserving order

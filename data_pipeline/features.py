@@ -44,7 +44,8 @@ def _band_stats(band):
 
     var_band = float(np.var(band))
     var_diff = float(np.var(diff_band))
-    mobility = float(np.sqrt(var_diff / (var_band + 1e-12)))
+    # Biophysical uV epsilon (1e-6) eliminates volt-scale underflow near 1e-12 and matches firmware exactly
+    mobility = float(np.sqrt(var_diff / (var_band + 1e-6)))
 
     # Zero crossing rate: fraction of samples where sign changes
     zcr = float(np.mean(np.diff(band > 0) != 0))
@@ -68,13 +69,20 @@ def apply_gain_augmentation(X_seq, gain_range=(0.7, 1.5)):
 
 
 def _get_1d_signal(window):
-    """Extracts a 1D single-channel time series from single-channel ear EEG or multi-channel window."""
-    arr = np.asarray(window)
+    """Extracts a 1D single-channel time series from single-channel ear EEG or multi-channel window.
+    Ensures standard clinical microvolt (uV) scale (1 V = 1e6 uV), preventing variance underflow."""
+    arr = np.asarray(window, dtype=np.float64)
     if arr.ndim == 1:
-        return arr
+        sig = arr
     elif arr.ndim == 2:
-        return arr[0] if arr.shape[0] == 1 else arr.mean(axis=0)
-    return arr.squeeze()
+        sig = arr[0] if arr.shape[0] == 1 else arr.mean(axis=0)
+    else:
+        sig = arr.squeeze()
+    
+    # Scale from Volts to microvolts (uV) if data is in standard SI Volts
+    if np.max(np.abs(sig)) < 1.0:
+        sig = sig * 1e6
+    return sig
 
 
 def dwt_features_flat(window):

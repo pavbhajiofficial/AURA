@@ -1,0 +1,56 @@
+[
+  {
+    "timestamp": "2026-10-18T15:21:14Z",
+    "configuration": "M0: Frozen Norm + No Early Exit (Baseline)",
+    "accuracy": "N/A",
+    "sensitivity": 1.0,
+    "params": 1548,
+    "macs_estimate": "45939 cyc (11.37 uJ modeled)",
+    "notes": "3-seed mean: Sens=100.0%, FA/hr=1.67, Delay=+7.7s, Modeled Energy Saved=-0.0%"
+  },
+  {
+    "timestamp": "2026-10-18T15:21:14Z",
+    "configuration": "M1: Self-Calibrating Norm + No Early Exit",
+    "accuracy": "N/A",
+    "sensitivity": 1.0,
+    "params": 1548,
+    "macs_estimate": "45939 cyc (11.37 uJ modeled)",
+    "notes": "3-seed mean: Sens=100.0%, FA/hr=1.33, Delay=+8.7s, Modeled Energy Saved=-0.0%"
+  },
+  {
+    "timestamp": "2026-10-18T15:21:14Z",
+    "configuration": "M2: Frozen Norm + Streaming Early Exit",
+    "accuracy": "N/A",
+    "sensitivity": 1.0,
+    "params": 1548,
+    "macs_estimate": "28627 cyc (7.09 uJ modeled)",
+    "notes": "3-seed mean: Sens=100.0%, FA/hr=1.33, Delay=+7.7s, Modeled Energy Saved=37.7%"
+  },
+  {
+    "timestamp": "2026-10-18T15:21:14Z",
+    "configuration": "M1+M2: Self-Calibrating + Early Exit (Proposed)",
+    "accuracy": "N/A",
+    "sensitivity": 1.0,
+    "params": 1548,
+    "macs_estimate": "25770 cyc (6.38 uJ modeled)",
+    "notes": "3-seed mean: Sens=100.0%, FA/hr=1.33, Delay=+8.7s, Modeled Energy Saved=43.9%"
+  },
+  {
+    "timestamp": "2026-10-18T15:23:45Z",
+    "configuration": "FastGRNN, LOPO (held out chb02)",
+    "accuracy": "N/A",
+    "sensitivity": 0.0,
+    "params": 1548,
+    "macs_estimate": "N/A",
+    "notes": "LOPO (3 seeds, causal events): sens=0.00+-0.00 @ FAR=22.59+-0.00/hr (thresh=0.86)"
+  },
+  {
+    "timestamp": "2026-10-18T15:23:45Z",
+    "configuration": "FastGRNN, LOPO (Multi-patient average)",
+    "accuracy": "N/A",
+    "sensitivity": 0.0,
+    "params": "N/A",
+    "macs_estimate": "N/A",
+    "notes": "Averaged across 1 held-out patients; deployable FAR: 22.59/hr, Sens: 0.0%"
+  }
+]

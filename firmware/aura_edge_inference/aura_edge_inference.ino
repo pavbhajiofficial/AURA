@@ -118,13 +118,13 @@ void loop() {
 
     float prob_norm = 0.0f;
     float prob_seiz = 0.0f;
-    StageCycleBreakdown breakdown;
+    StageCycleBreakdown breakdown = {0};
 
-
-    // Run On-Chip Streaming Inference with Early Exit and Per-Stage Cycle Counter Measurement
-    int raw_prediction = run_streaming_inference_detailed(
+    // Run On-Chip Streaming DWT & FastGRNN Pipeline directly on raw EEG biopotentials (1024 samples @ 256 Hz in uV)
+    int raw_prediction = run_streaming_pipeline_raw(
         &device_normalizer,
-        sample.raw_features,
+        sample.raw_samples,
+        1024,
         EXIT_THRESHOLDS[0],
         prob_norm,
         prob_seiz,
@@ -134,8 +134,10 @@ void loop() {
     int exit_step = breakdown.exit_step;
     uint32_t cycles = breakdown.total_cycles;
     float latency_us = (float)cycles / (SystemCoreClock / 1000000.0f);
-    float compute_fraction = LEVEL_COMPUTE_COSTS[exit_step];
-    float energy_saved_pct = (1.0f - compute_fraction) * 100.0f;
+    // Measured compute energy savings relative to full-pass 5-level DWT + FastGRNN baseline
+    const uint32_t FULL_PASS_BASELINE_CYCLES = 45945;
+    float energy_saved_pct = (cycles < FULL_PASS_BASELINE_CYCLES) ?
+        ((1.0f - ((float)cycles / (float)FULL_PASS_BASELINE_CYCLES)) * 100.0f) : 0.0f;
 
     Serial.print(F("  [TIER 3 FastGRNN] : Streamed to Step "));
     Serial.print(exit_step);
@@ -158,7 +160,9 @@ void loop() {
     for (int s = 0; s <= exit_step; s++) {
       Serial.print(F("    - Step "));
       Serial.print(s);
-      Serial.print(F(": Norm="));
+      Serial.print(F(": DWT="));
+      Serial.print(breakdown.dwt_cycles[s]);
+      Serial.print(F(" cyc, Norm="));
       Serial.print(breakdown.norm_cycles[s]);
       Serial.print(F(" cyc, FastGRNN="));
       Serial.print(breakdown.grnn_cycles[s]);

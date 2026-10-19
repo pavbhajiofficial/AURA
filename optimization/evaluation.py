@@ -9,8 +9,11 @@ from sklearn.metrics import accuracy_score, recall_score, precision_score, confu
 import matplotlib.pyplot as plt
 
 
-def evaluate(y_true, y_pred, model_name="model", window_sec=4, stride_sec=1.0):
-    """Print and return standard clinical metrics for an edge seizure detector."""
+def evaluate(y_true, y_pred, model_name="model", window_sec=4, stride_sec=1.0, n_channels=1, total_hours=None, use_persistence=True):
+    """
+    Print and return standard clinical metrics for an edge seizure detector.
+    Correctly accounts for channel stacking and overlapping window strides in total_hours.
+    """
     acc = accuracy_score(y_true, y_pred)
     sensitivity = recall_score(y_true, y_pred, zero_division=0)   # did we catch the seizures
     precision = precision_score(y_true, y_pred, zero_division=0)  # were our alarms real
@@ -19,13 +22,37 @@ def evaluate(y_true, y_pred, model_name="model", window_sec=4, stride_sec=1.0):
     total_seizures = int(np.sum(y_true == 1))
     seizures_caught = int(np.sum((y_pred == 1) & (y_true == 1)))
     false_alarm_windows = int(np.sum((y_pred == 1) & (y_true == 0)))
+    sensitivity = (recall_score(y_true, y_pred, zero_division=0) if total_seizures > 0 else None)
 
-    # Compute false alarms per hour
-    effective_step_sec = stride_sec if stride_sec is not None else window_sec
-    total_hours = (len(y_true) * effective_step_sec) / 3600.0 if len(y_true) > 0 else 1.0
-    transitions = np.diff(np.concatenate([[0], (y_pred == 1).astype(int)])) == 1
-    fa_events = int(np.sum(transitions & (y_true == 0)))
-    fa_per_hour = fa_events / max(0.01, total_hours)
+    # Compute false alarms per hour with correct hour accounting across channels
+    if total_hours is None:
+        effective_step_sec = stride_sec if stride_sec is not None else window_sec
+        total_hours = ((len(y_true) / max(1, n_channels)) * effective_step_sec) / 3600.0 if len(y_true) > 0 else 0.0
+
+    if total_hours <= 0:
+        total_hours = 0.001
+
+    if use_persistence and len(y_pred) > 0:
+        # 8s persistence alarm logic with causal alarm timing
+        step = stride_sec if stride_sec is not None else window_sec
+        w_times = np.arange(len(y_pred)) * step
+        from eval_utils import compute_alarms
+        alarm_times, _ = compute_alarms(
+            y_pred, w_times, window_sec=window_sec,
+            raise_persist_sec=8.0, clear_persist_sec=20.0, refractory_sec=60.0
+        )
+        # Any alarm occurring during normal periods
+        fa_events = 0
+        for at in alarm_times:
+            # Alarm was fired on window starting at at - window_sec
+            idx = max(0, min(int(round((at - window_sec) / step)), len(y_true) - 1))
+            if y_true[idx] == 0:
+                fa_events += 1
+    else:
+        transitions = np.diff(np.concatenate([[0], (y_pred == 1).astype(int)])) == 1
+        fa_events = int(np.sum(transitions & (y_true == 0)))
+
+    fa_per_hour = fa_events / max(0.001, total_hours)
 
     print(f"--- {model_name} ---")
     print(f"Accuracy:            {acc:.3f}")

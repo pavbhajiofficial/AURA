@@ -137,7 +137,6 @@ def main():
             meta["data_source"] = "synthesized_physiological_benchmark"
             meta["is_synthetic"] = True
             save_session_files(f"synthetic_session_wearer_{name}", t, counts, volts, labels, meta)
-            save_session_files(f"session_wearer_{name}", t, counts, volts, labels, meta)
         print("\nAll 4 session recordings generated (labeled as synthetic benchmarks for artifact_model.py).")
         return
 

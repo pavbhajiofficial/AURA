@@ -1,13 +1,26 @@
 #pragma once
-#include <Arduino.h>
+#if defined(ARDUINO)
+  #include <Arduino.h>
+#else
+  #include <stdint.h>
+  #include <stdbool.h>
+  #include <string.h>
+#endif
 #include <math.h>
 #include "fastgrnn_weights.h"
 
 // --- Cortex-M4 Hardware Cycle Counter Registers ---
-#ifndef DWT_CTRL
-#define DWT_CTRL   (*(volatile uint32_t*)0xE0001000)
-#define DWT_CYCCNT (*(volatile uint32_t*)0xE0001004)
-#define DEMCR      (*(volatile uint32_t*)0xE000EDFC)
+#if defined(__arm__) || defined(ARDUINO)
+  #ifndef DWT_CTRL
+  #define DWT_CTRL   (*(volatile uint32_t*)0xE0001000)
+  #define DWT_CYCCNT (*(volatile uint32_t*)0xE0001004)
+  #define DEMCR      (*(volatile uint32_t*)0xE000EDFC)
+  #endif
+#else
+  // Host test mock cycle counter
+  static volatile uint32_t DWT_CYCCNT = 0;
+  static volatile uint32_t DWT_CTRL = 0;
+  static volatile uint32_t DEMCR = 0;
 #endif
 
 // Fast Sigmoid
@@ -157,7 +170,7 @@ inline void compute_subband_stats(const float* band, int n, float stats[4]) {
   float fn = (float)n;
   float mean_x = sum_x / fn;
   float var_x = (sum_sq / fn) - (mean_x * mean_x);
-  if (var_x < 1e-12f) var_x = 1e-12f;
+  if (var_x < 0.0f) var_x = 0.0f;
 
   float fn_diff = (float)(n - 1);
   float mean_diff = sum_diff / fn_diff;
@@ -166,43 +179,57 @@ inline void compute_subband_stats(const float* band, int n, float stats[4]) {
 
   stats[0] = line_len;
   stats[1] = sum_sq / fn;
-  stats[2] = sqrtf(var_diff / var_x);
+  // Biophysical uV epsilon (1e-6f) matches Python exactly, eliminating volt-scale clamping distortion
+  stats[2] = sqrtf(var_diff / (var_x + 1e-6f));
   stats[3] = (float)zcr_count / fn_diff;
 }
 
-// Daubechies 4 (db4) 8-tap filter coefficients for on-chip DWT
-const float DB4_LO_D[8] = {
-  -0.010597401785f,  0.032883011667f,  0.030841381836f, -0.187034811719f,
-  -0.027983769417f,  0.630880767930f,  0.714846570553f,  0.230377813309f
+// Daubechies 4 (db4) 8-tap filter coefficients (time-reversed for exact convolution parity with PyWavelets pywt.wavedec)
+const float DB4_LO_D_REV[8] = {
+   0.2303778133088965f,   0.7148465705529157f,   0.6308807679298589f,  -0.027983769416859854f,
+  -0.18703481171909309f,  0.030841381835560764f, 0.0328830116668852f,  -0.010597401785069032f
 };
-const float DB4_HI_D[8] = {
-  -0.230377813309f,  0.714846570553f, -0.630880767930f, -0.027983769417f,
-   0.187034811719f,  0.030841381836f, -0.032883011667f, -0.010597401785f
+const float DB4_HI_D_REV[8] = {
+  -0.010597401785069032f, -0.0328830116668852f,  0.030841381835560764f, 0.18703481171909309f,
+  -0.027983769416859854f, -0.6308807679298589f,  0.7148465705529157f,  -0.2303778133088965f
 };
 
-// Performs one level of DWT on-chip and extracts detail band stats
-inline void dwt_db4_step_and_stats(const float* in, int in_len, float* approx_out, float stats[4]) {
-  int half_len = in_len / 2;
-  float detail[512];
-  int out_len = (half_len < 512) ? half_len : 512;
+// Mirror symmetric extension boundary condition matching PyWavelets mode='symmetric'
+inline float get_symmetric_sample(const float* signal, int idx, int N) {
+  while (idx < 0 || idx >= N) {
+    if (idx < 0) {
+      idx = -1 - idx;
+    } else if (idx >= N) {
+      idx = 2 * N - 1 - idx;
+    }
+  }
+  return signal[idx];
+}
 
-  for (int i = 0; i < out_len; i++) {
+// Performs one level of DWT on-chip with exact PyWavelets mathematical parity and extracts detail band stats
+inline void dwt_db4_step_and_stats(const float* in, int in_len, float* approx_out, int &approx_len, float stats[4]) {
+  int out_len = (in_len + 7) / 2;
+  approx_len = out_len;
+  float detail[515];
+  int max_out = (out_len < 515) ? out_len : 515;
+
+  for (int i = 0; i < max_out; i++) {
     float a_acc = 0.0f;
     float d_acc = 0.0f;
     for (int k = 0; k < 8; k++) {
-      int idx = 2 * i + k;
-      if (idx >= in_len) idx %= in_len;
-      a_acc += DB4_LO_D[k] * in[idx];
-      d_acc += DB4_HI_D[k] * in[idx];
+      float s = get_symmetric_sample(in, 2 * i - 6 + k, in_len);
+      a_acc += DB4_LO_D_REV[k] * s;
+      d_acc += DB4_HI_D_REV[k] * s;
     }
     approx_out[i] = a_acc;
     detail[i] = d_acc;
   }
-  compute_subband_stats(detail, out_len, stats);
+  compute_subband_stats(detail, max_out, stats);
 }
 
 // Per-Stage Hardware Cycle Profiling Breakdown
 struct StageCycleBreakdown {
+  uint32_t dwt_cycles[5];
   uint32_t norm_cycles[5];
   uint32_t grnn_cycles[5];
   uint32_t head_cycles[5];
@@ -263,9 +290,18 @@ inline int run_streaming_inference_detailed(
     StageCycleBreakdown &breakdown
 ) {
   float h[32] = {0.0f};
+  for (int s = 0; s < 5; s++) {
+    breakdown.dwt_cycles[s] = 0;
+    breakdown.norm_cycles[s] = 0;
+    breakdown.grnn_cycles[s] = 0;
+    breakdown.head_cycles[s] = 0;
+    breakdown.step_total_cycles[s] = 0;
+  }
+  breakdown.total_cycles = 0;
+  breakdown.exit_step = 4;
+
   uint32_t start_all = DWT_CYCCNT;
   int decision = 0;
-  breakdown.exit_step = 4;
 
   for (int t = 0; t < 5; t++) {
     uint32_t t0 = DWT_CYCCNT;
@@ -288,6 +324,89 @@ inline int run_streaming_inference_detailed(
         decision = 0;
         breakdown.exit_step = t;
         break;
+      }
+    } else {
+      decision = (prob_seiz >= 0.50f) ? 1 : 0;
+      breakdown.exit_step = 4;
+    }
+  }
+
+  uint32_t end_all = DWT_CYCCNT;
+  breakdown.total_cycles = end_all - start_all;
+  normalizer_update(norm, decision == 0);
+  return decision;
+}
+
+// Lazy on-demand streaming DWT & FastGRNN pipeline from raw EEG samples:
+// Computes DWT level-by-level (Level 1 first). If early exit fires at Step 0,
+// subsequent DWT levels (Level 2, 3, 4) are completely bypassed on the Cortex-M4,
+// physically saving ~40-50% CPU cycles and battery power!
+inline int run_streaming_pipeline_raw(
+    OnlineNormalizer* norm,
+    const float* raw_eeg,
+    int raw_len,
+    float exit_threshold,
+    float &prob_norm,
+    float &prob_seiz,
+    StageCycleBreakdown &breakdown
+) {
+  float h[32] = {0.0f};
+  for (int s = 0; s < 5; s++) {
+    breakdown.dwt_cycles[s] = 0;
+    breakdown.norm_cycles[s] = 0;
+    breakdown.grnn_cycles[s] = 0;
+    breakdown.head_cycles[s] = 0;
+    breakdown.step_total_cycles[s] = 0;
+  }
+  breakdown.total_cycles = 0;
+  breakdown.exit_step = 4;
+
+  uint32_t start_all = DWT_CYCCNT;
+  int decision = 0;
+
+  float bufA[520];
+  float bufB[520];
+  const float* curr_in = raw_eeg;
+  float* curr_out = bufA;
+  int curr_len = raw_len;
+
+  for (int t = 0; t < 5; t++) {
+    uint32_t t_dwt_start = DWT_CYCCNT;
+    float raw_band[4];
+    int next_len = 0;
+
+    if (t < 4) {
+      dwt_db4_step_and_stats(curr_in, curr_len, curr_out, next_len, raw_band);
+      curr_in = curr_out;
+      curr_out = (curr_out == bufA) ? bufB : bufA;
+      curr_len = next_len;
+    } else {
+      // Step 4 is the final approximation band (A4)
+      compute_subband_stats(curr_in, curr_len, raw_band);
+    }
+    uint32_t t_dwt_end = DWT_CYCCNT;
+    breakdown.dwt_cycles[t] = t_dwt_end - t_dwt_start;
+
+    uint32_t t0 = DWT_CYCCNT;
+    float xt[4];
+    normalizer_transform_step(norm, t, raw_band, xt);
+    uint32_t t1 = DWT_CYCCNT;
+    breakdown.norm_cycles[t] = t1 - t0;
+
+    fastgrnn_cell_step(xt, h);
+    uint32_t t2 = DWT_CYCCNT;
+    breakdown.grnn_cycles[t] = t2 - t1;
+
+    fastgrnn_head_eval(t, h, prob_norm, prob_seiz);
+    uint32_t t3 = DWT_CYCCNT;
+    breakdown.head_cycles[t] = t3 - t2;
+    breakdown.step_total_cycles[t] = (t_dwt_end - t_dwt_start) + (t3 - t0);
+
+    if (t < 4) {
+      if (prob_norm >= exit_threshold) {
+        decision = 0;
+        breakdown.exit_step = t;
+        break; // EARLY EXIT: Remaining DWT levels completely bypassed on Cortex-M4!
       }
     } else {
       decision = (prob_seiz >= 0.50f) ? 1 : 0;

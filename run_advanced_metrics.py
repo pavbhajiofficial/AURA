@@ -74,7 +74,7 @@ def main():
     print("\n=== Onset-to-detection latency ===")
     all_latencies = []
     for (name, _, _, intervals), pr in zip(tests, preds):
-        all_latencies.extend(compute_onset_latency(pr, WINDOW_SEC, intervals))
+        all_latencies.extend(compute_onset_latency(pr, window_sec=WINDOW_SEC, seizure_intervals=intervals, stride_sec=1.0))
     latency_summary = summarize_latencies(all_latencies)
     log_result("FastGRNN + onset latency metric", accuracy="N/A", sensitivity="N/A",
                params="N/A", macs_estimate="N/A",
@@ -95,7 +95,7 @@ def main():
         for (name, _, _, intervals), p in zip(tests, probs):
             pr = (p >= thr).astype(int)
             raw_pred.append(pr)
-            lat.extend(compute_onset_latency(pr, WINDOW_SEC, intervals))
+            lat.extend(compute_onset_latency(pr, window_sec=WINDOW_SEC, seizure_intervals=intervals, stride_sec=1.0))
         det = sum(l is not None for l in lat)
         rp = np.concatenate(raw_pred)
         far_raw = false_alarm_rate(rp, y_test_all)

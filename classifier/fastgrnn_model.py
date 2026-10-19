@@ -53,8 +53,11 @@ class FastGRNNClassifier(nn.Module):
         """
         Mechanism 2: Streaming early exit inference.
         Evaluates sub-bands finest-first and exits early when the model is
-        confidently normal (P(normal) >= exit_threshold). Never exits early
-        to declare seizure, fully protecting clinical sensitivity.
+        confidently normal (P(normal) >= exit_threshold). Early exit only
+        classifies as normal, never declaring seizure early.
+        Note: while conservative thresholds (>= 0.90) preserve sensitivity,
+        aggressive thresholds (< 0.85) trade off clinical sensitivity for
+        energy reduction on subtle or atypical seizure onset patterns.
 
         Wavelet compute relative costs:
           - Step 0 (Level 1 DWT): 52% of compute (saves 48%)
@@ -136,61 +139,135 @@ class FastGRNNClassifier(nn.Module):
 
 
 def train_fastgrnn(
-    X, y, groups=None, hidden_size=32, epochs=200, lr=0.01, seed=0, device=None,
-    step_weights=None, num_classes=2, augment_gain=True, gain_range=(0.7, 1.5)
+    X, y, X_val=None, y_val=None, groups=None, hidden_size=32,
+    batch_size=256, epochs=50, lr=0.01, weight_decay=1e-4, patience=10,
+    seed=42, device=None, step_weights=None, num_classes=2,
+    augment_gain=True, gain_range=(0.7, 1.5), verbose=True
 ):
+    """
+    Trains FastGRNN using mini-batch gradient descent with learning rate scheduling
+    and early stopping on an explicit validation set.
+
+    Parameters:
+      X: Training input features (N, num_steps, num_features).
+      y: Training labels (N,).
+      X_val, y_val: Optional explicit validation set. If None and groups provided,
+                    performs a grouped split; otherwise trains on full X.
+      batch_size: Mini-batch size (default 256).
+      epochs: Real training epochs (default 50).
+      lr: Initial learning rate (default 0.01).
+      weight_decay: L2 regularization factor.
+      patience: Epochs without validation loss improvement before early stopping.
+      seed: Random seed for reproducibility across numpy, torch and cuda.
+    """
     device = get_device(device)
+    np.random.seed(seed)
     torch.manual_seed(seed)
     if device.type == "cuda":
         torch.cuda.manual_seed_all(seed)
 
-    # Grouped split by recording/patient to prevent adjacent window leakage:
-    if groups is not None and len(np.unique(groups)) > 1:
-        gss = GroupShuffleSplit(n_splits=1, test_size=0.2, random_state=42)
-        train_idx, test_idx = next(gss.split(X, y, groups=groups))
-        X_train, X_test = X[train_idx], X[test_idx]
-        y_train, y_test = y[train_idx], y[test_idx]
-        print(f"Grouped train/test split across {len(np.unique(groups))} recordings:")
-        print(f"  Train: {len(y_train)} windows ({int(y_train.sum())} seizures) from {len(np.unique(groups[train_idx]))} files")
-        print(f"  Test : {len(y_test)} windows ({int(y_test.sum())} seizures) from {len(np.unique(groups[test_idx]))} files")
+    # Determine train and validation sets
+    if X_val is not None and y_val is not None:
+        X_train, y_train = X, y
+        X_eval, y_eval = X_val, y_val
+    elif groups is not None and len(np.unique(groups)) > 1:
+        gss = GroupShuffleSplit(n_splits=1, test_size=0.2, random_state=seed)
+        train_idx, val_idx = next(gss.split(X, y, groups=groups))
+        X_train, X_eval = X[train_idx], X[val_idx]
+        y_train, y_eval = y[train_idx], y[val_idx]
+        if verbose:
+            print(f"Grouped train/val split across {len(np.unique(groups))} recordings:")
+            print(f"  Train: {len(y_train)} windows ({int(y_train.sum())} seizures)")
+            print(f"  Val  : {len(y_eval)} windows ({int(y_eval.sum())} seizures)")
     else:
-        # Chronological block split to avoid adjacent window correlation leakage
-        split_idx = int(0.8 * len(X))
-        X_train, X_test = X[:split_idx], X[split_idx:]
-        y_train, y_test = y[:split_idx], y[split_idx:]
+        # Train on full provided training data
+        X_train, y_train = X, y
+        X_eval, y_eval = None, None
 
     if step_weights is None:
         step_weights = [0.2, 0.2, 0.2, 0.2, 1.0]
 
     model = FastGRNNClassifier(
-        input_size=X.shape[2], hidden_size=hidden_size,
-        num_classes=num_classes, num_steps=X.shape[1]
+        input_size=X_train.shape[2], hidden_size=hidden_size,
+        num_classes=num_classes, num_steps=X_train.shape[1]
     ).to(device)
-    optimizer = torch.optim.Adam(model.parameters(), lr=lr)
+
+    optimizer = torch.optim.Adam(model.parameters(), lr=lr, weight_decay=weight_decay)
+    scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(optimizer, mode='min', factor=0.5, patience=4)
     loss_fn = nn.CrossEntropyLoss(weight=balanced_class_weights(y_train, num_classes=num_classes, device=device))
 
-    X_train_base = X_train.copy()
-    y_train_t = torch.tensor(y_train, dtype=torch.long, device=device)
+    # Mini-batch DataLoader
+    from torch.utils.data import TensorDataset, DataLoader
+    dataset = TensorDataset(torch.tensor(X_train, dtype=torch.float32), torch.tensor(y_train, dtype=torch.long))
+    loader = DataLoader(dataset, batch_size=batch_size, shuffle=True)
+
+    best_val_loss = float("inf")
+    best_state = None
+    best_epoch = epochs
+    no_improve_epochs = 0
+
+    if X_eval is not None and y_eval is not None:
+        eval_X_t = torch.tensor(X_eval, dtype=torch.float32, device=device)
+        eval_y_t = torch.tensor(y_eval, dtype=torch.long, device=device)
 
     for epoch in range(epochs):
-        optimizer.zero_grad()
-        if augment_gain and X_train_base.shape[2] == 4:
-            # Mild gain augmentation (0.7x - 1.5x) modeling contact impedance drift:
-            # Feature 0 (line length) scales as g, feature 1 (energy) as g^2, features 2 & 3 (Hjorth, ZCR) invariant
-            g = float(np.random.uniform(gain_range[0], gain_range[1]))
-            scale_vec = torch.tensor([g, g**2, 1.0, 1.0], dtype=torch.float32, device=device)
-            X_batch = torch.tensor(X_train_base, dtype=torch.float32, device=device) * scale_vec
+        model.train()
+        total_loss = 0.0
+
+        for batch_X, batch_y in loader:
+            batch_X = batch_X.to(device)
+            batch_y = batch_y.to(device)
+
+            if augment_gain and batch_X.shape[2] == 4:
+                # Physics-based gain augmentation per mini-batch
+                g = float(np.random.uniform(gain_range[0], gain_range[1]))
+                scale_vec = torch.tensor([g, g**2, 1.0, 1.0], dtype=torch.float32, device=device)
+                batch_X = batch_X * scale_vec
+
+            optimizer.zero_grad()
+            outs = model(batch_X, all_steps=True)
+            loss = sum(w * loss_fn(out, batch_y) for w, out in zip(step_weights, outs))
+            loss.backward()
+            optimizer.step()
+            total_loss += loss.item() * len(batch_y)
+
+        train_loss = total_loss / len(X_train)
+
+        # Validation evaluation
+        if X_eval is not None and y_eval is not None:
+            model.eval()
+            with torch.no_grad():
+                val_outs = model(eval_X_t, all_steps=True)
+                val_loss = sum(w * loss_fn(out, eval_y_t) for w, out in zip(step_weights, val_outs)).item()
+
+            scheduler.step(val_loss)
+
+            if val_loss < best_val_loss - 1e-4:
+                best_val_loss = val_loss
+                best_epoch = epoch + 1
+                best_state = {k: v.cpu().clone() for k, v in model.state_dict().items()}
+                no_improve_epochs = 0
+            else:
+                no_improve_epochs += 1
+
+            if verbose and (epoch % 10 == 0 or epoch == epochs - 1):
+                print(f"Epoch {epoch:2d}: train_loss = {train_loss:.4f} | val_loss = {val_loss:.4f} (best: {best_val_loss:.4f})")
+
+            if no_improve_epochs >= patience:
+                if verbose:
+                    print(f"Early stopping triggered at epoch {epoch} (no val_loss improvement for {patience} epochs).")
+                break
         else:
-            X_batch = torch.tensor(X_train_base, dtype=torch.float32, device=device)
+            scheduler.step(train_loss)
+            if verbose and (epoch % 10 == 0 or epoch == epochs - 1):
+                print(f"Epoch {epoch:2d}: train_loss = {train_loss:.4f}")
 
-        outs = model(X_batch, all_steps=True)
-        loss = sum(w * loss_fn(out, y_train_t) for w, out in zip(step_weights, outs))
-        loss.backward()
-        optimizer.step()
-        if epoch % 25 == 0:
-            print(f"Epoch {epoch}: multi-step loss = {loss.item():.4f}")
+    if best_state is not None:
+        model.load_state_dict(best_state)
 
-    return model, X_test, y_test
+    model.best_epoch = best_epoch
+    model.best_val_loss = best_val_loss
+    return model, X_eval, y_eval
 
 
 if __name__ == "__main__":

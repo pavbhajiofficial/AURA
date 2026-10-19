@@ -26,30 +26,38 @@ def get_ordered_predictions(model, X_seq_ordered, threshold=0.5, device=None):
 
 
 
-def compute_onset_latency(preds, window_sec, seizure_intervals, seizure_class=1):
+def compute_onset_latency(preds, window_sec=4, seizure_intervals=None, stride_sec=1.0, window_times=None, preictal_tolerance=30.0, seizure_class=1):
     """
     preds: array of predicted classes, one per window, IN TIME ORDER
     window_sec: window length used when building these windows
     seizure_intervals: [(start_sec, end_sec), ...] from the summary file
+    stride_sec: step between consecutive windows (e.g. 1.0s for 75% overlap)
+    window_times: optional array of explicit timestamps for each window
+    preictal_tolerance: seconds before annotated onset where alarms count as valid early warnings
     seizure_class: which predicted label counts as "seizure detected"
 
     Returns a list of latencies in seconds, one per seizure in this
-    recording. A missed seizure (never flagged during its own interval)
-    is recorded as None.
+    recording. A missed seizure (never flagged during its own interval or tolerance)
+    is recorded strictly as None. Negative latencies represent legitimate early warnings.
     """
+    if seizure_intervals is None:
+        seizure_intervals = []
     latencies = []
+    effective_step = stride_sec if stride_sec is not None else window_sec
+
     for (onset, offset) in seizure_intervals:
         detected_at = None
         for i, pred in enumerate(preds):
-            window_start = i * window_sec
-            if window_start < onset:
+            window_start = window_times[i] if window_times is not None else (i * effective_step)
+            window_causal = window_start + float(window_sec)
+            if window_causal < (onset - preictal_tolerance):
                 continue
-            if window_start > offset:
+            if window_causal > offset:
                 break
             if pred == seizure_class:
-                detected_at = window_start
+                detected_at = window_causal
                 break
-        latencies.append(detected_at - onset if detected_at is not None else None)
+        latencies.append(float(detected_at - onset) if detected_at is not None else None)
     return latencies
 
 

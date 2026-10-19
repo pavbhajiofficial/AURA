@@ -42,34 +42,57 @@ def parse_summary_file(summary_path, target_filename):
     return intervals
 
 
-# Clinical scalp EEG proxy channels proximate to the ear (T7-P7, T8-P8):
-# T7-P7: Left temporal-parietal scalp proxy proximate to left ear
+# Clinical scalp EEG proxy channels proximate to the ear (T7-P7, T8-P8, FT9-FT10):
+# T7-P7: Left temporal-parietal scalp proxy proximate to left ear (primary wearable proxy)
 # T8-P8: Right temporal-parietal scalp proxy proximate to right ear
 # Note: T7-P7 and T8-P8 are standard 10-20 scalp positions above and behind the ear.
 # While used in the literature as an accessible non-invasive proxy for wearable BTE EEG,
 # they record from scalp rather than true mastoid/concha contact sites.
-BTE_CHANNEL_CANDIDATES = ["T7-P7", "T8-P8-0", "T8-P8-1", "T8-P8"]
+# Duplicate channels (such as MNE's T8-P8-1) are explicitly excluded.
+BTE_CHANNEL_CANDIDATES = ["T7-P7", "T8-P8-0", "T8-P8", "FT9-FT10"]
 
 
 def load_edf(filepath, channel_mode="bte"):
     """
     Load one EDF file.
-    If channel_mode == 'bte':
-        Extracts exclusively the scalp channels proximate to the ear (T7-P7 for left ear,
-        T8-P8 for right ear) serving as behind-the-ear proxies.
+    If channel_mode in ('bte', 'single_bte'):
+        Extracts exclusively a single ear proxy channel pair (primary: T7-P7 for left ear,
+        fallback to T8-P8-0 or T8-P8 for right ear) to faithfully model a single wearable device.
+    Elif channel_mode == 'bilateral_bte':
+        Extracts bilateral ear proxy channels (T7-P7 and at most one T8-P8, never duplicate T8-P8-1).
     Else:
         Loads all channels.
     """
     raw = mne.io.read_raw_edf(filepath, preload=True, verbose=False)
     sfreq = raw.info["sfreq"]
     ch_names = raw.ch_names
-    if channel_mode == "bte":
+    if channel_mode in ("bte", "single_bte"):
+        # Single ear proxy pair modeling a single wearable BTE device
         picks = []
-        for cand in BTE_CHANNEL_CANDIDATES:
-            if cand in ch_names and cand not in picks:
-                picks.append(cand)
-        if not picks:
-            picks = [c for c in ch_names if ("T7" in c or "T8" in c)]
+        if "T7-P7" in ch_names:
+            picks = ["T7-P7"]
+        elif "T8-P8-0" in ch_names:
+            picks = ["T8-P8-0"]
+        elif "T8-P8" in ch_names:
+            picks = ["T8-P8"]
+        elif "FT9-FT10" in ch_names:
+            picks = ["FT9-FT10"]
+        else:
+            for c in ch_names:
+                if "T7" in c or "T8" in c:
+                    picks = [c]
+                    break
+        if picks:
+            data = raw.get_data(picks=picks)
+            return data, sfreq, picks
+    elif channel_mode == "bilateral_bte":
+        picks = []
+        if "T7-P7" in ch_names:
+            picks.append("T7-P7")
+        for right_cand in ["T8-P8-0", "T8-P8"]:
+            if right_cand in ch_names:
+                picks.append(right_cand)
+                break
         if picks:
             data = raw.get_data(picks=picks)
             return data, sfreq, picks

@@ -43,13 +43,26 @@ def build_multi_patient_dataset(data_dir="data", stride_sec=1.0, feature_fn=dwt_
                 print(f"Skipping {edf_path}: {e}")
 
         if X_list:
-            patient_data[patient_id] = (
-                np.concatenate(X_list),
-                np.concatenate(y_list),
-                np.concatenate(g_list)
-            )
-            print(f"{patient_id}: {patient_data[patient_id][0].shape[0]} windows, "
-                  f"{int(patient_data[patient_id][1].sum())} seizure windows across {len(X_list)} recordings")
+            target_pid = "chb01" if patient_id == "chb21" else patient_id
+            if target_pid == "chb01" and patient_id == "chb21":
+                print(f"Mapping chb21 recordings to chb01 (same subject) to prevent LOPO data leakage.")
+
+            new_X = np.concatenate(X_list)
+            new_y = np.concatenate(y_list)
+            new_g = np.concatenate(g_list)
+
+            if target_pid in patient_data:
+                old_X, old_y, old_g = patient_data[target_pid]
+                patient_data[target_pid] = (
+                    np.concatenate([old_X, new_X]),
+                    np.concatenate([old_y, new_y]),
+                    np.concatenate([old_g, new_g])
+                )
+            else:
+                patient_data[target_pid] = (new_X, new_y, new_g)
+
+            print(f"{target_pid}: {patient_data[target_pid][0].shape[0]} windows, "
+                  f"{int(patient_data[target_pid][1].sum())} seizure windows across recordings")
 
     return patient_data
 
