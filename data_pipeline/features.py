@@ -55,8 +55,7 @@ def _band_stats(band):
 
 def apply_gain_augmentation(X_seq, gain_range=(0.7, 1.5)):
     """
-    Mild gain augmentation (0.7x to 1.5x) modeling electrode impedance fluctuations
-    and analog front-end gain drift.
+    Mild gain augmentation (0.7x to 1.5x) on raw biophysical features before log-normalization.
     Feature 0 (Line Length) scales linearly with gain: g
     Feature 1 (Band Energy) scales quadratically with gain: g^2
     Feature 2 (Hjorth Mobility) is scale/gain-invariant: g^0 = 1.0
@@ -65,6 +64,87 @@ def apply_gain_augmentation(X_seq, gain_range=(0.7, 1.5)):
     g = np.random.uniform(gain_range[0], gain_range[1])
     scale_vector = np.array([g, g ** 2, 1.0, 1.0], dtype=np.float32)
     return X_seq * scale_vector
+
+
+def apply_zspace_augmentation(
+    X_z, std_norm, y=None,
+    gain_range=(0.7, 1.5),
+    drift_std=0.08,
+    emg_prob=0.35,
+    emg_intensity_range=(0.8, 2.5),
+    drop_prob=0.05
+):
+    """
+    Applies mathematically exact data augmentation directly in z-space:
+    1. Gain Shift:
+       Since z = (log10(x) - mu) / sigma:
+       Scaling raw signal by g scales raw line_length by g and raw energy by g^2.
+       In log-space: log10(g * x) = log10(x) + log10(g).
+       In z-space:
+         z_new[..., 0] = z[..., 0] + log10(g) / sigma[..., 0]
+         z_new[..., 1] = z[..., 1] + 2 * log10(g) / sigma[..., 1]
+         z_new[..., 2] = z[..., 2]  (Hjorth mobility is gain-invariant)
+         z_new[..., 3] = z[..., 3]  (Zero-crossing rate is gain-invariant)
+    2. Baseline Drift Offsets:
+       Simulates slow galvanic baseline wander and electrode half-cell potential drift
+       via smooth Gaussian offsets per sub-band.
+    3. Myogenic EMG-Burst Mixing onto Seizure Windows:
+       Injects high-frequency muscle artifact (chewing/speech/swallowing) predominantly
+       into Level 1 (64-128 Hz, step 0) and Level 2 (32-64 Hz, step 1) sub-bands.
+       Crucial for early exit logic: prevents early exit heads from mistaking
+       artifact-contaminated seizures for clean normal EEG.
+    4. Channel / Feature Dropout:
+       Simulates intermittent packet loss or brief electrode disconnects.
+    """
+    X_aug = X_z.copy()
+    single = (X_aug.ndim == 2)
+    if single:
+        X_aug = X_aug[np.newaxis, ...]
+    N = X_aug.shape[0]
+
+    std_safe = np.maximum(np.asarray(std_norm, dtype=np.float32), 1e-6)
+    if std_safe.ndim == 2:
+        std_safe = std_safe[np.newaxis, ...]
+
+    # 1. Gain Shift in Z-space
+    g = np.random.uniform(gain_range[0], gain_range[1], size=(N, 1, 1)).astype(np.float32)
+    log_g = np.log10(g)
+
+    # Shift line length and energy according to their scaling physics
+    X_aug[:, :, 0] += (log_g[:, :, 0] / std_safe[:, :, 0])
+    X_aug[:, :, 1] += (2.0 * log_g[:, :, 0] / std_safe[:, :, 1])
+
+    # 2. Baseline Drift Offsets
+    if drift_std > 0:
+        drift = np.random.normal(0.0, drift_std, size=X_aug.shape).astype(np.float32)
+        X_aug += drift
+
+    # 3. EMG-Burst Mixing onto Seizure Windows
+    if emg_prob > 0:
+        if y is not None:
+            seiz_mask = (np.asarray(y) == 1)
+            inject_mask = (seiz_mask & (np.random.rand(N) < 0.70)) | ((~seiz_mask) & (np.random.rand(N) < emg_prob))
+        else:
+            inject_mask = (np.random.rand(N) < emg_prob)
+
+        if np.any(inject_mask):
+            num_inj = int(np.sum(inject_mask))
+            emg_boost = np.random.uniform(emg_intensity_range[0], emg_intensity_range[1], size=(num_inj, 1)).astype(np.float32)
+            # Step 0 = Level 1 (64-128 Hz) detail band, Step 1 = Level 2 (32-64 Hz)
+            X_aug[inject_mask, 0, 0] += emg_boost[:, 0]
+            X_aug[inject_mask, 0, 1] += emg_boost[:, 0] * 1.5
+            X_aug[inject_mask, 0, 3] = np.clip(X_aug[inject_mask, 0, 3] + emg_boost[:, 0] * 0.5, -10.0, 10.0)
+
+            X_aug[inject_mask, 1, 0] += emg_boost[:, 0] * 0.6
+            X_aug[inject_mask, 1, 1] += emg_boost[:, 0] * 0.8
+
+    # 4. Channel Dropout
+    if drop_prob > 0:
+        drop_mask = (np.random.rand(N, X_aug.shape[1], 1) < drop_prob)
+        X_aug[drop_mask.repeat(X_aug.shape[2], axis=2)] = 0.0
+
+    X_aug = np.clip(X_aug, -10.0, 10.0).astype(np.float32)
+    return X_aug[0] if single else X_aug
 
 
 
@@ -95,14 +175,29 @@ def dwt_features_flat(window):
     return features
 
 
-def dwt_features_sequential(window, finest_first=True):
-    """(n_bands, 4) array -- one row of 4 stats per sub-band, a 5-step sequence.
-    When finest_first=True, subbands are ordered finest-first (coeffs[::-1]),
-    matching streaming DWT where Level 1 (64-128 Hz) completes first."""
+def dwt_features_sequential(window, finest_first=True, include_energy_ratio=False):
+    """(n_bands, num_features) array.
+    If include_energy_ratio=False: (5, 4) stats per sub-band.
+    If include_energy_ratio=True: (5, 5) stats per sub-band, where feature 4 is
+    the ratio of band energy to total window energy: E_band / (E_total + 1e-6).
+    Giving Step 0 (Level 1: 64-128 Hz) the band energy ratio informs the early exit
+    head whether high-frequency power dominates total energy (typical of muscle artifact)
+    or is low (typical of ictal rhythmic activity).
+    """
     signal = _get_1d_signal(window)
+    total_energy = float(np.mean(signal ** 2))
     coeffs = pywt.wavedec(signal, "db4", level=4)
     bands = coeffs[::-1] if finest_first else coeffs
-    return np.array([_band_stats(band) for band in bands])
+    
+    rows = []
+    for band in bands:
+        stats = _band_stats(band)
+        if include_energy_ratio:
+            band_energy = stats[1]
+            ratio = float(band_energy / (total_energy + 1e-6))
+            stats.append(ratio)
+        rows.append(stats)
+    return np.array(rows, dtype=np.float64)
 
 
 def selective_dwt_features_sequential(window, energy_threshold_percentile=40, finest_first=True):

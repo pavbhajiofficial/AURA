@@ -49,15 +49,16 @@ class FastGRNNClassifier(nn.Module):
         logits = self.heads[head_idx](h_next)
         return h_next, logits
 
-    def predict_early_exit(self, x, exit_threshold=0.90, seizure_threshold=0.50):
+    def predict_early_exit(
+        self, x, exit_threshold=0.90, exit_thresholds=None,
+        seizure_threshold=0.50, logit_adj=None, temperatures=None
+    ):
         """
-        Mechanism 2: Streaming early exit inference.
+        Mechanism 2: Streaming early exit inference with optional per-level thresholds,
+        logit adjustments (prior-shift correction), and per-head temperature scaling.
         Evaluates sub-bands finest-first and exits early when the model is
-        confidently normal (P(normal) >= exit_threshold). Early exit only
+        confidently normal (P(normal) >= threshold_t). Early exit only
         classifies as normal, never declaring seizure early.
-        Note: while conservative thresholds (>= 0.90) preserve sensitivity,
-        aggressive thresholds (< 0.85) trade off clinical sensitivity for
-        energy reduction on subtle or atypical seizure onset patterns.
 
         Wavelet compute relative costs:
           - Step 0 (Level 1 DWT): 52% of compute (saves 48%)
@@ -76,18 +77,9 @@ class FastGRNNClassifier(nn.Module):
             x = x.unsqueeze(0)
         batch, seq_len, _ = x.shape
 
-        # ARM Cortex-M4F Operation & Cycle Model (Seeed XIAO nRF52840, 64 MHz, 3.3V, 4.8 mA active):
-        # Estimates based on DWT filtering + feature statistics extraction + FastGRNN cell MACs + linear output head:
-        # Level 0 (Level 1 DWT + Stats 0 + FastGRNN step 0 + Head 0): 14,314 cycles (223.7 us, 3.54 uJ)
-        # Level 1 (Level 2 DWT + Stats 1 + FastGRNN step 1 + Head 1): 24,528 cycles (383.3 us, 6.07 uJ)
-        # Level 2 (Level 3 DWT + Stats 2 + FastGRNN step 2 + Head 2): 32,692 cycles (510.8 us, 8.09 uJ)
-        # Level 3 (Level 4 DWT + Stats 3 + FastGRNN step 3 + Head 3): 39,831 cycles (622.4 us, 9.86 uJ)
-        # Level 4 (Full pass: all 5 DWT + stats + 5 steps + final head): 45,945 cycles (717.9 us, 11.37 uJ)
-        # (Note: on-device CYCCNT hardware profiling in firmware sketch provides empirical verification).
         mcu_cycles_table = [14314, 24528, 32692, 39831, 45945]
         mcu_energy_table = [3.54, 6.07, 8.09, 9.86, 11.37]
         level_costs = [c / 45945.0 for c in mcu_cycles_table]
-
 
         h = torch.zeros(batch, self.hidden_size, device=device, dtype=x.dtype)
         preds = np.zeros(batch, dtype=int)
@@ -97,13 +89,29 @@ class FastGRNNClassifier(nn.Module):
         energy_uj = np.full(batch, mcu_energy_table[-1], dtype=float)
         active = np.ones(batch, dtype=bool)
 
+        # Convert logit adjustment to tensor if provided
+        adj_tensor = None
+        if logit_adj is not None:
+            adj_tensor = torch.tensor(logit_adj, dtype=torch.float32, device=device)
+
         for t in range(seq_len):
             h, logits = self.step(x[:, t, :], h, t)
+
+            # 1. Apply logit adjustment for class prior shift
+            if adj_tensor is not None:
+                logits = logits + adj_tensor
+
+            # 2. Apply per-head temperature scaling
+            if temperatures is not None:
+                T_t = float(temperatures[t]) if hasattr(temperatures, "__getitem__") else float(temperatures)
+                logits = logits / max(1e-4, T_t)
+
             probs = torch.softmax(logits, dim=-1).detach().cpu().numpy()
 
             if t < seq_len - 1:
                 p_norm = probs[:, 0]
-                can_exit = (p_norm >= exit_threshold) & active
+                th_t = exit_thresholds[t] if (exit_thresholds is not None and t < len(exit_thresholds)) else exit_threshold
+                can_exit = (p_norm >= th_t) & active
                 if np.any(can_exit):
                     preds[can_exit] = 0
                     exit_steps[can_exit] = t
@@ -142,11 +150,14 @@ def train_fastgrnn(
     X, y, X_val=None, y_val=None, groups=None, hidden_size=32,
     batch_size=256, epochs=50, lr=0.01, weight_decay=1e-4, patience=10,
     seed=42, device=None, step_weights=None, num_classes=2,
-    augment_gain=True, gain_range=(0.7, 1.5), verbose=True
+    augment_gain=True, gain_range=(0.7, 1.5), std_norm=None,
+    selective_early_loss=True, fn_penalty=4.0,
+    cycle_cost_weight=0.05,
+    verbose=True
 ):
     """
-    Trains FastGRNN using mini-batch gradient descent with learning rate scheduling
-    and early stopping on an explicit validation set.
+    Trains FastGRNN using mini-batch gradient descent with learning rate scheduling,
+    selective classification on early exit heads, cycle cost penalty, and early stopping.
 
     Parameters:
       X: Training input features (N, num_steps, num_features).
@@ -159,7 +170,20 @@ def train_fastgrnn(
       weight_decay: L2 regularization factor.
       patience: Epochs without validation loss improvement before early stopping.
       seed: Random seed for reproducibility across numpy, torch and cuda.
+      augment_gain: If True, applies mathematically exact z-space augmentation with EMG mixing.
+      std_norm: Optional feature standard deviations for exact z-space physics scaling.
+      selective_early_loss: If True, early heads are trained as selective classifiers with
+                            asymmetric penalty on false normals (reject option).
+      fn_penalty: Asymmetric loss multiplier for false normals on early heads (default 4.0).
+      cycle_cost_weight: Weight for differentiable expected cycle cost penalty (default 0.05).
     """
+    import sys
+    sys.path.append("data_pipeline")
+    try:
+        from features import apply_zspace_augmentation
+    except ImportError:
+        from data_pipeline.features import apply_zspace_augmentation
+
     device = get_device(device)
     np.random.seed(seed)
     torch.manual_seed(seed)
@@ -186,6 +210,11 @@ def train_fastgrnn(
 
     if step_weights is None:
         step_weights = [0.2, 0.2, 0.2, 0.2, 1.0]
+
+    std_norm_use = std_norm
+    if std_norm_use is None:
+        std_norm_use = np.std(X_train, axis=0)
+        std_norm_use[std_norm_use < 1e-4] = 1.0
 
     model = FastGRNNClassifier(
         input_size=X_train.shape[2], hidden_size=hidden_size,
@@ -218,18 +247,55 @@ def train_fastgrnn(
             batch_X = batch_X.to(device)
             batch_y = batch_y.to(device)
 
-            if augment_gain and batch_X.shape[2] == 4:
-                # Physics-based gain augmentation per mini-batch
-                g = float(np.random.uniform(gain_range[0], gain_range[1]))
-                scale_vec = torch.tensor([g, g**2, 1.0, 1.0], dtype=torch.float32, device=device)
-                batch_X = batch_X * scale_vec
+            if augment_gain and batch_X.shape[2] >= 4:
+                # Mathematically exact z-space augmentation with EMG-burst mixing onto seizures
+                batch_np = batch_X.cpu().numpy()
+                y_np = batch_y.cpu().numpy()
+                batch_aug = apply_zspace_augmentation(
+                    batch_np, std_norm=std_norm_use, y=y_np,
+                    gain_range=gain_range, drift_std=0.06, emg_prob=0.30, drop_prob=0.04
+                )
+                batch_X = torch.tensor(batch_aug, dtype=torch.float32, device=device)
 
             optimizer.zero_grad()
             outs = model(batch_X, all_steps=True)
-            loss = sum(w * loss_fn(out, batch_y) for w, out in zip(step_weights, outs))
-            loss.backward()
+
+            # 1. Base task loss across heads with selective classification on early heads
+            step_losses = []
+            for t, (w, out_t) in enumerate(zip(step_weights, outs)):
+                if selective_early_loss and t < len(outs) - 1:
+                    probs_t = torch.softmax(out_t, dim=-1)
+                    p0 = probs_t[:, 0].clamp(min=1e-7, max=1.0 - 1e-7)
+                    p1 = probs_t[:, 1].clamp(min=1e-7, max=1.0 - 1e-7)
+                    loss_norm = -(1.0 - batch_y.float()) * torch.log(p0)
+                    loss_seiz = -fn_penalty * batch_y.float() * torch.log(p1)
+                    l_t = (loss_norm + loss_seiz).mean()
+                else:
+                    l_t = loss_fn(out_t, batch_y)
+                step_losses.append(w * l_t)
+            task_loss = sum(step_losses)
+
+            # 2. Differentiable expected cycle cost penalty
+            if cycle_cost_weight > 0.0 and len(outs) == 5:
+                cycle_costs = torch.tensor([14314.0, 24528.0, 32692.0, 39831.0, 45945.0], device=device) / 45945.0
+                q = [torch.softmax(out_t, dim=-1)[:, 0] for out_t in outs]
+                pi0 = q[0]
+                pi1 = (1.0 - q[0]) * q[1]
+                pi2 = (1.0 - q[0]) * (1.0 - q[1]) * q[2]
+                pi3 = (1.0 - q[0]) * (1.0 - q[1]) * (1.0 - q[2]) * q[3]
+                pi4 = (1.0 - q[0]) * (1.0 - q[1]) * (1.0 - q[2]) * (1.0 - q[3])
+                exp_cycles = (pi0 * cycle_costs[0] + pi1 * cycle_costs[1] +
+                              pi2 * cycle_costs[2] + pi3 * cycle_costs[3] +
+                              pi4 * cycle_costs[4])
+                cost_penalty = ((1.0 - batch_y.float()) * exp_cycles).mean()
+                total_step_loss = task_loss + cycle_cost_weight * cost_penalty
+            else:
+                total_step_loss = task_loss
+
+            total_step_loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
             optimizer.step()
-            total_loss += loss.item() * len(batch_y)
+            total_loss += total_step_loss.item() * len(batch_y)
 
         train_loss = total_loss / len(X_train)
 
