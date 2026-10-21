@@ -15,7 +15,10 @@ import torch.nn as nn
 from sklearn.model_selection import train_test_split, GroupShuffleSplit
 
 from edgeml_pytorch.graph.rnn import FastGRNNCell
-from training_utils import balanced_class_weights, get_device
+try:
+    from training_utils import balanced_class_weights, get_device
+except ImportError:
+    from classifier.training_utils import balanced_class_weights, get_device
 
 
 
@@ -213,8 +216,15 @@ def train_fastgrnn(
 
     std_norm_use = std_norm
     if std_norm_use is None:
-        std_norm_use = np.std(X_train, axis=0)
-        std_norm_use[std_norm_use < 1e-4] = 1.0
+        if os.path.exists("data_pipeline/features_out/norm_stats.npz"):
+            try:
+                stats = np.load("data_pipeline/features_out/norm_stats.npz")
+                std_norm_use = stats["std"]
+            except Exception:
+                pass
+        if std_norm_use is None:
+            std_norm_use = np.std(X_train, axis=0)
+            std_norm_use[std_norm_use < 1e-4] = 1.0
 
     model = FastGRNNClassifier(
         input_size=X_train.shape[2], hidden_size=hidden_size,

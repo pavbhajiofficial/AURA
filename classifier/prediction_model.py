@@ -20,7 +20,10 @@ from sklearn.model_selection import train_test_split
 from sklearn.metrics import classification_report, confusion_matrix
 
 from fastgrnn_model import FastGRNNClassifier  # same architecture, reused
-from training_utils import get_device
+try:
+    from training_utils import get_device
+except ImportError:
+    from classifier.training_utils import get_device
 
 
 def compute_class_weights(y, device=None):

@@ -27,7 +27,11 @@ import torch
 
 from data_pipeline.features import apply_zspace_augmentation, dwt_features_sequential
 from optimization.calibration import apply_logit_adjustment, PerHeadCalibrator, expected_calibration_error
-from optimization.conformal_exit import calibrate_conformal_thresholds, sweep_step_exit_thresholds
+from optimization.conformal_exit import (
+    calibrate_conformal_thresholds,
+    calibrate_cycle_optimal_conformal_thresholds,
+    sweep_step_exit_thresholds
+)
 from classifier.two_timescale_model import TwoTimescaleFastGRNN, TemporalAggregator
 from data_pipeline.channel_features import (
     compute_asymmetry_index,
@@ -46,7 +50,8 @@ from optimization.benchmark_alternatives import (
     Tiny1DCNN,
     StandardGRUClassifier,
     FastRNNClassifier,
-    DecisionTreeCascade
+    DecisionTreeCascade,
+    EGlassHierarchicalCascade
 )
 from classifier.fastgrnn_model import FastGRNNClassifier
 
@@ -134,6 +139,26 @@ class TestConformalEarlyExit(unittest.TestCase):
         curves = sweep_step_exit_thresholds(probs, y, grid_points=10)
         self.assertEqual(len(curves), 4)
         self.assertEqual(len(curves[0]['thresholds']), 10)
+
+    def test_cycle_optimal_conformal_allocation(self):
+        N = 100
+        y = np.zeros(N, dtype=int)
+        y[:20] = 1  # 20 seizures
+        events = [np.arange(0, 10), np.arange(10, 20)]  # 2 seizure events
+        probs_by_head = []
+        for _ in range(5):
+            p = np.zeros(N, dtype=np.float32)
+            p[y == 0] = np.random.uniform(0.75, 0.98, size=np.sum(y == 0))
+            p[y == 1] = np.random.uniform(0.05, 0.40, size=np.sum(y == 1))
+            probs_by_head.append(p)
+
+        res_opt = calibrate_cycle_optimal_conformal_thresholds(
+            probs_by_head, y, alpha=0.05, events=events, event_level_risk=True
+        )
+        self.assertEqual(len(res_opt['thresholds']), 4)
+        self.assertLessEqual(res_opt['empirical_event_miss_rate'], 0.05)
+        self.assertGreater(res_opt['cycle_savings_pct'], 20.0)
+        self.assertEqual(res_opt['allocation_mode'], 'cycle_optimal')
 
 
 class TestTwoTimescaleModel(unittest.TestCase):
@@ -267,6 +292,13 @@ class TestBenchmarkAlternatives(unittest.TestCase):
         preds, cycles = dt.predict(X_seq_np)
         self.assertEqual(len(preds), 20)
         self.assertEqual(len(cycles), 20)
+
+        # e-Glass Hierarchical Cascade
+        eglass = EGlassHierarchicalCascade(exit_threshold=0.85)
+        eglass.fit(X_seq_np, y_np)
+        eg_preds, eg_cycles = eglass.predict(X_seq_np)
+        self.assertEqual(len(eg_preds), 20)
+        self.assertEqual(len(eg_cycles), 20)
 
 
 if __name__ == "__main__":

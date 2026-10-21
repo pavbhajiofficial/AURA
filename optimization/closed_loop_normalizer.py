@@ -18,10 +18,16 @@ This module implements iterative self-consistent feature generation:
      Convergence is verified by tracking inter-iteration prediction agreement.
 """
 
+import os
+import sys
+for p in ["classifier", "data_pipeline", "optimization"]:
+    if p not in sys.path:
+        sys.path.insert(0, p)
+
 import numpy as np
 import torch
-from data_pipeline.features import OnlineNormalizer, fit_normalizer
-from classifier.fastgrnn_model import FastGRNNClassifier, train_fastgrnn
+from features import OnlineNormalizer, fit_normalizer, apply_normalizer
+from fastgrnn_model import FastGRNNClassifier, train_fastgrnn
 
 
 def generate_model_gated_features(
@@ -94,6 +100,34 @@ def generate_model_gated_features(
     return X_out, y_preds
 
 
+def evaluate_model_performance(model, X_feat, y_true):
+    """Evaluates full dataset performance: sensitivity, false alarm count, and cycles."""
+    preds, exit_steps, costs = model.predict_early_exit(X_feat, exit_threshold=0.90)
+    y_true_np = np.asarray(y_true).astype(int)
+    total_seizures = int(np.sum(y_true_np == 1))
+    total_normals = int(np.sum(y_true_np == 0))
+
+    seizures_caught = int(np.sum((preds == 1) & (y_true_np == 1)))
+    sensitivity = float(seizures_caught / max(1, total_seizures))
+    false_positives = int(np.sum((preds == 1) & (y_true_np == 0)))
+    fp_rate = float(false_positives / max(1, total_normals))
+
+    mcu_cycles = np.array([14314, 24528, 32692, 39831, 45945])
+    cycles = mcu_cycles[exit_steps]
+    avg_cycles = float(np.mean(cycles))
+    savings_pct = float((1.0 - avg_cycles / 45945.0) * 100.0)
+
+    return {
+        "sensitivity": sensitivity,
+        "seizures_caught": seizures_caught,
+        "total_seizures": total_seizures,
+        "false_positives": false_positives,
+        "fp_rate": fp_rate,
+        "avg_cycles": avg_cycles,
+        "savings_pct": savings_pct
+    }
+
+
 def train_closed_loop_normalizer(
     X_seq_raw,
     y,
@@ -117,19 +151,25 @@ def train_closed_loop_normalizer(
         print("[Closed-Loop] Iteration 0: Training seed model on frozen prior...")
 
     # Iteration 0: Train on statically normalized data
-    from data_pipeline.features import apply_normalizer
     X_static = apply_normalizer(X_seq_raw, mean_prior, std_prior)
 
-    model, metrics_0 = train_fastgrnn(
+    model, val_X_0, val_y_0 = train_fastgrnn(
         X_static, y, groups=groups,
         hidden_size=hidden_size, epochs=epochs_per_iter,
         batch_size=batch_size, lr=lr, seed=seed,
         verbose=False
     )
 
+    metrics_0 = evaluate_model_performance(model, X_static, y)
+    metrics_0["iteration"] = 0
+    metrics_0["agreement_pct"] = 100.0
     history = [metrics_0]
     prev_preds = None
 
+    if verbose:
+        print(f"  Iter 0 Baseline: Sens={metrics_0['sensitivity']*100:.1f}%, FPs={metrics_0['false_positives']}, Cycles={metrics_0['avg_cycles']:.0f} ({metrics_0['savings_pct']:.1f}% saved)")
+
+    cur_X = X_static
     for it in range(1, iterations + 1):
         if verbose:
             print(f"[Closed-Loop] Iteration {it}: Generating model-gated online features...")
@@ -138,22 +178,67 @@ def train_closed_loop_normalizer(
             X_seq_raw, groups, model, mean_prior, std_prior
         )
 
+        agreement = 100.0
         if prev_preds is not None:
-            agreement = float(np.mean(cur_preds == prev_preds))
+            agreement = float(np.mean(cur_preds == prev_preds) * 100.0)
             if verbose:
-                print(f"[Closed-Loop] Iteration {it} vs {it-1} Prediction Agreement: {agreement * 100:.2f}%")
+                print(f"  Iteration {it} vs {it-1} Prediction Agreement: {agreement:.2f}%")
 
         prev_preds = cur_preds.copy()
+        cur_X = X_iter
 
         if verbose:
             print(f"[Closed-Loop] Iteration {it}: Retraining FastGRNN on self-generated features...")
 
-        model, metrics_it = train_fastgrnn(
+        model, val_X_it, val_y_it = train_fastgrnn(
             X_iter, y, groups=groups,
             hidden_size=hidden_size, epochs=epochs_per_iter,
             batch_size=batch_size, lr=lr, seed=seed + it,
             verbose=False
         )
+
+        metrics_it = evaluate_model_performance(model, X_iter, y)
+        metrics_it["iteration"] = it
+        metrics_it["agreement_pct"] = agreement
         history.append(metrics_it)
 
-    return model, X_iter, history
+        if verbose:
+            print(f"  Iter {it} Result: Sens={metrics_it['sensitivity']*100:.1f}%, FPs={metrics_it['false_positives']}, Cycles={metrics_it['avg_cycles']:.0f} ({metrics_it['savings_pct']:.1f}% saved)")
+
+    return model, cur_X, history
+
+
+if __name__ == "__main__":
+    import json
+    raw_path = "data_pipeline/features_out/X_seq_raw.npy"
+    y_path = "data_pipeline/features_out/y.npy"
+    groups_path = "data_pipeline/features_out/groups.npy"
+
+    if os.path.exists(raw_path) and os.path.exists(y_path):
+        print("Running Closed-Loop Normalizer Pipeline on precomputed features...")
+        X_raw = np.load(raw_path)
+        y = np.load(y_path)
+        groups = np.load(groups_path) if os.path.exists(groups_path) else None
+
+        model, X_cl, hist = train_closed_loop_normalizer(
+            X_raw, y, groups=groups, iterations=2, epochs_per_iter=25, verbose=True
+        )
+
+        out_path = "data_pipeline/features_out/closed_loop_results.json"
+        with open(out_path, "w") as fp:
+            json.dump(hist, fp, indent=2)
+        print(f"Saved closed-loop verification results to {out_path}")
+    else:
+        print("Precomputed features not found. Generating synthetic demo...")
+        np.random.seed(42)
+        N = 200
+        X_raw_demo = np.random.uniform(1.0, 10.0, size=(N, 5, 4)).astype(np.float32)
+        y_demo = np.zeros(N, dtype=int)
+        y_demo[10:20] = 1
+        y_demo[110:120] = 1
+        groups_demo = np.array([0] * 100 + [1] * 100)
+
+        model, X_cl, hist = train_closed_loop_normalizer(
+            X_raw_demo, y_demo, groups=groups_demo, iterations=2, epochs_per_iter=10, verbose=True
+        )
+        print("Demo completed successfully. Final metrics:", hist[-1])

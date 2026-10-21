@@ -1,0 +1,56 @@
+{
+  "AURA FastGRNN (Lazy Wavelet Exit)": {
+    "params": 1548,
+    "avg_cycles": 15351.553794829024,
+    "dynamic_exit": true,
+    "shared_state": true,
+    "sensitivity": 0.046511627906976744,
+    "false_positives": 35.0,
+    "fp_rate": 0.009848058525604952
+  },
+  "e-Glass Hierarchical Cascade": {
+    "params": 120,
+    "avg_cycles": 8784.76508201279,
+    "dynamic_exit": true,
+    "shared_state": false,
+    "sensitivity": 0.0,
+    "false_positives": 14.0,
+    "fp_rate": 0.0039392234102419805
+  },
+  "Tiny 1D-CNN": {
+    "params": 782,
+    "avg_cycles": 42000.0,
+    "dynamic_exit": false,
+    "shared_state": false,
+    "sensitivity": 0.0,
+    "false_positives": 0.0,
+    "fp_rate": 0.0
+  },
+  "Standard GRU (H=16)": {
+    "params": 1090,
+    "avg_cycles": 44500.0,
+    "dynamic_exit": false,
+    "shared_state": false,
+    "sensitivity": 0.023255813953488372,
+    "false_positives": 0.0,
+    "fp_rate": 0.0
+  },
+  "FastRNN (H=32)": {
+    "params": 1252,
+    "avg_cycles": 28500.0,
+    "dynamic_exit": false,
+    "shared_state": false,
+    "sensitivity": 0.18604651162790697,
+    "false_positives": 0.0,
+    "fp_rate": 0.0
+  },
+  "Decision Tree Cascade": {
+    "params": 350,
+    "avg_cycles": 15413.214623297192,
+    "dynamic_exit": true,
+    "shared_state": false,
+    "sensitivity": 0.0,
+    "false_positives": 5.0,
+    "fp_rate": 0.0014068655036578502
+  }
+}

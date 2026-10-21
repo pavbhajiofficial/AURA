@@ -1,0 +1,35 @@
+[
+  {
+    "sensitivity": 0.3488372093023256,
+    "seizures_caught": 30,
+    "total_seizures": 86,
+    "false_positives": 150,
+    "fp_rate": 0.021102982554867755,
+    "avg_cycles": 25293.04809563525,
+    "savings_pct": 44.949291336086084,
+    "iteration": 0,
+    "agreement_pct": 100.0
+  },
+  {
+    "sensitivity": 0.3372093023255814,
+    "seizures_caught": 29,
+    "total_seizures": 86,
+    "false_positives": 126,
+    "fp_rate": 0.017726505346088915,
+    "avg_cycles": 25696.424242424244,
+    "savings_pct": 44.071336941072495,
+    "iteration": 1,
+    "agreement_pct": 100.0
+  },
+  {
+    "sensitivity": 0.38372093023255816,
+    "seizures_caught": 33,
+    "total_seizures": 86,
+    "false_positives": 98,
+    "fp_rate": 0.013787281935846933,
+    "avg_cycles": 25356.093967194884,
+    "savings_pct": 44.812071025802844,
+    "iteration": 2,
+    "agreement_pct": 96.46927995551849
+  }
+]

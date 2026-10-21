@@ -11,7 +11,10 @@ import numpy as np
 import torch
 import torch.nn as nn
 from sklearn.model_selection import train_test_split
-from training_utils import balanced_class_weights, get_device
+try:
+    from training_utils import balanced_class_weights, get_device
+except ImportError:
+    from classifier.training_utils import balanced_class_weights, get_device
 
 
 class SimpleRNN(nn.Module):

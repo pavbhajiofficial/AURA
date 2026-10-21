@@ -27,7 +27,10 @@ sys.path.append("classifier")
 
 from features import dwt_features_sequential, apply_normalizer, OnlineNormalizer
 from fastgrnn_model import FastGRNNClassifier
-from training_utils import get_device, balanced_class_weights
+try:
+    from training_utils import get_device, balanced_class_weights
+except ImportError:
+    from classifier.training_utils import get_device, balanced_class_weights
 
 
 def load_recorded_session_files(session_dir=".", window_sec=4, fs=256):
