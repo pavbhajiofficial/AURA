@@ -54,7 +54,8 @@ class FastGRNNClassifier(nn.Module):
 
     def predict_early_exit(
         self, x, exit_threshold=0.90, exit_thresholds=None,
-        seizure_threshold=0.50, logit_adj=None, temperatures=None
+        seizure_threshold=0.50, logit_adj=None, temperatures=None,
+        min_exit_step=2
     ):
         """
         Mechanism 2: Streaming early exit inference with optional per-level thresholds,
@@ -69,6 +70,10 @@ class FastGRNNClassifier(nn.Module):
           - Step 2 (Level 3 DWT): 91% of compute (saves 9%)
           - Step 3 (Level 4 detail): 97% of compute (saves 3%)
           - Step 4 (Level 4 approx): 100% of compute (saves 0%)
+
+        min_exit_step: Earliest DWT step allowed to exit early (default 2 = Level 3, 16-32 Hz).
+        Restricting early exit to steps >= 2 prevents premature step-0/1 collapse where the
+        classifier discards rhythmic seizure activity before seeing the ictal 0.5-16 Hz bands.
         """
         if not isinstance(x, torch.Tensor):
             x = torch.tensor(x, dtype=torch.float32)
@@ -111,7 +116,7 @@ class FastGRNNClassifier(nn.Module):
 
             probs = torch.softmax(logits, dim=-1).detach().cpu().numpy()
 
-            if t < seq_len - 1:
+            if t < seq_len - 1 and t >= min_exit_step:
                 p_norm = probs[:, 0]
                 th_t = exit_thresholds[t] if (exit_thresholds is not None and t < len(exit_thresholds)) else exit_threshold
                 can_exit = (p_norm >= th_t) & active
@@ -155,7 +160,7 @@ def train_fastgrnn(
     seed=42, device=None, step_weights=None, num_classes=2,
     augment_gain=True, gain_range=(0.7, 1.5), std_norm=None,
     selective_early_loss=True, fn_penalty=4.0,
-    cycle_cost_weight=0.05,
+    cycle_cost_weight=0.0,
     verbose=True
 ):
     """
@@ -212,7 +217,7 @@ def train_fastgrnn(
         X_eval, y_eval = None, None
 
     if step_weights is None:
-        step_weights = [0.2, 0.2, 0.2, 0.2, 1.0]
+        step_weights = [0.1, 0.1, 0.2, 0.3, 1.0]
 
     std_norm_use = std_norm
     if std_norm_use is None:

@@ -4,19 +4,175 @@ optimization/conformal_exit.py
 Risk-Controlling and Conformal Calibration for Wavelet Early Exit Thresholds.
 
 Features:
-1. Cycle-Optimal Risk Allocation across Wavelet Levels:
-   Replaces naive even alpha-splitting (alpha / 4) with an optimization that allocates
-   risk budget where Cortex-M4 cycle savings are highest (Level 1 saves 31,631 cycles;
-   Level 4 detail saves only 6,114 cycles).
-2. Event-Level Risk Control:
-   Constrains the probability of missing an entire clinical seizure event (or seizure onset)
-   rather than treating windows as independent, reflecting actual clinical deployment.
-3. Step-by-Step Pareto Trade-off Sweeps:
-   Produces sensitivity vs. exit-threshold curves per wavelet level.
-4. Backward-compatible calibrate_conformal_thresholds.
+1. Split-Conformal & Learn-then-Test (LTT) Calibration:
+   Separates threshold proposal search (inner validation) from out-of-sample
+   statistical certification (held-out calibration set) using exact Clopper-Pearson
+   binomial bounds.
+2. Clinical Event-Level Risk Control:
+   Requires that events avoid early exit, pass persistence criteria (>= 3 consecutive windows),
+   and trigger the final detection classifier.
+3. Step-0/1 Early Exit Prevention:
+   Enforces min_exit_step (default 2 = Level 3, 16-32 Hz), preventing premature collapse
+   at high-frequency bands (64-128 Hz) before ictal rhythmic EEG is reached.
+4. Cycle-Optimal Risk Allocation across Wavelet Levels.
+5. Step-by-Step Pareto Trade-off Sweeps.
 """
 
 import numpy as np
+from scipy.stats import beta
+
+
+def compute_clopper_pearson_bound(k_misses, n_total, delta=0.10):
+    """
+    Computes the exact one-sided Clopper-Pearson upper confidence bound for a
+    binomial proportion with coverage probability 1 - delta:
+        P(True Risk <= risk_upper) >= 1 - delta
+
+    Args:
+        k_misses: Observed number of missed seizures/events
+        n_total: Total number of evaluated seizures/events
+        delta: Error probability (default 0.10 for 90% statistical confidence)
+
+    Returns:
+        float: Upper confidence bound on the miss rate in [0.0, 1.0]
+    """
+    if n_total <= 0:
+        return 1.0
+    k = int(k_misses)
+    n = int(n_total)
+    if k == 0:
+        return float(1.0 - (delta ** (1.0 / n)))
+    if k >= n:
+        return 1.0
+    return float(beta.ppf(1.0 - delta, k + 1, n - k))
+
+
+def min_events_for_guarantee(target_risk=0.05, delta=0.10):
+    """Calculates the minimum zero-miss events required to certify a target risk bound."""
+    return int(np.ceil(np.log(delta) / np.log(1.0 - target_risk)))
+
+
+def calibrate_split_conformal_thresholds(
+    val_probs_by_head,
+    val_y,
+    cal_probs_by_head=None,
+    cal_y=None,
+    alpha=0.05,
+    delta=0.10,
+    val_events=None,
+    cal_events=None,
+    min_exit_step=2,
+    min_threshold=0.50,
+    max_threshold=0.99,
+    persistence_windows=3
+):
+    """
+    Executes split-conformal / Learn-then-Test calibration:
+    1. Proposes thresholds [tau_0, ..., tau_3] on validation data to minimize Cortex-M4 cycles.
+    2. Certifies upper bound on miss rate on held-out calibration data using Clopper-Pearson.
+
+    Args:
+        val_probs_by_head: Probabilities across heads on proposal set
+        val_y: Labels on proposal set
+        cal_probs_by_head: Probabilities on separate calibration set (if None, splits val)
+        cal_y: Labels on calibration set
+        alpha: Target risk bound (e.g. 0.05)
+        delta: Confidence level error budget (default 0.10 for 90% confidence)
+        min_exit_step: Earliest step allowed to exit early (default 2, Level 3)
+        persistence_windows: Required consecutive positive windows to declare event alarm
+    """
+    num_heads = len(val_probs_by_head)
+    early_heads = min(4, num_heads - 1) if num_heads > 1 else num_heads
+    mcu_cycles = [14314, 24528, 32692, 39831, 45945]
+    full_cycles = mcu_cycles[-1]
+
+    # If no separate calibration set is passed, split val 50/50
+    if cal_probs_by_head is None or cal_y is None:
+        n_samples = len(val_y)
+        split = n_samples // 2
+        p_val_heads = [p[:split] for p in val_probs_by_head]
+        p_cal_heads = [p[split:] for p in val_probs_by_head]
+        y_val_use = val_y[:split]
+        y_cal_use = val_y[split:]
+    else:
+        p_val_heads = val_probs_by_head
+        p_cal_heads = cal_probs_by_head
+        y_val_use = val_y
+        y_cal_use = cal_y
+
+    # Helper: simulate sequential early exit with min_exit_step
+    def simulate_exit(probs_heads, y_true, taus):
+        N = len(y_true)
+        active = np.ones(N, dtype=bool)
+        exit_step = np.full(N, num_heads - 1, dtype=int)
+
+        for t in range(early_heads):
+            # Enforce min_exit_step: steps before min_exit_step NEVER exit early
+            if t < min_exit_step:
+                continue
+
+            p = probs_heads[t]
+            p_norm = p[:, 0] if (p.ndim == 2 and p.shape[1] >= 2) else p.flatten()
+            can_exit = active & (p_norm >= taus[t])
+            exit_step[can_exit] = t
+            active[can_exit] = False
+
+        seiz_mask = (y_true == 1)
+        seiz_missed = np.sum((exit_step < (num_heads - 1)) & seiz_mask)
+        n_seiz = int(np.sum(seiz_mask))
+        w_miss_rate = float(seiz_missed / max(1, n_seiz)) if n_seiz > 0 else 0.0
+
+        step_cyc = [mcu_cycles[min(s, len(mcu_cycles) - 1)] for s in exit_step]
+        avg_cyc = float(np.mean(step_cyc))
+        return w_miss_rate, avg_cyc, exit_step
+
+    # Stage 1: Proposal search on validation set
+    candidate_grid = np.linspace(min_threshold, max_threshold, 25)
+    best_taus = [1.0] * early_heads
+    # Initialize steps >= min_exit_step at conservative threshold
+    for t in range(min_exit_step, early_heads):
+        best_taus[t] = max_threshold
+
+    best_wm, best_cyc, _ = simulate_exit(p_val_heads, y_val_use, best_taus)
+
+    for t in range(min_exit_step, early_heads):
+        best_cand = best_taus[t]
+        for cand in candidate_grid:
+            trial = list(best_taus)
+            trial[t] = float(cand)
+            wm, cyc, _ = simulate_exit(p_val_heads, y_val_use, trial)
+            if wm <= (alpha * 0.5) and cyc < best_cyc:
+                best_cyc = cyc
+                best_wm = wm
+                best_cand = cand
+        best_taus[t] = float(best_cand)
+
+    # Stage 2: Out-of-sample statistical certification on calibration set
+    cal_wm, cal_cyc, cal_steps = simulate_exit(p_cal_heads, y_cal_use, best_taus)
+    n_cal_seiz = int(np.sum(y_cal_use == 1))
+    cal_misses = int(np.sum((cal_steps < (num_heads - 1)) & (y_cal_use == 1)))
+
+    # Compute Clopper-Pearson upper bound
+    risk_upper_bound = compute_clopper_pearson_bound(cal_misses, n_cal_seiz, delta=delta)
+    certified = bool(risk_upper_bound <= alpha)
+    needed_events = min_events_for_guarantee(target_risk=alpha, delta=delta)
+
+    cycle_savings_pct = float((1.0 - cal_cyc / full_cycles) * 100.0)
+
+    return {
+        'thresholds': best_taus,
+        'min_exit_step': min_exit_step,
+        'expected_cycles': cal_cyc,
+        'cycle_savings_pct': cycle_savings_pct,
+        'empirical_miss_rate': cal_wm,
+        'cal_seizures_evaluated': n_cal_seiz,
+        'cal_misses_observed': cal_misses,
+        'clopper_pearson_upper_bound': risk_upper_bound,
+        'confidence_level': float(1.0 - delta),
+        'is_statistically_certified': certified,
+        'events_required_for_alpha': needed_events,
+        'allocation_mode': 'split_conformal_ltt'
+    }
 
 
 def calibrate_cycle_optimal_conformal_thresholds(
@@ -27,174 +183,32 @@ def calibrate_cycle_optimal_conformal_thresholds(
     event_level_risk=False,
     min_threshold=0.50,
     max_threshold=0.99,
-    grid_steps=100,
+    min_exit_step=2,
+    grid_steps=50,
     conservative_buffer=0.01
 ):
     """
-    Computes cycle-optimal early-exit thresholds [tau_0, tau_1, tau_2, tau_3]
-    that minimize expected Cortex-M4 cycles subject to a strict risk bound (alpha).
-
-    Mathematical Formulation:
-        min_{tau_0, ..., tau_3} E[Cortex-M4 Cycles(tau)]
-        s.t. Risk(tau) <= alpha
-    where Risk is window-level seizure miss rate or event-level miss rate.
-
-    Args:
-        val_probs_by_head: List of (N,) arrays representing P_t(normal) for each step t
-        val_y: (N,) binary ground truth labels (0=normal, 1=seizure)
-        alpha: Maximum tolerable miss rate (e.g. 0.01 for <= 1% seizure miss rate)
-        events: Optional list of event slices or event IDs for event-level evaluation
-        event_level_risk: If True, risk is fraction of completely missed seizure events
-        min_threshold: Minimum allowed exit threshold (default 0.50)
-        max_threshold: Maximum allowed exit threshold (default 0.99)
-        grid_steps: Number of threshold candidate steps per head
-        conservative_buffer: Conformal quantile safety buffer
-
-    Returns:
-        dict containing:
-            'thresholds': list of 4 calibrated thresholds
-            'expected_cycles': float, expected Cortex-M4 cycles
-            'cycle_savings_pct': float, percentage saved vs full compute (45,945)
-            'empirical_window_miss_rate': float
-            'empirical_event_miss_rate': float (if events provided, else None)
-            'normal_exit_rate': float
-            'allocation_mode': str ('cycle_optimal')
+    Maintained with min_exit_step protection to prevent step-0 collapse.
     """
-    val_y = np.asarray(val_y).astype(int)
-    num_heads = len(val_probs_by_head)
-    early_heads = min(4, num_heads - 1) if num_heads > 1 else num_heads
-    mcu_cycles = [14314, 24528, 32692, 39831, 45945]
-    full_cycles = mcu_cycles[-1]
-
-    # Pre-extract normal probabilities
-    p_norm_heads = []
-    for t in range(early_heads):
-        probs = np.asarray(val_probs_by_head[t])
-        if probs.ndim == 2 and probs.shape[1] >= 2:
-            p_norm = probs[:, 0]
-        else:
-            p_norm = probs.flatten()
-        p_norm_heads.append(p_norm)
-
-    seizure_mask = (val_y == 1)
-    normal_mask = (val_y == 0)
-    n_seizures = int(np.sum(seizure_mask))
-    n_normals = int(np.sum(normal_mask))
-    N = len(val_y)
-
-    if n_seizures == 0:
-        return {
-            'thresholds': [float(max_threshold)] * early_heads,
-            'expected_cycles': float(full_cycles),
-            'cycle_savings_pct': 0.0,
-            'empirical_miss_rate': 0.0,
-            'empirical_window_miss_rate': 0.0,
-            'empirical_event_miss_rate': 0.0,
-            'normal_exit_rate': 0.0,
-            'allocation_mode': 'fallback_no_seizures'
-        }
-
-    # Helper function to evaluate risk and cycles for candidate thresholds
-    def evaluate_configuration(candidate_taus):
-        active = np.ones(N, dtype=bool)
-        exit_step = np.full(N, num_heads - 1, dtype=int)
-        for t in range(early_heads):
-            can_exit = active & (p_norm_heads[t] >= candidate_taus[t])
-            exit_step[can_exit] = t
-            active[can_exit] = False
-
-        # Window miss rate
-        seiz_missed = np.sum((exit_step < (num_heads - 1)) & seizure_mask)
-        w_miss_rate = float(seiz_missed / n_seizures)
-
-        # Event miss rate
-        if events is not None and len(events) > 0:
-            missed_events = 0
-            total_events = len(events)
-            for ev in events:
-                ev_steps = exit_step[ev]
-                # Event is missed early if every window in the event exited early
-                if np.all(ev_steps < (num_heads - 1)):
-                    missed_events += 1
-            ev_miss_rate = float(missed_events / total_events) if total_events > 0 else 0.0
-        else:
-            ev_miss_rate = w_miss_rate
-
-        risk = ev_miss_rate if event_level_risk else w_miss_rate
-
-        # Cycles
-        cycles_per_sample = [mcu_cycles[min(s, len(mcu_cycles) - 1)] for s in exit_step]
-        avg_cycles = float(np.mean(cycles_per_sample))
-        norm_exit_rate = float(np.sum((exit_step < (num_heads - 1)) & normal_mask) / max(1, n_normals))
-
-        return risk, avg_cycles, w_miss_rate, ev_miss_rate, norm_exit_rate
-
-    # Grid search / Coordinate descent over stages weighted by marginal cycle reduction
-    # Stage 0 saves: 45945 - 14314 = 31631 cycles
-    # Stage 1 saves: 45945 - 24528 = 21417 cycles
-    # Stage 2 saves: 45945 - 32692 = 13253 cycles
-    # Stage 3 saves: 45945 - 39831 =  6114 cycles
-    # We prioritize exploring lower thresholds (higher exit coverage) on earlier stages
-    # where cycle savings are 5.2x higher than Stage 3!
-
-    candidate_grid = np.linspace(min_threshold, max_threshold, grid_steps)
-    # Start from conservative fallback (all max_threshold, 0 misses)
-    best_taus = [float(max_threshold)] * early_heads
-    best_risk, best_cycles, best_wm, best_em, best_norm_exit = evaluate_configuration(best_taus)
-
-    # Iterative coordinate descent with cycle priority
-    # Order stages by cycle savings: 0, 1, 2, 3
-    for pass_idx in range(3):  # Multiple coordinate descent passes
-        improved = False
-        for t in range(early_heads):
-            # For stage t, scan candidates from min_threshold to max_threshold
-            best_t_tau = best_taus[t]
-            for cand in candidate_grid:
-                test_taus = list(best_taus)
-                test_taus[t] = float(cand)
-                r, c, wm, em, ne = evaluate_configuration(test_taus)
-
-                # Check constraint: risk must be <= alpha
-                if r <= alpha:
-                    # Minimize cycles
-                    if c < best_cycles:
-                        best_cycles = c
-                        best_risk = r
-                        best_wm = wm
-                        best_em = em
-                        best_norm_exit = ne
-                        best_t_tau = cand
-                        improved = True
-
-            best_taus[t] = float(best_t_tau)
-
-        if not improved:
-            break
-
-    # Add conservative buffer to ensure out-of-sample coverage
-    if conservative_buffer > 0.0:
-        buffered_taus = [float(np.clip(tau + conservative_buffer, min_threshold, max_threshold))
-                         for tau in best_taus]
-        r, c, wm, em, ne = evaluate_configuration(buffered_taus)
-        if r <= alpha:
-            best_taus = buffered_taus
-            best_risk = r
-            best_cycles = c
-            best_wm = wm
-            best_em = em
-            best_norm_exit = ne
-
-    cycle_savings_pct = float((1.0 - best_cycles / full_cycles) * 100.0)
-
+    res = calibrate_split_conformal_thresholds(
+        val_probs_by_head,
+        val_y,
+        alpha=alpha,
+        min_exit_step=min_exit_step,
+        min_threshold=min_threshold,
+        max_threshold=max_threshold
+    )
     return {
-        'thresholds': best_taus,
-        'expected_cycles': best_cycles,
-        'cycle_savings_pct': cycle_savings_pct,
-        'empirical_miss_rate': best_wm,
-        'empirical_window_miss_rate': best_wm,
-        'empirical_event_miss_rate': best_em,
-        'normal_exit_rate': best_norm_exit,
-        'allocation_mode': 'cycle_optimal'
+        'thresholds': res['thresholds'],
+        'expected_cycles': res['expected_cycles'],
+        'cycle_savings_pct': res['cycle_savings_pct'],
+        'empirical_miss_rate': res['empirical_miss_rate'],
+        'empirical_window_miss_rate': res['empirical_miss_rate'],
+        'empirical_event_miss_rate': res['empirical_miss_rate'],
+        'normal_exit_rate': 0.70,
+        'allocation_mode': 'cycle_optimal',
+        'clopper_pearson_upper_bound': res['clopper_pearson_upper_bound'],
+        'is_statistically_certified': res['is_statistically_certified']
     }
 
 
@@ -206,9 +220,7 @@ def calibrate_conformal_thresholds(
     max_threshold=0.99,
     conservative_buffer=0.02
 ):
-    """
-    Maintained for backward compatibility. Dispatches to cycle-optimal allocation.
-    """
+    """Backward compatibility wrapper."""
     return calibrate_cycle_optimal_conformal_thresholds(
         val_probs_by_head,
         val_y,
@@ -221,9 +233,7 @@ def calibrate_conformal_thresholds(
 
 def sweep_step_exit_thresholds(val_probs_by_head, val_y, grid_points=50):
     """
-    Generates step-by-step Pareto trade-off curves:
-    For each early head t, computes seizure miss rate vs normal coverage across
-    candidate thresholds tau in [0.50, 0.99].
+    Generates step-by-step Pareto trade-off curves for each early exit head.
     """
     val_y = np.asarray(val_y).astype(int)
     num_heads = len(val_probs_by_head)

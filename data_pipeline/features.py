@@ -19,6 +19,19 @@ extraction at all.
 import numpy as np
 import pywt
 
+try:
+    from data_pipeline.preprocessing import ensure_microvolts
+except ImportError:
+    try:
+        from preprocessing import ensure_microvolts
+    except ImportError:
+        def ensure_microvolts(data, input_units=None):
+            arr = np.asarray(data, dtype=np.float32)
+            q99 = float(np.quantile(np.abs(arr), 0.99)) if arr.size > 0 else 0.0
+            if q99 < 0.05 and q99 > 0.0:
+                return arr * 1e6
+            return arr
+
 
 def _band_stats(band):
     """
@@ -150,7 +163,7 @@ def apply_zspace_augmentation(
 
 def _get_1d_signal(window):
     """Extracts a 1D single-channel time series from single-channel ear EEG or multi-channel window.
-    Ensures standard clinical microvolt (uV) scale (1 V = 1e6 uV), preventing variance underflow."""
+    Standardizes biopotential amplitude to clinical microvolts (uV) robustly across recordings."""
     arr = np.asarray(window, dtype=np.float64)
     if arr.ndim == 1:
         sig = arr
@@ -159,10 +172,7 @@ def _get_1d_signal(window):
     else:
         sig = arr.squeeze()
     
-    # Scale from Volts to microvolts (uV) if data is in standard SI Volts
-    if np.max(np.abs(sig)) < 1.0:
-        sig = sig * 1e6
-    return sig
+    return ensure_microvolts(sig)
 
 
 def dwt_features_flat(window):

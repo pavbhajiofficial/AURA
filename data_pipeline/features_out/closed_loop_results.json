@@ -1,35 +1,35 @@
 [
   {
-    "sensitivity": 0.3488372093023256,
-    "seizures_caught": 30,
+    "sensitivity": 0.5813953488372093,
+    "seizures_caught": 50,
     "total_seizures": 86,
-    "false_positives": 150,
-    "fp_rate": 0.021102982554867755,
-    "avg_cycles": 25293.04809563525,
-    "savings_pct": 44.949291336086084,
+    "false_positives": 181,
+    "fp_rate": 0.025464265616207092,
+    "avg_cycles": 33345.79163191548,
+    "savings_pct": 27.422371026410964,
     "iteration": 0,
     "agreement_pct": 100.0
   },
   {
-    "sensitivity": 0.3372093023255814,
-    "seizures_caught": 29,
+    "sensitivity": 0.6162790697674418,
+    "seizures_caught": 53,
     "total_seizures": 86,
-    "false_positives": 126,
-    "fp_rate": 0.017726505346088915,
-    "avg_cycles": 25696.424242424244,
-    "savings_pct": 44.071336941072495,
+    "false_positives": 213,
+    "fp_rate": 0.02996623522791221,
+    "avg_cycles": 33591.69307756464,
+    "savings_pct": 26.887162743356974,
     "iteration": 1,
     "agreement_pct": 100.0
   },
   {
-    "sensitivity": 0.38372093023255816,
-    "seizures_caught": 33,
+    "sensitivity": 0.45348837209302323,
+    "seizures_caught": 39,
     "total_seizures": 86,
-    "false_positives": 98,
-    "fp_rate": 0.013787281935846933,
-    "avg_cycles": 25356.093967194884,
-    "savings_pct": 44.812071025802844,
+    "false_positives": 105,
+    "fp_rate": 0.014772087788407428,
+    "avg_cycles": 33178.098693355576,
+    "savings_pct": 27.78735728946441,
     "iteration": 2,
-    "agreement_pct": 96.46927995551849
+    "agreement_pct": 94.9819293855991
   }
 ]

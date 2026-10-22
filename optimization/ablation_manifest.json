@@ -133,5 +133,77 @@
     "params": 1548,
     "macs_estimate": "N/A",
     "notes": "Same train/test split as LSTM row -- for fair comparison"
+  },
+  {
+    "timestamp": "2026-10-22T12:15:13Z",
+    "configuration": "M0: Frozen Norm + No Early Exit (Baseline)",
+    "accuracy": "N/A",
+    "sensitivity": 1.0,
+    "params": 1548,
+    "macs_estimate": "45939 cyc (11.37 uJ modeled)",
+    "notes": "3-seed mean: Sens=100.0%, FA/hr=0.67, Delay=+13.3s, Modeled Energy Saved=-0.0%"
+  },
+  {
+    "timestamp": "2026-10-22T12:15:13Z",
+    "configuration": "M1: Self-Calibrating Norm + No Early Exit",
+    "accuracy": "N/A",
+    "sensitivity": 1.0,
+    "params": 1548,
+    "macs_estimate": "45939 cyc (11.37 uJ modeled)",
+    "notes": "3-seed mean: Sens=100.0%, FA/hr=1.33, Delay=+10.3s, Modeled Energy Saved=-0.0%"
+  },
+  {
+    "timestamp": "2026-10-22T12:15:13Z",
+    "configuration": "M2: Frozen Norm + Streaming Early Exit",
+    "accuracy": "N/A",
+    "sensitivity": 1.0,
+    "params": 1548,
+    "macs_estimate": "33700 cyc (8.34 uJ modeled)",
+    "notes": "3-seed mean: Sens=100.0%, FA/hr=0.67, Delay=+15.7s, Modeled Energy Saved=26.6%"
+  },
+  {
+    "timestamp": "2026-10-22T12:15:13Z",
+    "configuration": "M1+M2: Self-Calibrating + Early Exit (Proposed)",
+    "accuracy": "N/A",
+    "sensitivity": 0.3333333333333333,
+    "params": 1548,
+    "macs_estimate": "32970 cyc (8.16 uJ modeled)",
+    "notes": "3-seed mean: Sens=33.3%, FA/hr=0.00, Delay=+23.0s, Modeled Energy Saved=28.2%"
+  },
+  {
+    "timestamp": "2026-10-22T14:33:15Z",
+    "configuration": "M0: Frozen Norm + No Early Exit (Baseline)",
+    "accuracy": "N/A",
+    "sensitivity": 1.0,
+    "params": 1548,
+    "macs_estimate": "45939 cyc (11.37 uJ modeled)",
+    "notes": "3-seed mean: Sens=100.0%, FA/hr=0.67, Delay=+13.3s, Modeled Energy Saved=-0.0%"
+  },
+  {
+    "timestamp": "2026-10-22T14:33:15Z",
+    "configuration": "M1: Self-Calibrating Norm + No Early Exit",
+    "accuracy": "N/A",
+    "sensitivity": 1.0,
+    "params": 1548,
+    "macs_estimate": "45939 cyc (11.37 uJ modeled)",
+    "notes": "3-seed mean: Sens=100.0%, FA/hr=1.33, Delay=+10.3s, Modeled Energy Saved=-0.0%"
+  },
+  {
+    "timestamp": "2026-10-22T14:33:15Z",
+    "configuration": "M2: Frozen Norm + Streaming Early Exit",
+    "accuracy": "N/A",
+    "sensitivity": 1.0,
+    "params": 1548,
+    "macs_estimate": "33700 cyc (8.34 uJ modeled)",
+    "notes": "3-seed mean: Sens=100.0%, FA/hr=0.67, Delay=+15.7s, Modeled Energy Saved=26.6%"
+  },
+  {
+    "timestamp": "2026-10-22T14:33:15Z",
+    "configuration": "M1+M2: Self-Calibrating + Early Exit (Proposed)",
+    "accuracy": "N/A",
+    "sensitivity": 0.3333333333333333,
+    "params": 1548,
+    "macs_estimate": "32970 cyc (8.16 uJ modeled)",
+    "notes": "3-seed mean: Sens=33.3%, FA/hr=0.00, Delay=+23.0s, Modeled Energy Saved=28.2%"
   }
 ]

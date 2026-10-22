@@ -38,26 +38,16 @@ def generate_model_gated_features(
     std_prior,
     alpha=0.01,
     warmup=30,
-    exit_threshold=0.90,
+    exit_threshold=0.92,
     exit_thresholds=None,
     seizure_threshold=0.50,
     logit_adj=None,
-    temperatures=None
+    temperatures=None,
+    min_exit_step=2
 ):
     """
     Transforms raw sequential features into online normalized features using
     the model's OWN streaming predictions to gate baseline updates.
-
-    Args:
-        X_seq_raw: (N, 5, 4) raw sub-band features
-        groups: (N,) recording identifiers
-        model: FastGRNNClassifier or compatible model
-        mean_prior: (5, 4) population mean prior
-        std_prior: (5, 4) population std prior
-
-    Returns:
-        X_seq_model_gated: (N, 5, 4) ndarray of causally normalized features
-        y_preds: (N,) ndarray of model predictions made online
     """
     N = len(X_seq_raw)
     X_out = np.zeros_like(X_seq_raw, dtype=np.float32)
@@ -86,7 +76,8 @@ def generate_model_gated_features(
                     exit_thresholds=exit_thresholds,
                     seizure_threshold=seizure_threshold,
                     logit_adj=logit_adj,
-                    temperatures=temperatures
+                    temperatures=temperatures,
+                    min_exit_step=min_exit_step
                 )
                 pred_label = int(pred[0]) if isinstance(pred, (list, np.ndarray)) else int(pred)
             else:
@@ -100,9 +91,11 @@ def generate_model_gated_features(
     return X_out, y_preds
 
 
-def evaluate_model_performance(model, X_feat, y_true):
+def evaluate_model_performance(model, X_feat, y_true, exit_threshold=0.92, min_exit_step=2):
     """Evaluates full dataset performance: sensitivity, false alarm count, and cycles."""
-    preds, exit_steps, costs = model.predict_early_exit(X_feat, exit_threshold=0.90)
+    preds, exit_steps, costs = model.predict_early_exit(
+        X_feat, exit_threshold=exit_threshold, min_exit_step=min_exit_step
+    )
     y_true_np = np.asarray(y_true).astype(int)
     total_seizures = int(np.sum(y_true_np == 1))
     total_normals = int(np.sum(y_true_np == 0))

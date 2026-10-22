@@ -36,18 +36,24 @@ def check_disk_space(target_dir, min_free_mb=500):
     return free_mb
 
 
-def get_patient_files(patient_id):
+def get_patient_files(patient_id, data_dir="data"):
     """
     Fetches patient summary and parses both seizure files and background files.
     Returns (seizure_files, background_files, summary_text).
     """
-    summary_url = f"{BASE_URL}/{patient_id}/{patient_id}-summary.txt"
-    try:
-        req = urllib.request.urlopen(summary_url, timeout=15)
-        text = req.read().decode("utf-8")
-    except Exception as e:
-        print(f"Error fetching summary for {patient_id}: {e}")
-        return [], [], ""
+    local_summary = os.path.join(data_dir, patient_id, f"{patient_id}-summary.txt")
+    if os.path.exists(local_summary):
+        with open(local_summary, "r", encoding="utf-8") as f:
+            text = f.read()
+    else:
+        summary_url = f"{BASE_URL}/{patient_id}/{patient_id}-summary.txt"
+        try:
+            req = urllib.request.Request(summary_url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=15) as r:
+                text = r.read().decode("utf-8")
+        except Exception as e:
+            print(f"Error fetching summary for {patient_id}: {e}")
+            return [], [], ""
 
     seizure_files = []
     background_files = []
@@ -74,17 +80,27 @@ def download_file(url, target_path):
         return True
     print(f"  Downloading: {url} -> {target_path}...")
     try:
-        def progress(count, block_size, total_size):
-            pct = int(count * block_size * 100 / max(total_size, 1))
-            if pct % 20 == 0:
-                mb_downloaded = (count * block_size) / (1024 * 1024)
-                print(f"    ... {pct}% ({mb_downloaded:.1f} MB)", end="\r")
-        urllib.request.urlretrieve(url, target_path, reporthook=progress)
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=300) as response, open(target_path, "wb") as out_file:
+            total_size = int(response.headers.get("content-length", 0))
+            downloaded = 0
+            block_size = 65536
+            while True:
+                buffer = response.read(block_size)
+                if not buffer:
+                    break
+                downloaded += len(buffer)
+                out_file.write(buffer)
+                if total_size > 0:
+                    pct = int(downloaded * 100 / total_size)
+                    mb = downloaded / (1024 * 1024)
+                    if pct % 20 == 0:
+                        print(f"    ... {pct}% ({mb:.1f} MB)", end="\r", flush=True)
         size_mb = os.path.getsize(target_path) / (1024 * 1024)
-        print(f"\n  Done: {target_path} ({size_mb:.1f} MB)")
+        print(f"\n  Done: {target_path} ({size_mb:.1f} MB)", flush=True)
         return True
     except Exception as e:
-        print(f"\n  Failed downloading {url}: {e}")
+        print(f"\n  Failed downloading {url}: {e}", flush=True)
         if os.path.exists(target_path):
             os.remove(target_path)
         return False

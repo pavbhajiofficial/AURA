@@ -53,6 +53,12 @@ from optimization.benchmark_alternatives import (
     DecisionTreeCascade,
     EGlassHierarchicalCascade
 )
+from data_pipeline.preprocessing import (
+    CausalFilterChain,
+    SignalQualityGate,
+    EMGArtifactGate,
+    ensure_microvolts
+)
 from classifier.fastgrnn_model import FastGRNNClassifier
 
 
@@ -289,16 +295,86 @@ class TestBenchmarkAlternatives(unittest.TestCase):
         y_np = np.random.choice([0, 1], size=20)
         dt = DecisionTreeCascade()
         dt.fit(X_seq_np, y_np)
-        preds, cycles = dt.predict(X_seq_np)
+        preds, probs, cycles = dt.predict(X_seq_np)
         self.assertEqual(len(preds), 20)
         self.assertEqual(len(cycles), 20)
 
         # e-Glass Hierarchical Cascade
         eglass = EGlassHierarchicalCascade(exit_threshold=0.85)
         eglass.fit(X_seq_np, y_np)
-        eg_preds, eg_cycles = eglass.predict(X_seq_np)
+        eg_preds, eg_probs, eg_cycles = eglass.predict(X_seq_np)
         self.assertEqual(len(eg_preds), 20)
         self.assertEqual(len(eg_cycles), 20)
+
+
+class TestPreprocessingChain(unittest.TestCase):
+    def test_causal_filter_chain(self):
+        fs = 256
+        t = np.linspace(0, 2, fs * 2, endpoint=False)
+        # Signal with DC offset (50 uV) + 10 Hz rhythm + 50 Hz powerline hum
+        raw = 50.0 + 20.0 * np.sin(2 * np.pi * 10 * t) + 15.0 * np.sin(2 * np.pi * 50 * t)
+        chain = CausalFilterChain(fs=fs, hp_cutoff=0.5, mains_notch=50.0)
+
+        # Filter in two streaming chunks
+        chunk1 = chain.filter_stream(raw[:fs])
+        chunk2 = chain.filter_stream(raw[fs:])
+        filtered = np.concatenate([chunk1, chunk2])
+
+        # DC offset should be eliminated (mean near 0)
+        self.assertLess(abs(float(np.mean(filtered[fs//2:]))), 2.0)
+        # Preprocessing cycle cost
+        self.assertGreater(chain.get_cycle_cost(fs), 1000)
+
+    def test_signal_quality_gate(self):
+        gate = SignalQualityGate()
+        # Clean EEG: ~30 uV RMS
+        clean = np.random.normal(0, 30, 256).astype(np.float32)
+        valid, code = gate.evaluate_window(clean)
+        self.assertTrue(valid)
+        self.assertEqual(code, 'clean')
+
+        # Flatline (< 1 uV)
+        flat = np.zeros(256, dtype=np.float32)
+        valid, code = gate.evaluate_window(flat)
+        self.assertFalse(valid)
+        self.assertEqual(code, 'flatline')
+
+        # Clipping (> 490 uV)
+        clipped = np.clip(np.random.normal(0, 300, 256), -495.0, 495.0).astype(np.float32)
+        valid, code = gate.evaluate_window(clipped)
+        self.assertFalse(valid)
+        self.assertEqual(code, 'clipping')
+
+        # Electrode pop
+        pop = clean.copy()
+        pop[50] = 600.0
+        valid, code = gate.evaluate_window(pop)
+        self.assertFalse(valid)
+        self.assertEqual(code, 'electrode_pop')
+
+    def test_ensure_microvolts(self):
+        # Volts input
+        v_sig = np.random.normal(0, 50e-6, 1000).astype(np.float32)
+        uv_sig = ensure_microvolts(v_sig)
+        self.assertGreater(float(np.max(np.abs(uv_sig))), 10.0)
+
+        # Microvolts input
+        orig_uv = np.random.normal(0, 50.0, 1000).astype(np.float32)
+        same_uv = ensure_microvolts(orig_uv)
+        np.testing.assert_allclose(same_uv, orig_uv)
+
+    def test_emg_gate(self):
+        emg_gate = EMGArtifactGate()
+        # High-frequency dominant (chewing)
+        hf_dominated = [100.0, 50.0, 10.0, 5.0, 5.0]
+        is_emg, ratio = emg_gate.is_emg_contaminated(hf_dominated)
+        self.assertTrue(is_emg)
+        self.assertGreater(ratio, 2.5)
+
+        # Low-frequency dominant (clean/seizure)
+        lf_dominated = [2.0, 5.0, 20.0, 40.0, 80.0]
+        is_emg, ratio = emg_gate.is_emg_contaminated(lf_dominated)
+        self.assertFalse(is_emg)
 
 
 if __name__ == "__main__":
