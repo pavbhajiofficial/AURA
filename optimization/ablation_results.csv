@@ -22,3 +22,5 @@ M0: Frozen Norm + No Early Exit (Baseline),N/A,1.0,1548,45939 cyc (11.37 uJ mode
 M1: Self-Calibrating Norm + No Early Exit,N/A,1.0,1548,45939 cyc (11.37 uJ modeled),"3-seed mean: Sens=100.0%, FA/hr=1.33, Delay=+10.3s, Modeled Energy Saved=-0.0%"
 M2: Frozen Norm + Streaming Early Exit,N/A,1.0,1548,33700 cyc (8.34 uJ modeled),"3-seed mean: Sens=100.0%, FA/hr=0.67, Delay=+15.7s, Modeled Energy Saved=26.6%"
 M1+M2: Self-Calibrating + Early Exit (Proposed),N/A,0.3333333333333333,1548,32970 cyc (8.16 uJ modeled),"3-seed mean: Sens=33.3%, FA/hr=0.00, Delay=+23.0s, Modeled Energy Saved=28.2%"
+Controlled baseline: DWT + LSTM,0.9783152627189324,0.2558139534883721,4930,N/A,Same train/test split as FastGRNN row -- for fair comparison
+Controlled proposed: DWT + FastGRNN,0.987489574645538,0.18604651162790697,1548,N/A,Same train/test split as LSTM row -- for fair comparison

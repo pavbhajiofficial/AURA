@@ -205,5 +205,23 @@
     "params": 1548,
     "macs_estimate": "32970 cyc (8.16 uJ modeled)",
     "notes": "3-seed mean: Sens=33.3%, FA/hr=0.00, Delay=+23.0s, Modeled Energy Saved=28.2%"
+  },
+  {
+    "timestamp": "2026-10-22T15:54:43Z",
+    "configuration": "Controlled baseline: DWT + LSTM",
+    "accuracy": 0.9783152627189324,
+    "sensitivity": 0.2558139534883721,
+    "params": 4930,
+    "macs_estimate": "N/A",
+    "notes": "Same train/test split as FastGRNN row -- for fair comparison"
+  },
+  {
+    "timestamp": "2026-10-22T15:55:10Z",
+    "configuration": "Controlled proposed: DWT + FastGRNN",
+    "accuracy": 0.987489574645538,
+    "sensitivity": 0.18604651162790697,
+    "params": 1548,
+    "macs_estimate": "N/A",
+    "notes": "Same train/test split as LSTM row -- for fair comparison"
   }
 ]
