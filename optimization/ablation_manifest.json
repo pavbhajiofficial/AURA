@@ -52,5 +52,86 @@
     "params": "N/A",
     "macs_estimate": "N/A",
     "notes": "Averaged across 1 held-out patients; deployable FAR: 22.59/hr, Sens: 0.0%"
+  },
+  {
+    "timestamp": "2026-10-21T19:16:26Z",
+    "configuration": "DWT + Random Forest",
+    "accuracy": 0.9937456567060459,
+    "sensitivity": 0.5294117647058824,
+    "params": "N/A",
+    "macs_estimate": "N/A",
+    "notes": "Week 1 baseline"
+  },
+  {
+    "timestamp": "2026-10-21T19:16:47Z",
+    "configuration": "DWT + LSTM",
+    "accuracy": 0.9958304378040306,
+    "sensitivity": 0.9411764705882353,
+    "params": 4930,
+    "macs_estimate": "N/A",
+    "notes": "Week 2 basic RNN"
+  },
+  {
+    "timestamp": "2026-10-21T19:16:52Z",
+    "configuration": "DWT + FastGRNN",
+    "accuracy": 0.9608006672226855,
+    "sensitivity": 0.7906976744186046,
+    "params": 1548,
+    "macs_estimate": "N/A",
+    "notes": "Week 2/3 lightweight classifier"
+  },
+  {
+    "timestamp": "2026-10-21T19:21:12Z",
+    "configuration": "M0: Frozen Norm + No Early Exit (Baseline)",
+    "accuracy": "N/A",
+    "sensitivity": 1.0,
+    "params": 1548,
+    "macs_estimate": "45939 cyc (11.37 uJ modeled)",
+    "notes": "3-seed mean: Sens=100.0%, FA/hr=1.00, Delay=+10.7s, Modeled Energy Saved=-0.0%"
+  },
+  {
+    "timestamp": "2026-10-21T19:21:12Z",
+    "configuration": "M1: Self-Calibrating Norm + No Early Exit",
+    "accuracy": "N/A",
+    "sensitivity": 1.0,
+    "params": 1548,
+    "macs_estimate": "45939 cyc (11.37 uJ modeled)",
+    "notes": "3-seed mean: Sens=100.0%, FA/hr=1.00, Delay=+6.7s, Modeled Energy Saved=-0.0%"
+  },
+  {
+    "timestamp": "2026-10-21T19:21:12Z",
+    "configuration": "M2: Frozen Norm + Streaming Early Exit",
+    "accuracy": "N/A",
+    "sensitivity": 1.0,
+    "params": 1548,
+    "macs_estimate": "17968 cyc (4.45 uJ modeled)",
+    "notes": "3-seed mean: Sens=100.0%, FA/hr=0.67, Delay=+10.7s, Modeled Energy Saved=60.9%"
+  },
+  {
+    "timestamp": "2026-10-21T19:21:12Z",
+    "configuration": "M1+M2: Self-Calibrating + Early Exit (Proposed)",
+    "accuracy": "N/A",
+    "sensitivity": 0.3333333333333333,
+    "params": 1548,
+    "macs_estimate": "14940 cyc (3.70 uJ modeled)",
+    "notes": "3-seed mean: Sens=33.3%, FA/hr=0.00, Delay=+23.0s, Modeled Energy Saved=67.5%"
+  },
+  {
+    "timestamp": "2026-10-21T19:23:30Z",
+    "configuration": "Controlled baseline: DWT + LSTM",
+    "accuracy": 0.9849874895746455,
+    "sensitivity": 0.32558139534883723,
+    "params": 4930,
+    "macs_estimate": "N/A",
+    "notes": "Same train/test split as FastGRNN row -- for fair comparison"
+  },
+  {
+    "timestamp": "2026-10-21T19:23:38Z",
+    "configuration": "Controlled proposed: DWT + FastGRNN",
+    "accuracy": 0.987489574645538,
+    "sensitivity": 0.18604651162790697,
+    "params": 1548,
+    "macs_estimate": "N/A",
+    "notes": "Same train/test split as LSTM row -- for fair comparison"
   }
 ]

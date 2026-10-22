@@ -5,3 +5,12 @@ M2: Frozen Norm + Streaming Early Exit,N/A,1.0,1548,28627 cyc (7.09 uJ modeled),
 M1+M2: Self-Calibrating + Early Exit (Proposed),N/A,1.0,1548,25770 cyc (6.38 uJ modeled),"3-seed mean: Sens=100.0%, FA/hr=1.33, Delay=+8.7s, Modeled Energy Saved=43.9%"
 "FastGRNN, LOPO (held out chb02)",N/A,0.0,1548,N/A,"LOPO (3 seeds, causal events): sens=0.00+-0.00 @ FAR=22.59+-0.00/hr (thresh=0.86)"
 "FastGRNN, LOPO (Multi-patient average)",N/A,0.0,N/A,N/A,"Averaged across 1 held-out patients; deployable FAR: 22.59/hr, Sens: 0.0%"
+DWT + Random Forest,0.9937456567060459,0.5294117647058824,N/A,N/A,Week 1 baseline
+DWT + LSTM,0.9958304378040306,0.9411764705882353,4930,N/A,Week 2 basic RNN
+DWT + FastGRNN,0.9608006672226855,0.7906976744186046,1548,N/A,Week 2/3 lightweight classifier
+M0: Frozen Norm + No Early Exit (Baseline),N/A,1.0,1548,45939 cyc (11.37 uJ modeled),"3-seed mean: Sens=100.0%, FA/hr=1.00, Delay=+10.7s, Modeled Energy Saved=-0.0%"
+M1: Self-Calibrating Norm + No Early Exit,N/A,1.0,1548,45939 cyc (11.37 uJ modeled),"3-seed mean: Sens=100.0%, FA/hr=1.00, Delay=+6.7s, Modeled Energy Saved=-0.0%"
+M2: Frozen Norm + Streaming Early Exit,N/A,1.0,1548,17968 cyc (4.45 uJ modeled),"3-seed mean: Sens=100.0%, FA/hr=0.67, Delay=+10.7s, Modeled Energy Saved=60.9%"
+M1+M2: Self-Calibrating + Early Exit (Proposed),N/A,0.3333333333333333,1548,14940 cyc (3.70 uJ modeled),"3-seed mean: Sens=33.3%, FA/hr=0.00, Delay=+23.0s, Modeled Energy Saved=67.5%"
+Controlled baseline: DWT + LSTM,0.9849874895746455,0.32558139534883723,4930,N/A,Same train/test split as FastGRNN row -- for fair comparison
+Controlled proposed: DWT + FastGRNN,0.987489574645538,0.18604651162790697,1548,N/A,Same train/test split as LSTM row -- for fair comparison

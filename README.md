@@ -33,7 +33,7 @@ cd ..
 data_pipeline/
   features.py            -> shared DWT feature extraction (flat + sequential)
   windowing.py            -> loads EDF, windows, labels, saves features
-  selective_subbands.py   -> optional: energy-based sub-band skipping experiment
+  channel_features.py     -> bilateral channel asymmetry and coherence features
 
 classifier/
   baseline.py              -> Random Forest baseline
