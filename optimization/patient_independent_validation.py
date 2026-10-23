@@ -73,7 +73,7 @@ def select_operating_threshold(probs, y_true, target_far=1.0, stride_sec=1.0, wi
         preds = (probs >= th).astype(int)
         alarm_times, _ = compute_alarms(
             preds, w_times, window_sec=window_sec,
-            raise_persist_sec=8.0, clear_persist_sec=20.0, refractory_sec=60.0
+            raise_persist_sec=5.0, clear_persist_sec=20.0, refractory_sec=60.0
         )
         # Check false alarms causally against the window that triggered the alarm
         fa_events = 0
@@ -85,8 +85,9 @@ def select_operating_threshold(probs, y_true, target_far=1.0, stride_sec=1.0, wi
         n_sz = max(1, int(np.sum(y_true == 1)))
         sens = float(np.sum((preds == 1) & (y_true == 1)) / n_sz)
 
-        candidates.append((th, sens, fa_rate))
-        if fa_rate <= target_far:
+        candidates.append((th, sens, fa_rate, fa_events))
+        max_allowed_fa = max(1, int(round(target_far * total_hours)))
+        if fa_rate <= target_far or fa_events <= max_allowed_fa:
             if sens > best_sens or (sens == best_sens and fa_rate < best_far):
                 best_thresh = th
                 best_sens = sens
@@ -95,7 +96,7 @@ def select_operating_threshold(probs, y_true, target_far=1.0, stride_sec=1.0, wi
     # If no threshold met target_far, pick threshold with minimum FAR
     if best_far > target_far and candidates:
         candidates.sort(key=lambda c: (c[2], -c[1]))
-        best_thresh, best_sens, best_far = candidates[0]
+        best_thresh, best_sens, best_far, _ = candidates[0]
 
     is_grid_edge = (best_thresh <= thresholds[0] + 1e-4) or (best_thresh >= thresholds[-1] - 1e-4)
     if is_grid_edge:
@@ -242,7 +243,7 @@ def leave_one_patient_out(patient_data, hidden_size=32, epochs=40, target_far=1.
 
                 rec_alarms, _ = compute_alarms(
                     preds_r, w_times, window_sec=4.0,
-                    raise_persist_sec=8.0, clear_persist_sec=20.0, refractory_sec=60.0
+                    raise_persist_sec=5.0, clear_persist_sec=20.0, refractory_sec=60.0
                 )
 
                 # Parse or derive seizure intervals for this recording

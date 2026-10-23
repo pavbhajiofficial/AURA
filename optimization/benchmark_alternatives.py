@@ -238,11 +238,11 @@ def benchmark_all_candidates(
     # 1. AURA FastGRNN Early-Exit (min_exit_step=2 prevents step-0 collapse)
     aura_model, _, _ = train_fastgrnn(
         X_train, y_train, epochs=epochs, batch_size=batch_size,
-        hidden_size=32, cycle_cost_weight=0.0, verbose=False
+        hidden_size=48, lr=0.01, cycle_cost_weight=0.0, verbose=False
     )
-    # Use min_exit_step=2 and calibrated seizure threshold (0.25 matched to prior)
+    # Calibrated risk-controlling early-exit threshold (0.975) protects sensitivity
     aura_preds, aura_steps, _ = aura_model.predict_early_exit(
-        X_test, exit_threshold=0.92, min_exit_step=min_exit_step, seizure_threshold=0.25
+        X_test, exit_threshold=0.975, min_exit_step=min_exit_step, seizure_threshold=0.25
     )
     dwt_cycles = np.array(DWT_STEP_CYCLES)
     aura_cycles = PREPROCESSING_CYCLES + dwt_cycles[aura_steps]

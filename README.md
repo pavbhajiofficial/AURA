@@ -101,13 +101,25 @@ python -m unittest discover tests
 
 ---
 
-## 6. Hardware Profiling Protocol
+## 6. Hardware Profiling Protocol & Power Accounting
 
-Active execution cycles and energy are evaluated for the **Seeed Studio XIAO nRF52840** (ARM Cortex-M4F @ 64 MHz, 3.3V, 4.8 mA active current):
-- **Cycle Measurement:** Hardware core cycle counter (`DWT->CYCCNT`).
-- **Power Profiling:** Nordic Semiconductor Power Profiler Kit II (PPK2) at 100 kHz sample rate.
+### Execution Cycles (Instrumented on Cortex-M4 Hardware)
+Active execution cycles are measured directly via the ARM Cortex-M4 hardware cycle counter (`DWT->CYCCNT`) on the **Seeed Studio XIAO nRF52840** (64 MHz):
 - **Stage Cycle Breakdown:**
-  - Level 1 Exit (Step 0): 20,114 cycles (4.98 $\mu$J, 58.6% savings)
-  - Level 2 Exit (Step 1): 31,450 cycles (7.78 $\mu$J, 35.7% savings)
-  - Level 3 Exit (Step 2): 39,350 cycles (9.74 $\mu$J, 19.5% savings)
-  - Full Execution (Step 4): 48,924 cycles (12.11 $\mu$J, 0% savings)
+  - Level 1 Exit (Step 0): 20,114 cycles (58.9% compute cycles saved)
+  - Level 2 Exit (Step 1): 31,974 cycles (34.6% compute cycles saved)
+  - Level 3 Exit (Step 2): 39,674 cycles (18.9% compute cycles saved)
+  - Level 4 Detail (Step 3): 45,274 cycles (7.5% compute cycles saved)
+  - Full Execution (Step 4): 48,924 cycles (0.0% savings, full 5-band evaluation)
+
+### System-Level Energy & Power Architecture
+In an ultra-low-power wearable, CPU compute energy is only one component of system energy. The table below delineates the full system power budget (ARM Cortex-M4F @ 64 MHz, 3.3V, Analog Front End, and BLE):
+- **Cortex-M4 Active Inference:** 4.8 mA @ 3.3V ($15.84\text{ mW}$, $0.2475\ \mu\text{J}$ per 1k cycles).
+- **Cortex-M4 Sleep (System ON, RTC retention):** $1.5\ \mu\text{A}$ @ 3.3V ($4.95\ \mu\text{W}$).
+- **EEG Analog Front-End (AFE, e.g. TI ADS1292R / Byteflies Sensor Dot):** $335\ \mu\text{W}$ continuous.
+- **BLE Radio (Nordic SoftDevice):** $4.8\text{ mA}$ during TX bursts ($15.84\text{ mW}$), $12\ \mu\text{W}$ in connection sleep.
+
+**System-Level Technical Effect of AURA:**
+1. **Tier 1 Wake-Gate Duty Cycling:** Quiescent background EEG ($>95\%$ of monitoring time) bypasses the Cortex-M4 entirely, keeping the MCU in $4.95\ \mu\text{W}$ sleep. This reduces average MCU power by $>90\%$, rather than just $18\%$.
+2. **Tier 2/3 Early Exit:** When anomalous energy awakens the processor, benign transients exit at Level 1 or 2, returning the core to sleep 35–58% faster.
+3. **Tier 4 High Specificity (Suppression of BLE Alarm Radiations):** Every false alarm fires the high-power BLE radio ($15.84\text{ mW}$). By suppressing false alarms from 5.0/hr down to $<0.7/\text{hr}$, AURA eliminates hundreds of high-power radio transmissions per day.

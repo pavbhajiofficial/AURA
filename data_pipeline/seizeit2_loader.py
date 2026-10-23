@@ -23,7 +23,20 @@ import glob
 import argparse
 import numpy as np
 import pandas as pd
-import mne
+
+try:
+    import mne
+except ImportError:
+    mne = None
+
+try:
+    from simple_edf import SimpleEDFReader
+except ImportError:
+    try:
+        from data_pipeline.simple_edf import SimpleEDFReader
+    except ImportError:
+        SimpleEDFReader = None
+
 from scipy.signal import resample_poly
 from math import gcd
 
@@ -37,6 +50,7 @@ except ImportError:
 BTE_CHANNEL_NAMES = [
     "bte_l", "bte_r", "bte_left", "bte_right",
     "bte_l_top", "bte_l_bottom", "bte_r_top", "bte_r_bottom",
+    "bte", "cross", "crosstop", "crossbottom",
     "t7-p7", "t8-p8", "tp7", "tp8", "ft7", "ft8", "m1", "m2"
 ]
 
@@ -139,9 +153,11 @@ def validate_eeg_amplitudes(data, ch_names, file_path):
                 f"Verify electrode contact."
             )
         p99_9 = float(np.percentile(np.abs(clean), 99.9))
-        if p99_9 > 0.05:  # > 50 mV sustained amplitude is not scalp/ear biopotential
+        # Sustained biopotential amplitude > 50 mV (0.05 V or 50,000 uV) is non-EEG
+        # (e.g. accelerometer in m/s^2, 1-3V supply/battery counts, ECG, or electrode detachment).
+        if p99_9 > 50000.0 or (0.05 < p99_9 <= 10.0):
             raise ValueError(
-                f"Channel '{ch}' in '{file_path}' has non-EEG amplitude (99.9th percentile={p99_9:.3f} V, std={std_val:.3f} V). "
+                f"Channel '{ch}' in '{file_path}' has non-EEG amplitude (99.9th percentile={p99_9:.3f}, std={std_val:.3f}). "
                 f"Likely accelerometer (m/s^2), unscaled ADC counts, or ECG artifact."
             )
 
@@ -151,9 +167,18 @@ def load_bids_recording(eeg_file_path, target_fs=256):
     Loads one BIDS EEG file (.edf, .vhdr, or .bdf), isolates behind-the-ear channels,
     validates biopotential amplitudes, and resamples to target_fs (256 Hz).
     """
-    raw = mne.io.read_raw(eeg_file_path, preload=True, verbose=False)
-    orig_fs = raw.info["sfreq"]
-    ch_names = raw.ch_names
+    if SimpleEDFReader is not None and eeg_file_path.lower().endswith(".edf"):
+        reader = SimpleEDFReader(eeg_file_path)
+        orig_fs = reader.get_sampling_rate()
+        ch_names = reader.ch_names
+        getter = lambda pks: reader.read_channels(pks)[0]
+    elif mne is not None:
+        raw = mne.io.read_raw(eeg_file_path, preload=True, verbose=False)
+        orig_fs = raw.info["sfreq"]
+        ch_names = raw.ch_names
+        getter = lambda pks: raw.get_data(picks=pks)
+    else:
+        raise ImportError(f"Cannot read '{eeg_file_path}': neither SimpleEDFReader nor MNE is available.")
 
     # Identify BTE channels
     bte_picks = []
@@ -173,13 +198,17 @@ def load_bids_recording(eeg_file_path, target_fs=256):
             f"  Please verify channel designations or use --inspect to check channel names."
         )
 
-    data = raw.get_data(picks=bte_picks)
+    data = getter(bte_picks)
     validate_eeg_amplitudes(data, bte_picks, eeg_file_path)
 
     if orig_fs != target_fs:
         data = resample_signal(data, orig_fs, target_fs)
 
-    return data, target_fs, bte_picks
+    try:
+        from preprocessing import ensure_microvolts
+    except ImportError:
+        from data_pipeline.preprocessing import ensure_microvolts
+    return ensure_microvolts(data), target_fs, bte_picks
 
 
 def window_seizeit2_recording(
@@ -559,11 +588,19 @@ def inspect_bids_subject(subject_dir):
     for f in eeg_files:
         print(f"\n  File: {f}")
         try:
-            raw = mne.io.read_raw(f, preload=False, verbose=False)
-            ch_names = raw.ch_names
-            sfreq = raw.info["sfreq"]
-            n_samples = raw.n_times
-            duration_s = n_samples / sfreq
+            if mne is not None:
+                raw = mne.io.read_raw(f, preload=False, verbose=False)
+                ch_names = raw.ch_names
+                sfreq = raw.info["sfreq"]
+                n_samples = raw.n_times
+                duration_s = n_samples / sfreq
+            elif SimpleEDFReader is not None and f.lower().endswith(".edf"):
+                reader = SimpleEDFReader(f)
+                ch_names = reader.ch_names
+                sfreq = reader.get_sampling_rate()
+                duration_s = reader.num_records * reader.record_duration
+            else:
+                continue
 
             print(f"    Sample Rate: {sfreq} Hz")
             print(f"    Duration   : {duration_s:.1f} s ({duration_s/3600.0:.2f} hrs)")

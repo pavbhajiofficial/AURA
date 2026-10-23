@@ -12,7 +12,19 @@ import glob
 import re
 import warnings
 import numpy as np
-import mne
+
+try:
+    import mne
+except ImportError:
+    mne = None
+
+try:
+    from simple_edf import SimpleEDFReader
+except ImportError:
+    try:
+        from data_pipeline.simple_edf import SimpleEDFReader
+    except ImportError:
+        SimpleEDFReader = None
 
 try:
     from features import (
@@ -69,9 +81,19 @@ def load_edf(filepath, channel_mode="bte"):
     Else:
         Loads all channels.
     """
-    raw = mne.io.read_raw_edf(filepath, preload=True, verbose=False)
-    sfreq = raw.info["sfreq"]
-    ch_names = raw.ch_names
+    if SimpleEDFReader is not None and filepath.lower().endswith(".edf"):
+        reader = SimpleEDFReader(filepath)
+        sfreq = reader.get_sampling_rate()
+        ch_names = reader.ch_names
+        getter = lambda pks: reader.read_channels(pks)[0]
+    elif mne is not None:
+        raw = mne.io.read_raw_edf(filepath, preload=True, verbose=False)
+        sfreq = raw.info["sfreq"]
+        ch_names = raw.ch_names
+        getter = lambda pks: raw.get_data(picks=pks)
+    else:
+        raise ImportError("Neither SimpleEDFReader nor MNE is available to read EDF files.")
+
     if channel_mode in ("bte", "single_bte"):
         # Single ear proxy pair modeling a single wearable BTE device
         picks = []
@@ -89,7 +111,7 @@ def load_edf(filepath, channel_mode="bte"):
                     picks = [c]
                     break
         if picks:
-            data = raw.get_data(picks=picks)
+            data = getter(picks)
             return data, sfreq, picks
     elif channel_mode == "bilateral_bte":
         picks = []
@@ -100,9 +122,9 @@ def load_edf(filepath, channel_mode="bte"):
                 picks.append(right_cand)
                 break
         if picks:
-            data = raw.get_data(picks=picks)
+            data = getter(picks)
             return data, sfreq, picks
-    data = raw.get_data()
+    data = getter(ch_names)
     return data, sfreq, ch_names
 
 

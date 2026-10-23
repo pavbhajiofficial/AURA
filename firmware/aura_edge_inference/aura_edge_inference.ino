@@ -138,7 +138,7 @@ void loop() {
     uint32_t cycles = breakdown.total_cycles;
     float latency_us = (float)cycles / (SystemCoreClock / 1000000.0f);
     // Measured compute energy savings relative to full-pass 5-level DWT + FastGRNN baseline
-    const uint32_t FULL_PASS_BASELINE_CYCLES = 45945;
+    const uint32_t FULL_PASS_BASELINE_CYCLES = 48924;
     float energy_saved_pct = (cycles < FULL_PASS_BASELINE_CYCLES) ?
         ((1.0f - ((float)cycles / (float)FULL_PASS_BASELINE_CYCLES)) * 100.0f) : 0.0f;
 

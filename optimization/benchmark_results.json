@@ -1,68 +1,68 @@
 {
   "AURA FastGRNN (Lazy Wavelet Exit)": {
-    "params": 1548,
-    "avg_cycles": 52056.203502919096,
+    "params": 3084,
+    "avg_cycles": 55996.32400932401,
     "dynamic_exit": true,
     "shared_state": true,
-    "sensitivity": 0.2558139534883721,
-    "false_positives": 10.0,
-    "fp_rate": 0.0028137310073157004,
-    "auroc": 0.8783682977581763,
-    "auprc": 0.33218966661884824
+    "sensitivity": 0.5367816091954023,
+    "false_positives": 1295.0,
+    "fp_rate": 0.10791666666666666,
+    "auroc": 0.7620032567049808,
+    "auprc": 0.29763369725527367
   },
   "e-Glass Hierarchical Cascade": {
     "params": 150,
-    "avg_cycles": 63712.0,
+    "avg_cycles": 60158.22455322455,
     "dynamic_exit": true,
     "shared_state": false,
-    "sensitivity": 0.627906976744186,
-    "false_positives": 38.0,
-    "fp_rate": 0.010692177827799663,
-    "auroc": 0.8091374278572457,
-    "auprc": 0.2917954117810916
+    "sensitivity": 0.5655172413793104,
+    "false_positives": 1498.0,
+    "fp_rate": 0.12483333333333334,
+    "auroc": 0.6772480842911879,
+    "auprc": 0.1966745455310377
   },
   "Tiny 1D-CNN": {
     "params": 782,
     "avg_cycles": 64412.0,
     "dynamic_exit": false,
     "shared_state": false,
-    "sensitivity": 0.8372093023255814,
-    "false_positives": 94.0,
-    "fp_rate": 0.026449071468767585,
-    "auroc": 0.9772414966431535,
-    "auprc": 0.6081902942805862
+    "sensitivity": 0.696551724137931,
+    "false_positives": 1229.0,
+    "fp_rate": 0.10241666666666667,
+    "auroc": 0.8663736590038315,
+    "auprc": 0.5339171410607803
   },
   "Standard GRU (H=16)": {
     "params": 1090,
     "avg_cycles": 66012.0,
     "dynamic_exit": false,
     "shared_state": false,
-    "sensitivity": 0.813953488372093,
-    "false_positives": 54.0,
-    "fp_rate": 0.015194147439504783,
-    "auroc": 0.9627278794937901,
-    "auprc": 0.6172857704449107
+    "sensitivity": 0.5781609195402299,
+    "false_positives": 847.0,
+    "fp_rate": 0.07058333333333333,
+    "auroc": 0.8097995210727968,
+    "auprc": 0.4498508582548427
   },
   "FastRNN (H=32)": {
     "params": 1252,
     "avg_cycles": 63772.0,
     "dynamic_exit": false,
     "shared_state": false,
-    "sensitivity": 0.8604651162790697,
-    "false_positives": 141.0,
-    "fp_rate": 0.03967360720315138,
-    "auroc": 0.9722094986323959,
-    "auprc": 0.5915183476366433
+    "sensitivity": 0.6126436781609196,
+    "false_positives": 1354.0,
+    "fp_rate": 0.11283333333333333,
+    "auroc": 0.8085574233716475,
+    "auprc": 0.4522871508422974
   },
   "Decision Tree Cascade": {
     "params": 350,
-    "avg_cycles": 41794.44648318043,
+    "avg_cycles": 56242.743589743586,
     "dynamic_exit": true,
     "shared_state": false,
-    "sensitivity": 0.627906976744186,
-    "false_positives": 42.0,
-    "fp_rate": 0.011817670230725942,
-    "auroc": 0.8089280339218176,
-    "auprc": 0.2917954117810916
+    "sensitivity": 0.774712643678161,
+    "false_positives": 2732.0,
+    "fp_rate": 0.22766666666666666,
+    "auroc": 0.8063334770114943,
+    "auprc": 0.30920192817703607
   }
 }

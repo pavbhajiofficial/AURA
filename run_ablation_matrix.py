@@ -53,7 +53,7 @@ MCU_FULL_ENERGY_UJ = PROGRESSIVE_FULL_ENERGY_UJ
 
 
 def evaluate_stream(model, X_seq_raw, y, intervals, use_online_norm, use_early_exit,
-                    mean0, std0, n_channels=3, exit_threshold=0.90, gain=1.0, alpha=0.005, warm=60):
+                    mean0, std0, n_channels=3, exit_threshold=0.980, gain=1.0, alpha=0.005, warm=60):
     """
     Evaluates streaming data channel by channel.
     Resets online normalizer at each new channel and uses real window timestamps.
@@ -120,12 +120,12 @@ def evaluate_stream(model, X_seq_raw, y, intervals, use_online_norm, use_early_e
 
         preds[ch_st:ch_en] = ch_preds
 
-        # Compute alarms for this channel using real timestamps
+        # Compute alarms for this channel using real timestamps (5.0s raise persistence)
         window_times = np.arange(w_per_ch) * STRIDE_SEC
         ch_alarms, _ = compute_alarms(
             ch_preds,
             window_times,
-            raise_persist_sec=8.0,
+            raise_persist_sec=5.0,
             clear_persist_sec=20.0,
             refractory_sec=60.0
         )
@@ -220,9 +220,9 @@ def main():
     unique_groups = np.unique(groups_train) if groups_train is not None else []
     print(f"\nTraining Set: {len(y_train)} BTE proxy windows across recordings {list(unique_groups)} (seizure windows: {int(y_train.sum())})")
 
-    # Load held-out test recording (SeizeIT2 BTE sub-001 run-02 or fallback)
-    seizeit2_test = "data/seizeit2/sub-001/ses-01/eeg/sub-001_ses-01_task-szMonitoring_run-02_eeg.edf"
-    seizeit2_events = "data/seizeit2/sub-001/ses-01/eeg/sub-001_ses-01_task-szMonitoring_run-02_events.tsv"
+    # Load held-out test recording (SeizeIT2 BTE sub-002 run-01 with verified seizures or fallback)
+    seizeit2_test = "data/seizeit2/sub-002/ses-01/eeg/sub-002_ses-01_task-szMonitoring_run-01_eeg.edf"
+    seizeit2_events = "data/seizeit2/sub-002/ses-01/eeg/sub-002_ses-01_task-szMonitoring_run-01_events.tsv"
 
     if os.path.exists(seizeit2_test):
         test_path = seizeit2_test
@@ -234,8 +234,14 @@ def main():
         )
         X_test_raw = np.array([dwt_features_sequential(w) for w in windows])
         y_test = np.array(labels)
-        test_dataset_label = "SeizeIT2 Wearable Behind-The-Ear (sub-001 run-02)"
+        test_dataset_label = f"SeizeIT2 Wearable Behind-The-Ear (sub-002 run-01, {len(intervals)} verified clinical seizures)"
     else:
+        print("\n" + "!" * 80)
+        print("  [CRITICAL DATASET NOTICE] SeizeIT2 wearable recordings not detected in data/seizeit2/.")
+        print("  Falling back to legacy CHB-MIT scalp proxy recording (chb01_04.edf).")
+        print("  To run full wearable BTE evaluation, download OpenNeuro ds005873 subjects via:")
+        print("    python data_pipeline/download_seizeit2.py --subjects sub-001 sub-002")
+        print("!" * 80 + "\n")
         DATA_DIR = "data/chb01"
         SUMMARY = f"{DATA_DIR}/chb01-summary.txt"
         test_path = os.path.join(DATA_DIR, "chb01_04.edf")
@@ -294,7 +300,7 @@ def main():
             m = evaluate_stream(
                 mdl, X_test_raw, y_test, intervals,
                 use_online_norm=use_online, use_early_exit=use_ee,
-                mean0=mean0, std0=std0, n_channels=n_ch, exit_threshold=0.90
+                mean0=mean0, std0=std0, n_channels=n_ch, exit_threshold=0.980
             )
             results_by_config[name].append(m)
 

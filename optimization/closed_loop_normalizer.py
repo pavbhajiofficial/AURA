@@ -38,7 +38,7 @@ def generate_model_gated_features(
     std_prior,
     alpha=0.01,
     warmup=30,
-    exit_threshold=0.92,
+    exit_threshold=0.975,
     exit_thresholds=None,
     seizure_threshold=0.50,
     logit_adj=None,
@@ -91,7 +91,7 @@ def generate_model_gated_features(
     return X_out, y_preds
 
 
-def evaluate_model_performance(model, X_feat, y_true, exit_threshold=0.92, min_exit_step=2):
+def evaluate_model_performance(model, X_feat, y_true, exit_threshold=0.975, min_exit_step=2):
     """Evaluates full dataset performance: sensitivity, false alarm count, and cycles."""
     preds, exit_steps, costs = model.predict_early_exit(
         X_feat, exit_threshold=exit_threshold, min_exit_step=min_exit_step

@@ -406,7 +406,7 @@ def train_fastgrnn(
 
             # 2. Differentiable expected cycle cost penalty
             if cycle_cost_weight > 0.0 and len(outs) == 5:
-                cycle_costs = torch.tensor([14314.0, 24528.0, 32692.0, 39831.0, 45945.0], device=device) / 45945.0
+                cycle_costs = torch.tensor(PROGRESSIVE_STEP_TOTAL_CYCLES, dtype=torch.float32, device=device) / float(PROGRESSIVE_FULL_CYCLES)
                 q = [torch.softmax(out_t, dim=-1)[:, 0] for out_t in outs]
                 pi0 = q[0]
                 pi1 = (1.0 - q[0]) * q[1]
