@@ -33,10 +33,10 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score, average_precision_score
 from fastgrnn_model import FastGRNNClassifier, train_fastgrnn
 from training_utils import balanced_class_weights
-from features import apply_zspace_augmentation
+from features import apply_zspace_augmentation, PROGRESSIVE_STEP_TOTAL_CYCLES, PROGRESSIVE_FULL_CYCLES
 
 PREPROCESSING_CYCLES = 12288  # 4 biquad IIR filter stages for 4s window @ 256 Hz
-DWT_STEP_CYCLES = [14314, 24528, 32692, 39831, 45945]
+DWT_STEP_CYCLES = PROGRESSIVE_STEP_TOTAL_CYCLES
 
 
 class EGlassHierarchicalCascade:
@@ -50,10 +50,10 @@ class EGlassHierarchicalCascade:
         self.exit_threshold = exit_threshold
         self.tier1_model = LogisticRegression(class_weight='balanced', max_iter=200, random_state=42)
         self.tier2_model = DecisionTreeClassifier(max_depth=5, class_weight='balanced', random_state=42)
-        # Tier 1: Preproc (12288) + Level 1 DWT (14314) + shallow inference (1200) = 27802 cycles
-        self.tier1_cycles = PREPROCESSING_CYCLES + 14314 + 1200
-        # Tier 2: Preproc (12288) + Full DWT (45945) + full tree inference (2500) = 60733 cycles
-        self.tier2_cycles = PREPROCESSING_CYCLES + 45945 + 2500
+        # Tier 1: Preproc (12288) + Level 1 DWT (20114) + shallow inference (1200)
+        self.tier1_cycles = PREPROCESSING_CYCLES + PROGRESSIVE_STEP_TOTAL_CYCLES[0] + 1200
+        # Tier 2: Preproc (12288) + Full DWT (48924) + full tree inference (2500)
+        self.tier2_cycles = PREPROCESSING_CYCLES + PROGRESSIVE_FULL_CYCLES + 2500
 
     def fit(self, X_seq, y):
         X_t1 = X_seq[:, 0, :]
@@ -92,7 +92,7 @@ class Tiny1DCNN(nn.Module):
         self.conv2 = nn.Conv1d(12, 16, kernel_size=3, padding=1)
         self.pool = nn.AdaptiveAvgPool1d(1)
         self.fc = nn.Linear(16, num_classes)
-        self.fixed_cycles = PREPROCESSING_CYCLES + 45945 + 3200
+        self.fixed_cycles = PREPROCESSING_CYCLES + PROGRESSIVE_FULL_CYCLES + 3200
 
     def forward(self, x):
         x_in = x.transpose(1, 2)
@@ -109,7 +109,7 @@ class StandardGRUClassifier(nn.Module):
         super().__init__()
         self.gru = nn.GRU(input_size, hidden_size, batch_first=True)
         self.fc = nn.Linear(hidden_size, num_classes)
-        self.fixed_cycles = PREPROCESSING_CYCLES + 45945 + 4800
+        self.fixed_cycles = PREPROCESSING_CYCLES + PROGRESSIVE_FULL_CYCLES + 4800
 
     def forward(self, x):
         out, _ = self.gru(x)
@@ -140,7 +140,7 @@ class FastRNNClassifier(nn.Module):
         self.cell = FastRNNCell(input_size, hidden_size)
         self.hidden_size = hidden_size
         self.fc = nn.Linear(hidden_size, num_classes)
-        self.fixed_cycles = PREPROCESSING_CYCLES + 45945 + 2560
+        self.fixed_cycles = PREPROCESSING_CYCLES + PROGRESSIVE_FULL_CYCLES + 2560
 
     def forward(self, x):
         batch, seq_len, _ = x.shape
@@ -156,8 +156,8 @@ class DecisionTreeCascade:
     def __init__(self, max_depth=4):
         self.stage0_tree = DecisionTreeClassifier(max_depth=2, class_weight='balanced', random_state=42)
         self.final_tree = DecisionTreeClassifier(max_depth=max_depth, class_weight='balanced', random_state=42)
-        self.t1_cycles = PREPROCESSING_CYCLES + 14314 + 500
-        self.t2_cycles = PREPROCESSING_CYCLES + 45945 + 1500
+        self.t1_cycles = PREPROCESSING_CYCLES + PROGRESSIVE_STEP_TOTAL_CYCLES[0] + 500
+        self.t2_cycles = PREPROCESSING_CYCLES + PROGRESSIVE_FULL_CYCLES + 1500
 
     def fit(self, X_seq, y):
         X_s0 = X_seq[:, 0, :]
@@ -240,9 +240,9 @@ def benchmark_all_candidates(
         X_train, y_train, epochs=epochs, batch_size=batch_size,
         hidden_size=32, cycle_cost_weight=0.0, verbose=False
     )
-    # Use min_exit_step=2 and conservative thresholds
+    # Use min_exit_step=2 and calibrated seizure threshold (0.25 matched to prior)
     aura_preds, aura_steps, _ = aura_model.predict_early_exit(
-        X_test, exit_threshold=0.92, min_exit_step=min_exit_step
+        X_test, exit_threshold=0.92, min_exit_step=min_exit_step, seizure_threshold=0.25
     )
     dwt_cycles = np.array(DWT_STEP_CYCLES)
     aura_cycles = PREPROCESSING_CYCLES + dwt_cycles[aura_steps]

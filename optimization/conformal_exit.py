@@ -21,6 +21,11 @@ Features:
 import numpy as np
 from scipy.stats import beta
 
+try:
+    from features import PROGRESSIVE_STEP_TOTAL_CYCLES, PROGRESSIVE_FULL_CYCLES
+except ImportError:
+    from data_pipeline.features import PROGRESSIVE_STEP_TOTAL_CYCLES, PROGRESSIVE_FULL_CYCLES
+
 
 def compute_clopper_pearson_bound(k_misses, n_total, delta=0.10):
     """
@@ -83,8 +88,8 @@ def calibrate_split_conformal_thresholds(
     """
     num_heads = len(val_probs_by_head)
     early_heads = min(4, num_heads - 1) if num_heads > 1 else num_heads
-    mcu_cycles = [14314, 24528, 32692, 39831, 45945]
-    full_cycles = mcu_cycles[-1]
+    mcu_cycles = PROGRESSIVE_STEP_TOTAL_CYCLES
+    full_cycles = PROGRESSIVE_FULL_CYCLES
 
     # If no separate calibration set is passed, split val 50/50
     if cal_probs_by_head is None or cal_y is None:

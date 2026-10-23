@@ -1,28 +1,75 @@
 """
 data_pipeline/multi_patient.py
 
-Loops windowing.build_dataset over every .edf file for every patient
-folder under a data directory, grouping results by patient ID. Needed
-for leave-one-patient-out validation -- you can't hold a patient out if
-all your data is already merged into one undifferentiated pile.
+Multi-patient dataset builder focused on wearable behind-the-ear (BTE) EEG.
+Prioritizes SeizeIT2 (OpenNeuro ds005873) BIDS patient directories (sub-001, sub-002, ...),
+preserving patient isolation and whole-recording groups for leave-one-patient-out (LOPO)
+validation without data leakage.
 
-Expects a folder structure like:
-    data/chb01/chb01_03.edf, chb01-summary.txt, ...
-    data/chb02/chb02_01.edf, chb02-summary.txt, ...
+Also retains legacy fallback to CHB-MIT proxy recordings if explicitly requested.
 """
 
 import os
 import glob
+import argparse
 import numpy as np
 
-from windowing import build_dataset
-from features import dwt_features_sequential
+try:
+    from windowing import build_dataset
+    from features import dwt_features_sequential
+    from seizeit2_loader import build_seizeit2_patient_dataset, generate_mock_seizeit2_dataset
+except ImportError:
+    from data_pipeline.windowing import build_dataset
+    from data_pipeline.features import dwt_features_sequential
+    from data_pipeline.seizeit2_loader import build_seizeit2_patient_dataset, generate_mock_seizeit2_dataset
 
 
-def build_multi_patient_dataset(data_dir="data", stride_sec=1.0, feature_fn=dwt_features_sequential):
-    """Returns {patient_id: (X, y, groups)}, windows concatenated across each patient's files."""
+def build_multi_patient_dataset(
+    data_dir="data",
+    stride_sec=1.0,
+    feature_fn=dwt_features_sequential,
+    dataset_name="seizeit2",
+    channel_mode="single",
+    feature_mode="sequential",
+    preictal_minutes=0
+):
+    """
+    Returns {patient_id: (X, y, groups)}, windows concatenated across each patient's files.
+    Prioritizes SeizeIT2 behind-the-ear wearable recordings.
+    """
     patient_data = {}
 
+    # Check for SeizeIT2 BIDS directory layout first
+    seizeit2_dir = os.path.join(data_dir, "seizeit2") if os.path.exists(os.path.join(data_dir, "seizeit2")) else data_dir
+    sub_folders = sorted(glob.glob(os.path.join(seizeit2_dir, "sub-*")))
+
+    if (dataset_name.lower() == "seizeit2" and sub_folders) or (sub_folders and dataset_name.lower() != "chbmit"):
+        print(f"Loading SeizeIT2 Wearable Behind-The-Ear dataset from: {seizeit2_dir}")
+        for folder in sub_folders:
+            patient_id = os.path.basename(folder)
+            X, y, groups = build_seizeit2_patient_dataset(
+                folder,
+                stride_sec=stride_sec,
+                channel_mode=channel_mode,
+                feature_mode=feature_mode,
+                preictal_minutes=preictal_minutes
+            )
+            if X is not None and len(y) > 0:
+                patient_data[patient_id] = (X, y, groups)
+                sz_count = int(np.sum(y == 1))
+                pre_count = int(np.sum(y == 2))
+                pre_msg = f", {pre_count} preictal" if pre_count > 0 else ""
+                print(f"  {patient_id}: {X.shape[0]} windows, {sz_count} seizure windows{pre_msg} across recordings")
+
+        return patient_data
+    elif dataset_name.lower() == "seizeit2" and not sub_folders:
+        print(f"Notice: No clinical SeizeIT2 recordings found in '{seizeit2_dir}'.")
+        print("  To download genuine clinical subjects from OpenNeuro ds005873, run:")
+        print("    python data_pipeline/download_seizeit2.py --subjects sub-001 sub-002")
+        print(f"  Falling back to real clinical CHB-MIT proxy recordings in '{data_dir}'...")
+
+    # Legacy fallback: CHB-MIT scalp proxy recordings
+    print(f"Loading legacy CHB-MIT dataset from: {data_dir}")
     patient_folders = sorted(glob.glob(os.path.join(data_dir, "chb*")))
     for folder in patient_folders:
         patient_id = os.path.basename(folder)
@@ -67,11 +114,27 @@ def build_multi_patient_dataset(data_dir="data", stride_sec=1.0, feature_fn=dwt_
     return patient_data
 
 
-
 if __name__ == "__main__":
-    data = build_multi_patient_dataset()
+    parser = argparse.ArgumentParser(description="Multi-Patient Wearable Dataset Builder")
+    parser.add_argument("--data_dir", type=str, default="data", help="Root data directory")
+    parser.add_argument("--dataset", type=str, default="seizeit2", choices=["seizeit2", "chbmit"], help="Target dataset")
+    parser.add_argument("--channel_mode", type=str, default="single", choices=["single", "bilateral"], help="BTE channel mode")
+    parser.add_argument("--preictal_minutes", type=int, default=0, help="Preictal lookback window minutes (0 for ictal detection)")
+    args = parser.parse_args()
+
+    data = build_multi_patient_dataset(
+        data_dir=args.data_dir,
+        dataset_name=args.dataset,
+        channel_mode=args.channel_mode,
+        preictal_minutes=args.preictal_minutes
+    )
     print(f"\nLoaded {len(data)} patients: {list(data.keys())}")
 
-    os.makedirs("data_pipeline/features_out", exist_ok=True)
-    np.save("data_pipeline/features_out/multi_patient_data.npy", data, allow_pickle=True)
-    print("Saved to data_pipeline/features_out/multi_patient_data.npy")
+    out_dir = "data_pipeline/features_out"
+    os.makedirs(out_dir, exist_ok=True)
+    out_file = os.path.join(out_dir, f"multi_patient_data_{args.dataset}.npy")
+    np.save(out_file, data, allow_pickle=True)
+    # Also save standard link
+    np.save(os.path.join(out_dir, "multi_patient_data.npy"), data, allow_pickle=True)
+    print(f"Saved to {out_file} and {os.path.join(out_dir, 'multi_patient_data.npy')}")
+

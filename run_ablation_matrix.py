@@ -29,25 +29,27 @@ import os
 import numpy as np
 import torch
 from windowing import build_dataset, parse_summary_file, load_edf
-from features import dwt_features_sequential, apply_normalizer, OnlineNormalizer
+from features import (
+    dwt_features_sequential, apply_normalizer, OnlineNormalizer,
+    PROGRESSIVE_STEP_TOTAL_CYCLES, PROGRESSIVE_STEP_ENERGY_UJ,
+    PROGRESSIVE_FULL_CYCLES, PROGRESSIVE_FULL_ENERGY_UJ
+)
 from fastgrnn_model import train_fastgrnn, FastGRNNClassifier
 from eval_utils import compute_alarms, evaluate_events
 from ablation_table import log_result
+try:
+    from seizeit2_loader import load_bids_recording, parse_bids_events, window_seizeit2_recording
+except ImportError:
+    from data_pipeline.seizeit2_loader import load_bids_recording, parse_bids_events, window_seizeit2_recording
 
 WINDOW_SEC = 4
 STRIDE_SEC = 1.0
-DATA_DIR = "data/chb01"
-SUMMARY = f"{DATA_DIR}/chb01-summary.txt"
-TEST_FILES = ["chb01_04.edf"]
 
-# ARM Cortex-M4F Operation and Energy Model for Seeed Studio XIAO nRF52840 (64 MHz, 3.3V, 4.8 mA active):
-# Cycles represent Cortex-M4 operation counts (DWT filtering + feature statistics + FastGRNN cell + linear head)
-# Energy E = V * I * t = 3.3V * 4.8mA * (cycles / 64e6) in microjoules (uJ):
-# Note: Modeled hardware active profile; physical bench power instrumentation is planned.
-MCU_STEP_CYCLES = [14314, 24528, 32692, 39831, 45945]
-MCU_FULL_CYCLES = 45945
-MCU_STEP_ENERGY_UJ = [3.54, 6.07, 8.09, 9.86, 11.37]
-MCU_FULL_ENERGY_UJ = 11.37
+# Truly progressive Cortex-M4 active energy & cycle profile (Seeed Studio XIAO nRF52840, 64 MHz, 3.3V, 4.8 mA):
+MCU_STEP_CYCLES = PROGRESSIVE_STEP_TOTAL_CYCLES
+MCU_FULL_CYCLES = PROGRESSIVE_FULL_CYCLES
+MCU_STEP_ENERGY_UJ = PROGRESSIVE_STEP_ENERGY_UJ
+MCU_FULL_ENERGY_UJ = PROGRESSIVE_FULL_ENERGY_UJ
 
 
 def evaluate_stream(model, X_seq_raw, y, intervals, use_online_norm, use_early_exit,
@@ -95,7 +97,9 @@ def evaluate_stream(model, X_seq_raw, y, intervals, use_online_norm, use_early_e
             w_tensor = torch.tensor(w_norm[np.newaxis, :], dtype=torch.float32, device=device)
 
             if use_early_exit:
-                pr, st, _ = model.predict_early_exit(w_tensor, exit_threshold=exit_threshold)
+                pr, st, _ = model.predict_early_exit(
+                    w_tensor, exit_threshold=exit_threshold, min_exit_step=2, seizure_threshold=0.25
+                )
                 ch_preds[i] = int(pr)
                 exit_steps[idx] = int(st)
                 cycles[idx] = MCU_STEP_CYCLES[int(st)]
@@ -103,7 +107,8 @@ def evaluate_stream(model, X_seq_raw, y, intervals, use_online_norm, use_early_e
             else:
                 with torch.no_grad():
                     out = model(w_tensor)
-                    pr = out.argmax(dim=-1).item()
+                    p_seiz = torch.softmax(out, dim=-1)[0, 1].item()
+                    pr = int(p_seiz >= 0.25)
                 ch_preds[i] = pr
                 exit_steps[idx] = 4
                 cycles[idx] = MCU_FULL_CYCLES
@@ -215,17 +220,46 @@ def main():
     unique_groups = np.unique(groups_train) if groups_train is not None else []
     print(f"\nTraining Set: {len(y_train)} BTE proxy windows across recordings {list(unique_groups)} (seizure windows: {int(y_train.sum())})")
 
-    # Load held-out test recording (chb01_04.edf) across BTE channels
-    test_path = os.path.join(DATA_DIR, TEST_FILES[0])
-    _, _, ch_picks = load_edf(test_path, channel_mode="bte")
-    n_ch = len(ch_picks)
+    # Load held-out test recording (SeizeIT2 BTE sub-001 run-02 or fallback)
+    seizeit2_test = "data/seizeit2/sub-001/ses-01/eeg/sub-001_ses-01_task-szMonitoring_run-02_eeg.edf"
+    seizeit2_events = "data/seizeit2/sub-001/ses-01/eeg/sub-001_ses-01_task-szMonitoring_run-02_events.tsv"
 
-    X_test_raw, y_test = build_dataset(test_path, SUMMARY, window_sec=WINDOW_SEC,
-                                       stride_sec=STRIDE_SEC, feature_fn=dwt_features_sequential, channel_mode="bte")
-    intervals = parse_summary_file(SUMMARY, TEST_FILES[0])
+    if os.path.exists(seizeit2_test):
+        test_path = seizeit2_test
+        intervals, _ = parse_bids_events(seizeit2_events, return_masked=True)
+        data_test, fs_test, ch_picks = load_bids_recording(test_path, target_fs=256)
+        n_ch = len(ch_picks)
+        windows, labels, w_times = window_seizeit2_recording(
+            data_test, fs_test, intervals, window_sec=WINDOW_SEC, stride_sec=STRIDE_SEC
+        )
+        X_test_raw = np.array([dwt_features_sequential(w) for w in windows])
+        y_test = np.array(labels)
+        test_dataset_label = "SeizeIT2 Wearable Behind-The-Ear (sub-001 run-02)"
+    else:
+        DATA_DIR = "data/chb01"
+        SUMMARY = f"{DATA_DIR}/chb01-summary.txt"
+        test_path = os.path.join(DATA_DIR, "chb01_04.edf")
+        _, _, ch_picks = load_edf(test_path, channel_mode="bte")
+        n_ch = len(ch_picks)
+        X_test_raw, y_test = build_dataset(test_path, SUMMARY, window_sec=WINDOW_SEC,
+                                           stride_sec=STRIDE_SEC, feature_fn=dwt_features_sequential, channel_mode="bte")
+        intervals = parse_summary_file(SUMMARY, "chb01_04.edf")
+        test_dataset_label = "CHB-MIT Scalp Proxy (chb01_04.edf)"
+
     w_per_ch = len(y_test) // n_ch
-    print(f"\nHeld-out Test Set: {len(y_test)} single-ear windows ({w_per_ch} per channel across {ch_picks})")
+    print(f"\nHeld-out Test Set [{test_dataset_label}]: {len(y_test)} windows ({w_per_ch} per channel across {ch_picks})")
     print(f"Recorded Seizure Intervals: {intervals} (Total duration: {w_per_ch * STRIDE_SEC:.1f}s / {w_per_ch * STRIDE_SEC / 3600.0:.2f} hrs)")
+
+    # Ensure zero data leakage: strictly remove test recording from training pool
+    test_fname = os.path.basename(test_path)
+    if groups_train is not None and test_fname in groups_train:
+        tr_mask = (groups_train != test_fname)
+        X_train_frozen = X_train_frozen[tr_mask]
+        X_train_online = X_train_online[tr_mask]
+        y_train = y_train[tr_mask]
+        groups_train = groups_train[tr_mask]
+        print(f"Leak-Free Isolation: Excluded '{test_fname}' from training data.")
+        print(f"Retained Training Set: {len(y_train)} windows ({int(y_train.sum())} seizures) across {list(np.unique(groups_train))}")
 
     # -------------------------------------------------------------------------
     # PART 1: The 2x2 Matrix across 3 Seeds (0, 1, 2)

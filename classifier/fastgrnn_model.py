@@ -20,6 +20,17 @@ try:
 except ImportError:
     from classifier.training_utils import balanced_class_weights, get_device
 
+try:
+    from features import (
+        PROGRESSIVE_STEP_TOTAL_CYCLES, PROGRESSIVE_STEP_ENERGY_UJ,
+        PROGRESSIVE_FULL_CYCLES, PROGRESSIVE_FULL_ENERGY_UJ
+    )
+except ImportError:
+    from data_pipeline.features import (
+        PROGRESSIVE_STEP_TOTAL_CYCLES, PROGRESSIVE_STEP_ENERGY_UJ,
+        PROGRESSIVE_FULL_CYCLES, PROGRESSIVE_FULL_ENERGY_UJ
+    )
+
 
 
 class FastGRNNClassifier(nn.Module):
@@ -85,9 +96,9 @@ class FastGRNNClassifier(nn.Module):
             x = x.unsqueeze(0)
         batch, seq_len, _ = x.shape
 
-        mcu_cycles_table = [14314, 24528, 32692, 39831, 45945]
-        mcu_energy_table = [3.54, 6.07, 8.09, 9.86, 11.37]
-        level_costs = [c / 45945.0 for c in mcu_cycles_table]
+        mcu_cycles_table = PROGRESSIVE_STEP_TOTAL_CYCLES
+        mcu_energy_table = PROGRESSIVE_STEP_ENERGY_UJ
+        level_costs = [c / PROGRESSIVE_FULL_CYCLES for c in mcu_cycles_table]
 
         h = torch.zeros(batch, self.hidden_size, device=device, dtype=x.dtype)
         preds = np.zeros(batch, dtype=int)
@@ -142,6 +153,109 @@ class FastGRNNClassifier(nn.Module):
         if single:
             return preds[0], exit_steps[0], costs[0]
         return preds, exit_steps, costs
+
+    def predict_progressive_raw(
+        self,
+        raw_window,
+        normalizer=None,
+        exit_threshold=0.90,
+        exit_thresholds=None,
+        seizure_threshold=0.50,
+        logit_adj=None,
+        temperatures=None,
+        min_exit_step=2,
+        bilateral=False,
+        bilateral_mode="joint"
+    ):
+        """
+        Truly Progressive On-Demand EEG Inference directly from Raw Samples (Mechanism 2):
+        Progressively executes DWT levels on-demand (Level 1 first).
+        At each step t:
+          1. Computes DWT level t and extracts biophysical features.
+          2. Applies online normalizer (if provided).
+          3. Advances FastGRNN recurrent state for step t.
+          4. Evaluates linear head t.
+          5. If P(normal) >= exit_threshold_t (and t >= min_exit_step):
+             EXITS EARLY! Subsequent DWT levels (t+1..4) are COMPLETELY DEFERRED,
+             physically saving CPU cycles, RAM, and battery energy.
+
+        Returns:
+          pred (0=normal, 1=seizure), exit_step (0..4), cycles_spent, energy_uj, prob_seiz
+        """
+        try:
+            from features import (
+                ProgressiveWaveletExtractor,
+                ProgressiveBilateralWaveletExtractor,
+                PROGRESSIVE_STEP_TOTAL_CYCLES,
+                PROGRESSIVE_STEP_ENERGY_UJ,
+                _EPS
+            )
+        except ImportError:
+            from data_pipeline.features import (
+                ProgressiveWaveletExtractor,
+                ProgressiveBilateralWaveletExtractor,
+                PROGRESSIVE_STEP_TOTAL_CYCLES,
+                PROGRESSIVE_STEP_ENERGY_UJ,
+                _EPS
+            )
+
+        device = next(self.parameters()).device
+        if bilateral:
+            extractor = ProgressiveBilateralWaveletExtractor(raw_window, mode=bilateral_mode)
+        else:
+            extractor = ProgressiveWaveletExtractor(raw_window)
+
+        h = torch.zeros(1, self.hidden_size, device=device)
+        adj_tensor = torch.tensor(logit_adj, dtype=torch.float32, device=device) if logit_adj is not None else None
+
+        pred = 0
+        exit_step = 4
+        p_seiz = 0.0
+
+        for t in range(5):
+            # 1. Truly on-demand DWT filter bank and feature computation
+            step_feats = extractor.compute_step(t)
+            raw_t = np.array(step_feats, dtype=np.float32)
+
+            # 2. Online normalization if available
+            if normalizer is not None:
+                xt_np = normalizer(raw_t[np.newaxis, :]) if hasattr(normalizer, "__call__") else raw_t
+            else:
+                log_f = np.log10(np.clip(raw_t, _EPS, None))
+                xt_np = np.clip(log_f, -10.0, 10.0)
+
+            xt_t = torch.tensor(xt_np, dtype=torch.float32, device=device)
+            if xt_t.dim() == 1:
+                xt_t = xt_t.unsqueeze(0)
+
+            # 3. FastGRNN single streaming step
+            h, logits = self.step(xt_t, h, t)
+
+            if adj_tensor is not None:
+                logits = logits + adj_tensor
+            if temperatures is not None:
+                T_t = float(temperatures[t]) if hasattr(temperatures, "__getitem__") else float(temperatures)
+                logits = logits / max(1e-4, T_t)
+
+            probs = torch.softmax(logits, dim=-1).detach().cpu().numpy()[0]
+            p_norm = float(probs[0])
+            p_seiz = float(probs[1]) if self.num_classes == 2 else float(1.0 - probs[0])
+
+            # 4. Check early exit
+            if t < 4 and t >= min_exit_step:
+                th_t = exit_thresholds[t] if (exit_thresholds is not None and t < len(exit_thresholds)) else exit_threshold
+                if p_norm >= th_t:
+                    pred = 0
+                    exit_step = t
+                    break  # EARLY EXIT: Subsequent DWT levels (t+1..4) are never computed!
+            elif t == 4:
+                pred = int(p_seiz >= seizure_threshold)
+                exit_step = 4
+
+        cycles_spent = PROGRESSIVE_STEP_TOTAL_CYCLES[exit_step]
+        energy_uj = PROGRESSIVE_STEP_ENERGY_UJ[exit_step]
+
+        return pred, exit_step, cycles_spent, energy_uj, p_seiz
 
     def load_state_dict(self, state_dict, strict=True):
         # Gracefully handle legacy single-head checkpoints

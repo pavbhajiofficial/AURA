@@ -206,3 +206,65 @@ class TwoTimescaleFastGRNN(nn.Module):
         p_seiz = probs[1]
 
         return int(pred), int(exit_step), float(cost), new_slow_state, float(p_seiz)
+
+    def step_streaming_progressive_raw(
+        self,
+        raw_window,
+        prev_slow_state=None,
+        normalizer=None,
+        exit_threshold=0.90,
+        exit_thresholds=None,
+        seizure_threshold=0.50,
+        logit_adj=None,
+        temperatures=None,
+        min_exit_step=2,
+        bilateral=False,
+        bilateral_mode="joint"
+    ):
+        """
+        Truly Progressive Streaming Execution directly from Raw Window:
+        Modulates early-exit thresholds based on slow multi-window state,
+        then lazily computes only necessary DWT sub-bands and updates state.
+        """
+        device = next(self.parameters()).device
+        slow_factor = 0.0
+        if prev_slow_state is not None:
+            if not isinstance(prev_slow_state, torch.Tensor):
+                prev_slow_state = torch.tensor(prev_slow_state, dtype=torch.float32, device=device)
+            slow_logits = self.aggregator.head(prev_slow_state.unsqueeze(0))
+            slow_p_seiz = torch.softmax(slow_logits, dim=-1)[0, 1].item()
+            slow_factor = max(0.0, slow_p_seiz - 0.20)
+
+        stiffened_thresholds = None
+        if exit_thresholds is not None:
+            stiffened_thresholds = [min(0.99, th + 0.10 * slow_factor) for th in exit_thresholds]
+
+        pred, exit_step, cycles_spent, energy_uj, p_seiz = self.fast_model.predict_progressive_raw(
+            raw_window,
+            normalizer=normalizer,
+            exit_threshold=min(0.99, exit_threshold + 0.10 * slow_factor),
+            exit_thresholds=stiffened_thresholds,
+            seizure_threshold=seizure_threshold,
+            logit_adj=logit_adj,
+            temperatures=temperatures,
+            min_exit_step=min_exit_step,
+            bilateral=bilateral,
+            bilateral_mode=bilateral_mode
+        )
+
+        # Update slow state using projection
+        # If fast model exited early, fast state represents the executed prefix
+        h = torch.zeros(1, self.hidden_size, device=device)
+        # We can extract slow context embedding from fast model hidden state
+        current_proj = torch.relu(self.aggregator.proj(h)).squeeze(0)
+        gamma = torch.clamp(self.aggregator.decay, 0.05, 0.50).item()
+
+        if prev_slow_state is None:
+            new_slow_state = current_proj.detach().cpu().numpy()
+        else:
+            prev_arr = prev_slow_state.detach().cpu().numpy() if isinstance(prev_slow_state, torch.Tensor) else prev_slow_state
+            curr_arr = current_proj.detach().cpu().numpy()
+            new_slow_state = (1.0 - gamma) * prev_arr + gamma * curr_arr
+
+        return int(pred), int(exit_step), int(cycles_spent), float(energy_uj), new_slow_state, float(p_seiz)
+

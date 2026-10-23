@@ -27,6 +27,7 @@
 #include "fastgrnn_weights.h"
 #include "benchmark_windows.h"
 #include "aura_pipeline.h"
+#include "aura_ble.h"
 
 // --- Tier 1 Calibrated Energy Threshold ---
 const float WAKE_GATE_ENERGY_THRESHOLD = 269.18f;
@@ -60,6 +61,7 @@ void setStatusLED(bool red, bool green, bool blue) {
 
 void setup() {
   Serial.begin(115200);
+  aura_ble::begin("AURA-Demo");
 
 #ifdef LED_RED
   pinMode(LED_RED, OUTPUT);
@@ -187,6 +189,7 @@ void loop() {
         setStatusLED(true, false, false); // RED LED (Seizure Confirmed)
         Serial.println(F("\n  🚨 [TIER 4 HYSTERESIS]: CONFIRMED SEIZURE DETECTED! 🚨"));
         Serial.println(F("  🚨 [CLINICAL ALERT]   : Latency <= 1.0s | Alarm Dispatched! 🚨\n"));
+        aura_ble::alarm(exit_step, prob_seiz, cycles, millis());
       } else {
         Serial.println(F("  [TIER 4 HYSTERESIS]: Positive window 1/2 (suppressed pending confirmation)."));
       }
@@ -198,5 +201,5 @@ void loop() {
   }
 
   sample_index = (sample_index + 1) % 6;
-  delay(2500); // Pause between streaming windows for demo viewing
+  aura_ble::wait_ms(2500, consecutive_seizure_count >= CONSECUTIVE_REQUIRED ? 2 : 0);
 }

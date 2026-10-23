@@ -163,7 +163,9 @@ class TestConformalEarlyExit(unittest.TestCase):
         )
         self.assertEqual(len(res_opt['thresholds']), 4)
         self.assertLessEqual(res_opt['empirical_event_miss_rate'], 0.05)
-        self.assertGreater(res_opt['cycle_savings_pct'], 20.0)
+        # With progressive DWT cycle accounting and min_exit_step=2 (max theoretical saving ~19.5%),
+        # cycle optimal allocation achieves ~18.9% savings:
+        self.assertGreater(res_opt['cycle_savings_pct'], 15.0)
         self.assertEqual(res_opt['allocation_mode'], 'cycle_optimal')
 
 
@@ -375,6 +377,96 @@ class TestPreprocessingChain(unittest.TestCase):
         lf_dominated = [2.0, 5.0, 20.0, 40.0, 80.0]
         is_emg, ratio = emg_gate.is_emg_contaminated(lf_dominated)
         self.assertFalse(is_emg)
+
+
+class TestProgressiveInferenceAndSeizeIT2(unittest.TestCase):
+    def test_progressive_wavelet_parity(self):
+        from data_pipeline.features import (
+            ProgressiveWaveletExtractor,
+            ProgressiveBilateralWaveletExtractor,
+            compute_progressive_cycle_savings,
+            dwt_features_sequential
+        )
+        from data_pipeline.channel_features import dwt_features_bilateral
+
+        # Test single-channel progressive parity with dwt_features_sequential
+        x = np.random.randn(1024) * 40.0
+        ref = dwt_features_sequential(x, finest_first=True)
+
+        prog_ext = ProgressiveWaveletExtractor(x)
+        prog_all = prog_ext.compute_all()
+        np.testing.assert_allclose(prog_all, ref, atol=1e-6)
+
+        # Test on-demand step computation
+        prog_step = ProgressiveWaveletExtractor(x)
+        s0 = prog_step.compute_step(0)
+        np.testing.assert_allclose(s0, ref[0], atol=1e-6)
+        self.assertEqual(prog_step.current_step, 1)
+
+        # Test bilateral progressive parity
+        x2 = np.random.randn(2, 1024) * 40.0
+        ref_bi = dwt_features_bilateral(x2, mode="joint")
+        prog_bi = ProgressiveBilateralWaveletExtractor(x2, mode="joint")
+        prog_bi_all = prog_bi.compute_all()
+        np.testing.assert_allclose(prog_bi_all, ref_bi, atol=1e-6)
+
+    def test_predict_progressive_raw(self):
+        model = FastGRNNClassifier(input_size=4, hidden_size=16)
+        x_raw = np.random.randn(1024) * 35.0
+
+        pred, exit_step, cycles, energy, p_seiz = model.predict_progressive_raw(
+            x_raw, exit_threshold=0.90, min_exit_step=2
+        )
+        self.assertIn(pred, [0, 1])
+        self.assertIn(exit_step, range(2, 5))
+        self.assertGreater(cycles, 10000)
+        self.assertGreater(energy, 2.0)
+        self.assertGreaterEqual(p_seiz, 0.0)
+        self.assertLessEqual(p_seiz, 1.0)
+
+    def test_two_timescale_progressive_streaming(self):
+        model = TwoTimescaleFastGRNN(input_size=4, hidden_size=16, slow_dim=8)
+        x_raw = np.random.randn(1024) * 35.0
+
+        pred, exit_step, cycles, energy, slow_st, p_seiz = model.step_streaming_progressive_raw(
+            x_raw, prev_slow_state=None, exit_threshold=0.90, min_exit_step=2
+        )
+        self.assertIn(pred, [0, 1])
+        self.assertIn(exit_step, range(2, 5))
+        self.assertEqual(len(slow_st), 8)
+
+    def test_progressive_cycle_savings_math(self):
+        from data_pipeline.features import compute_progressive_cycle_savings, PROGRESSIVE_FULL_CYCLES
+        # When all windows exit at step 0 (earliest exit)
+        exit_steps = [0, 0, 0, 0]
+        res = compute_progressive_cycle_savings(exit_steps)
+        self.assertGreater(res["cycle_savings_pct"], 50.0)
+
+        # When all windows proceed to step 4 (full compute)
+        exit_steps_full = [4, 4, 4, 4]
+        res_full = compute_progressive_cycle_savings(exit_steps_full)
+        self.assertAlmostEqual(res_full["cycle_savings_pct"], 0.0, places=2)
+
+    def test_seizeit2_mock_generation_and_loading(self):
+        import tempfile
+        import shutil
+        from data_pipeline.seizeit2_loader import (
+            generate_synthetic_seizeit2_patient,
+            build_seizeit2_patient_dataset
+        )
+        temp_dir = tempfile.mkdtemp()
+        try:
+            sub_dir = os.path.join(temp_dir, "sub-001")
+            generate_synthetic_seizeit2_patient(sub_dir, sub_id="sub-001", n_runs=1, duration_sec=120)
+
+            X, y, g = build_seizeit2_patient_dataset(sub_dir, window_sec=4, stride_sec=1.0)
+            self.assertIsNotNone(X)
+            self.assertGreater(len(y), 0)
+            self.assertIn(1, y)  # Has seizure windows
+            self.assertEqual(X.shape[1:], (5, 4))
+        finally:
+            shutil.rmtree(temp_dir)
+
 
 
 if __name__ == "__main__":

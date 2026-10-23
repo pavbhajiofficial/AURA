@@ -29,6 +29,10 @@ from ablation_table import log_result
 from features import fit_normalizer, apply_normalizer
 from eval_utils import compute_alarms, evaluate_events
 from windowing import parse_summary_file
+try:
+    from seizeit2_loader import parse_bids_events
+except ImportError:
+    from data_pipeline.seizeit2_loader import parse_bids_events
 
 
 def intervals_from_binary_labels(y, stride_sec=1.0, window_sec=4.0):
@@ -242,8 +246,25 @@ def leave_one_patient_out(patient_data, hidden_size=32, epochs=40, target_far=1.
                 )
 
                 # Parse or derive seizure intervals for this recording
-                summary_file = f"data/{held_out}/{held_out}-summary.txt"
-                intervals = parse_summary_file(summary_file, rec) if os.path.exists(summary_file) else []
+                intervals = []
+                # 1. Check for SeizeIT2 BIDS events file
+                bids_tsv_cands = [
+                    f"data/seizeit2/{held_out}/ses-01/eeg/{rec}_events.tsv",
+                    f"data/seizeit2/{held_out}/{rec}_events.tsv",
+                    f"data/{held_out}/{rec}_events.tsv"
+                ]
+                for b_tsv in bids_tsv_cands:
+                    if os.path.exists(b_tsv):
+                        intervals = parse_bids_events(b_tsv)
+                        break
+
+                # 2. Check for CHB-MIT summary file
+                if not intervals:
+                    summary_file = f"data/{held_out}/{held_out}-summary.txt"
+                    if os.path.exists(summary_file):
+                        intervals = parse_summary_file(summary_file, rec)
+
+                # 3. Deterministic ground truth interval extraction from labels
                 if not intervals and np.any(rec_y == 1):
                     intervals = intervals_from_binary_labels(rec_y, stride_sec=1.0, window_sec=4.0)
 

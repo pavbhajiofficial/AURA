@@ -8,14 +8,20 @@ I/O, slicing, and labeling.
 """
 
 import os
+import glob
 import re
 import warnings
 import numpy as np
 import mne
 
-from features import (
-    dwt_features_flat, dwt_features_sequential, fit_normalizer, apply_normalizer, OnlineNormalizer
-)
+try:
+    from features import (
+        dwt_features_flat, dwt_features_sequential, fit_normalizer, apply_normalizer, OnlineNormalizer
+    )
+except ImportError:
+    from data_pipeline.features import (
+        dwt_features_flat, dwt_features_sequential, fit_normalizer, apply_normalizer, OnlineNormalizer
+    )
 
 warnings.filterwarnings("ignore", message="Channel names are not unique")
 
@@ -183,16 +189,54 @@ def build_multi_file_dataset(edf_paths, summary_path, window_sec=4, stride_sec=1
 
 
 if __name__ == "__main__":
-    DATA_DIR = "data/chb01"
-    SUMMARY_PATH = f"{DATA_DIR}/chb01-summary.txt"
-    TRAIN_FILES = ["chb01_03.edf", "chb01_15.edf", "chb01_16.edf", "chb01_18.edf"]
+    import argparse
+    from seizeit2_loader import build_seizeit2_patient_dataset, generate_mock_seizeit2_dataset
+
+    parser = argparse.ArgumentParser(description="Feature Extraction & Windowing for Wearable EEG")
+    parser.add_argument("--dataset", type=str, default="seizeit2", choices=["seizeit2", "chbmit"], help="Target dataset (default: seizeit2)")
+    parser.add_argument("--data_dir", type=str, default="data/seizeit2", help="Path to dataset")
+    parser.add_argument("--channel_mode", type=str, default="single", choices=["single", "bilateral"], help="Channel mode")
+    args = parser.parse_args()
 
     os.makedirs("data_pipeline/features_out", exist_ok=True)
 
-    print("Building training set:")
-    X_flat, X_seq_raw, y, groups = build_multi_file_dataset(
-        [f"{DATA_DIR}/{f}" for f in TRAIN_FILES], SUMMARY_PATH
-    )
+    sub_dirs = sorted(glob.glob(os.path.join(args.data_dir, "sub-*"))) if os.path.exists(args.data_dir) else []
+
+    if args.dataset == "seizeit2" and sub_dirs:
+        print(f"Building SeizeIT2 Wearable BTE Feature Set from {len(sub_dirs)} clinical subjects...")
+        X_flat_list, X_seq_list, y_list, g_list = [], [], [], []
+
+        for s_dir in sub_dirs:
+            X_s, y_s, g_s = build_seizeit2_patient_dataset(
+                s_dir,
+                channel_mode=args.channel_mode,
+                feature_mode="sequential"
+            )
+            if X_s is not None and len(y_s) > 0:
+                X_seq_list.append(X_s)
+                X_flat_list.append(X_s.reshape(len(X_s), -1))
+                y_list.append(y_s)
+                g_list.append(g_s)
+
+        X_flat = np.concatenate(X_flat_list)
+        X_seq_raw = np.concatenate(X_seq_list)
+        y = np.concatenate(y_list)
+        groups = np.concatenate(g_list)
+    else:
+        if args.dataset == "seizeit2":
+            print(f"Notice: No clinical SeizeIT2 recordings found in '{args.data_dir}'.")
+            print("  To download genuine clinical subjects from OpenNeuro ds005873, run:")
+            print("    python data_pipeline/download_seizeit2.py --subjects sub-001 sub-002")
+            print("  Processing real clinical CHB-MIT proxy recordings from data/chb01 instead...")
+
+        DATA_DIR = "data/chb01"
+        SUMMARY_PATH = f"{DATA_DIR}/chb01-summary.txt"
+        available_files = [f for f in ["chb01_03.edf", "chb01_04.edf", "chb01_15.edf"] if os.path.exists(f"{DATA_DIR}/{f}")]
+
+        print(f"Building real CHB-MIT proxy feature set from {available_files}:")
+        X_flat, X_seq_raw, y, groups = build_multi_file_dataset(
+            [f"{DATA_DIR}/{f}" for f in available_files], SUMMARY_PATH
+        )
 
     mean, std = fit_normalizer(X_seq_raw)
     X_seq = apply_normalizer(X_seq_raw, mean, std)
@@ -216,6 +260,8 @@ if __name__ == "__main__":
     np.save("data_pipeline/features_out/groups.npy", groups)
     np.savez("data_pipeline/features_out/norm_stats.npz", mean=mean, std=std)
 
-    print("Flat features:", X_flat.shape, "| seizure windows:", int(y.sum()), "/", len(y))
-    print("Sequential features (frozen & online):", X_seq.shape)
+    print("\nFeature Extraction Complete:")
+    print("  Dataset   :", args.dataset.upper(), ("(Wearable BTE)" if args.dataset == "seizeit2" else "(Scalp Proxy)"))
+    print("  Flat      :", X_flat.shape, "| seizure windows:", int(y.sum()), "/", len(y))
+    print("  Sequential:", X_seq.shape)
     print("Saved raw, frozen, and online normalized features to data_pipeline/features_out/")

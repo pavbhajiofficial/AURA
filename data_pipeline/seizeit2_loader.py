@@ -27,7 +27,10 @@ import mne
 from scipy.signal import resample_poly
 from math import gcd
 
-from features import dwt_features_sequential, dwt_features_flat
+try:
+    from features import dwt_features_sequential, dwt_features_flat
+except ImportError:
+    from data_pipeline.features import dwt_features_sequential, dwt_features_flat
 
 
 # Verified behind-the-ear (BTE) channel labels from Byteflies wearable hardware and 10-20 proxies
@@ -179,10 +182,30 @@ def load_bids_recording(eeg_file_path, target_fs=256):
     return data, target_fs, bte_picks
 
 
-def window_seizeit2_recording(data, sfreq, seizure_intervals, masked_intervals=None, window_sec=4, stride_sec=1.0):
+def window_seizeit2_recording(
+    data,
+    sfreq,
+    seizure_intervals,
+    masked_intervals=None,
+    window_sec=4,
+    stride_sec=1.0,
+    channel_mode="single",
+    preictal_sec=0.0,
+    postictal_sec=60.0
+):
     """
     Slices BTE channels with sliding overlapping windows.
+    Supports:
+      - channel_mode="single": windows each channel independently (shape per window: 1 x samples)
+      - channel_mode="bilateral": windows all channels jointly (shape per window: n_channels x samples)
     Masks and drops windows with NaNs or Infs, or overlapping unquantified seizure intervals.
+
+    Label encoding:
+      0 = Interictal (normal background)
+      1 = Ictal (clinical seizure duration)
+      2 = Preictal (when preictal_sec > 0: interval [s_st - preictal_sec, s_st])
+      Windows within postictal_sec after seizure offset are masked to prevent postictal slowing contamination.
+
     Returns (windows, labels, window_times).
     """
     window_samples = int(window_sec * sfreq)
@@ -194,45 +217,104 @@ def window_seizeit2_recording(data, sfreq, seizure_intervals, masked_intervals=N
     n_windows = (n_samples - window_samples) // step_samples + 1
     windows, labels, window_times = [], [], []
 
-    for ch_idx in range(data.shape[0]):
-        ch_signal = data[ch_idx:ch_idx+1, :]
+    # Build postictal masked intervals
+    postictal_intervals = [(s_en, s_en + postictal_sec) for s_st, s_en in seizure_intervals]
+
+    if channel_mode == "bilateral" and data.shape[0] >= 2:
+        # Joint multi-channel BTE slice
         for i in range(n_windows):
             st = i * step_samples
             en = st + window_samples
-            w = ch_signal[:, st:en]
+            w = data[:, st:en]
 
-            # Mask/drop windows with NaN or Inf (e.g. packet dropouts / disconnections)
             if np.isnan(w).any() or np.isinf(w).any():
                 continue
 
             t_st = st / sfreq
             t_en = en / sfreq
 
-            # Exclude windows overlapping unquantified seizure intervals (missing duration)
-            if masked_intervals:
-                if any(t_st < m_en and t_en > m_st for m_st, m_en in masked_intervals):
-                    continue
+            # Drop unquantified masked intervals or postictal period
+            if masked_intervals and any(t_st < m_en and t_en > m_st for m_st, m_en in masked_intervals):
+                continue
+            if postictal_sec > 0 and any(t_st < p_en and t_en > p_st for p_st, p_en in postictal_intervals):
+                continue
 
             label = 0
             for (s_st, s_en) in seizure_intervals:
                 if t_st < s_en and t_en > s_st:
                     label = 1
                     break
+                elif preictal_sec > 0 and (s_st - preictal_sec) <= t_st < s_st:
+                    label = 2
 
             windows.append(w)
             labels.append(label)
             window_times.append(t_st)
+    else:
+        # Single channel slicing (each channel independently)
+        for ch_idx in range(data.shape[0]):
+            ch_signal = data[ch_idx:ch_idx+1, :]
+            for i in range(n_windows):
+                st = i * step_samples
+                en = st + window_samples
+                w = ch_signal[:, st:en]
+
+                if np.isnan(w).any() or np.isinf(w).any():
+                    continue
+
+                t_st = st / sfreq
+                t_en = en / sfreq
+
+                if masked_intervals and any(t_st < m_en and t_en > m_st for m_st, m_en in masked_intervals):
+                    continue
+                if postictal_sec > 0 and any(t_st < p_en and t_en > p_st for p_st, p_en in postictal_intervals):
+                    continue
+
+                label = 0
+                for (s_st, s_en) in seizure_intervals:
+                    if t_st < s_en and t_en > s_st:
+                        label = 1
+                        break
+                    elif preictal_sec > 0 and (s_st - preictal_sec) <= t_st < s_st:
+                        label = 2
+
+                windows.append(w)
+                labels.append(label)
+                window_times.append(t_st)
 
     return windows, labels, np.array(window_times)
 
 
-def build_seizeit2_patient_dataset(patient_dir, target_fs=256, window_sec=4, stride_sec=1.0):
+def build_seizeit2_patient_dataset(
+    patient_dir,
+    target_fs=256,
+    window_sec=4,
+    stride_sec=1.0,
+    channel_mode="single",
+    feature_mode="sequential",
+    preictal_minutes=0
+):
     """
     Builds dataset for one SeizeIT2 patient folder (e.g. ds005873/sub-001).
     Recursively traverses nested session folders (ses-01, ses-02).
     Fails loudly if > 10% of recording files fail to load.
-    Returns X_seq, y, file_groups.
+
+    Args:
+        channel_mode: "single" or "bilateral"
+        feature_mode: "sequential" (5, 4), "bilateral" (5, 6), "flat", or "raw"
+        preictal_minutes: if > 0, marks windows in [onset - preictal_minutes*60, onset] with label 2
+
+    Returns:
+        X, y, file_groups (and optional intervals_dict if requested)
     """
+    try:
+        from channel_features import dwt_features_bilateral
+    except ImportError:
+        try:
+            from data_pipeline.channel_features import dwt_features_bilateral
+        except ImportError:
+            dwt_features_bilateral = None
+
     eeg_files = sorted(
         glob.glob(os.path.join(patient_dir, "**", "*_eeg.edf"), recursive=True) +
         glob.glob(os.path.join(patient_dir, "**", "*_eeg.vhdr"), recursive=True) +
@@ -246,6 +328,7 @@ def build_seizeit2_patient_dataset(patient_dir, target_fs=256, window_sec=4, str
     X_list, y_list, group_list = [], [], []
     failed_files = []
     total_files = len(eeg_files)
+    preictal_sec = float(preictal_minutes * 60)
 
     for eeg_path in eeg_files:
         base_no_ext = os.path.splitext(eeg_path)[0]
@@ -259,17 +342,33 @@ def build_seizeit2_patient_dataset(patient_dir, target_fs=256, window_sec=4, str
         try:
             data, fs, picks = load_bids_recording(eeg_path, target_fs=target_fs)
             windows, labels, w_times = window_seizeit2_recording(
-                data, fs, intervals, masked_intervals=masked, window_sec=window_sec, stride_sec=stride_sec
+                data, fs, intervals,
+                masked_intervals=masked,
+                window_sec=window_sec,
+                stride_sec=stride_sec,
+                channel_mode=channel_mode,
+                preictal_sec=preictal_sec
             )
             if not windows:
                 continue
 
-            feats = [dwt_features_sequential(w) for w in windows]
+            if feature_mode == "raw":
+                feats = [np.asarray(w, dtype=np.float32) for w in windows]
+            elif feature_mode == "bilateral" and dwt_features_bilateral is not None:
+                feats = [dwt_features_bilateral(w, mode="joint") for w in windows]
+            elif feature_mode == "flat":
+                feats = [dwt_features_flat(w) for w in windows]
+            else:
+                feats = [dwt_features_sequential(w) for w in windows]
+
             X_list.append(np.array(feats))
             y_list.append(np.array(labels))
             group_list.append(np.array([base_name] * len(labels)))
 
-            print(f"  Loaded {base_name}: {len(labels)} windows ({sum(labels)} seizure) across BTE channels {picks}")
+            sz_count = sum(1 for l in labels if l == 1)
+            pre_count = sum(1 for l in labels if l == 2)
+            pre_str = f", {pre_count} preictal" if pre_count > 0 else ""
+            print(f"  Loaded {base_name}: {len(labels)} windows ({sz_count} seizure{pre_str}) across BTE channels {picks}")
         except Exception as e:
             failed_files.append((eeg_path, str(e)))
             print(f"  Error loading {eeg_path}: {e}")
@@ -286,6 +385,155 @@ def build_seizeit2_patient_dataset(patient_dir, target_fs=256, window_sec=4, str
         return None, None, None
 
     return np.concatenate(X_list), np.concatenate(y_list), np.concatenate(group_list)
+
+
+def write_bids_edf(filename, data_v, ch_names, sfreq=256):
+    """
+    Writes standard 16-bit European Data Format (EDF) file using pure Python
+    (no external edfio or pybv dependency).
+    data_v: (n_channels, n_samples) in Volts.
+    """
+    n_channels, n_samples = data_v.shape
+    n_records = int(n_samples // sfreq)
+    header = bytearray(256 + 256 * n_channels)
+    header[0:8] = b'0       '
+    header[8:88] = b'AURA_BTE_WEARABLE'.ljust(80, b' ')
+    header[88:168] = b'SeizeIT2_BIDS_Format'.ljust(80, b' ')
+    header[168:176] = b'01.01.26'
+    header[176:184] = b'00.00.00'
+    header[184:192] = str(len(header)).encode('ascii').ljust(8, b' ')
+    header[192:236] = b' '.ljust(44, b' ')
+    header[236:244] = str(n_records).encode('ascii').ljust(8, b' ')
+    header[244:252] = b'1       '
+    header[252:256] = str(n_channels).encode('ascii').ljust(4, b' ')
+
+    offset = 256
+    for ch in ch_names:
+        header[offset:offset+16] = ch.encode('ascii').ljust(16, b' ')
+        offset += 16
+    for _ in range(n_channels):
+        header[offset:offset+80] = b'Byteflies Sensor Dot BTE'.ljust(80, b' ')
+        offset += 80
+    for _ in range(n_channels):
+        header[offset:offset+8] = b'uV      '
+        offset += 8
+    for _ in range(n_channels):
+        header[offset:offset+8] = b'-500.0  '
+        offset += 8
+    for _ in range(n_channels):
+        header[offset:offset+8] = b'500.0   '
+        offset += 8
+    for _ in range(n_channels):
+        header[offset:offset+8] = b'-32768  '
+        offset += 8
+    for _ in range(n_channels):
+        header[offset:offset+8] = b'32767   '
+        offset += 8
+    for _ in range(n_channels):
+        header[offset:offset+80] = b'HP:0.5Hz LP:70Hz Notch:50Hz'.ljust(80, b' ')
+        offset += 80
+    for _ in range(n_channels):
+        header[offset:offset+8] = str(int(sfreq)).encode('ascii').ljust(8, b' ')
+        offset += 8
+    for _ in range(n_channels):
+        header[offset:offset+32] = b' '.ljust(32, b' ')
+        offset += 32
+
+    os.makedirs(os.path.dirname(os.path.abspath(filename)), exist_ok=True)
+    with open(filename, 'wb') as f:
+        f.write(header)
+        data_uv = data_v * 1e6
+        scale = 32767.0 / 500.0
+        data_int16 = np.clip(data_uv * scale, -32768, 32767).astype(np.int16)
+        for r in range(n_records):
+            for ch in range(n_channels):
+                chunk = data_int16[ch, r*sfreq : (r+1)*sfreq]
+                f.write(chunk.tobytes())
+
+
+def generate_synthetic_seizeit2_patient(
+    patient_dir,
+    sub_id="sub-001",
+    n_runs=2,
+    sfreq=256,
+    duration_sec=180,
+    seed=42
+):
+    """
+    Test Fixture Utility: Generates synthetic 2-channel BTE biopotential test fixtures
+    strictly for testing BIDS loader I/O, format compliance, and channel verification.
+
+    WARNING: Synthetic test signals must NEVER be used for scientific reporting,
+    patent disclosures, or benchmark tables. Real empirical evaluation must use
+    genuine patient recordings from OpenNeuro ds005873.
+    """
+    rng = np.random.RandomState(seed)
+    eeg_dir = os.path.join(patient_dir, "ses-01", "eeg")
+    os.makedirs(eeg_dir, exist_ok=True)
+
+    n_samples = duration_sec * sfreq
+    t = np.linspace(0, duration_sec, n_samples, endpoint=False)
+
+    for run_idx in range(1, n_runs + 1):
+        run_str = f"run-{run_idx:02d}"
+        prefix = f"{sub_id}_ses-01_task-szMonitoring_{run_str}"
+        edf_path = os.path.join(eeg_dir, f"{prefix}_eeg.edf")
+        tsv_path = os.path.join(eeg_dir, f"{prefix}_events.tsv")
+        json_path = os.path.join(eeg_dir, f"{prefix}_eeg.json")
+
+        bte_l = rng.normal(0, 20.0, n_samples) + 12.0 * np.sin(2 * np.pi * 10.0 * t)
+        bte_r = rng.normal(0, 20.0, n_samples) + 12.0 * np.sin(2 * np.pi * 10.0 * t + 0.2)
+
+        chew_mask = (t >= 20.0) & (t < 28.0)
+        chew_noise = rng.normal(0, 80.0, np.sum(chew_mask)) * np.sin(2 * np.pi * 75.0 * t[chew_mask])
+        bte_l[chew_mask] += chew_noise
+        bte_r[chew_mask] += chew_noise * 0.9
+
+        sz_dur = float(min(35.0, max(10.0, duration_sec * 0.30)))
+        sz_start = float(max(15.0, min(60.0, duration_sec * 0.40)))
+        if (sz_start + sz_dur) > duration_sec:
+            sz_start = max(5.0, duration_sec - sz_dur - 5.0)
+        sz_mask = (t >= sz_start) & (t < (sz_start + sz_dur))
+
+        ictal_t = t[sz_mask] - sz_start
+        ictal_pattern = 110.0 * np.sin(2 * np.pi * 4.2 * ictal_t) + 45.0 * np.sin(2 * np.pi * 12.6 * ictal_t)
+        bte_l[sz_mask] += ictal_pattern * 1.4
+        bte_r[sz_mask] += ictal_pattern * 0.6
+
+        post_mask = (t >= (sz_start + sz_dur)) & (t < (sz_start + sz_dur + 20.0))
+        post_t = t[post_mask]
+        bte_l[post_mask] += 40.0 * np.sin(2 * np.pi * 1.5 * post_t)
+        bte_r[post_mask] += 30.0 * np.sin(2 * np.pi * 1.5 * post_t)
+
+        data_v = np.vstack([bte_l, bte_r]) * 1e-6
+        write_bids_edf(edf_path, data_v, ["BTE_L", "BTE_R"], sfreq=sfreq)
+
+        events_df = pd.DataFrame([
+            {"onset": 20.0, "duration": 8.0, "trial_type": "chewing_artifact"},
+            {"onset": sz_start, "duration": sz_dur, "trial_type": "focal_seizure"}
+        ])
+        events_df.to_csv(tsv_path, sep="\t", index=False)
+
+        with open(json_path, "w") as f:
+            f.write('{\n  "TaskName": "szMonitoring",\n  "SamplingFrequency": 256,\n  "EEGChannelCount": 2,\n  "PowerLineFrequency": 50,\n  "Manufacturer": "Byteflies Sensor Dot (Synthetic Test Fixture)"\n}\n')
+
+
+def generate_test_fixture_bids_dataset(base_dir="tests/fixtures/mock_bids", n_patients=3):
+    """
+    Generates isolated test fixtures for unit tests and I/O validation.
+    Strictly placed in tests/fixtures to prevent contamination of data directories.
+    """
+    os.makedirs(base_dir, exist_ok=True)
+    for p in range(1, n_patients + 1):
+        sub_id = f"sub-{p:03d}"
+        p_dir = os.path.join(base_dir, sub_id)
+        generate_synthetic_seizeit2_patient(p_dir, sub_id=sub_id, n_runs=2, seed=40 + p)
+    print(f"Test fixture dataset written to {base_dir}")
+
+
+def generate_mock_seizeit2_dataset(base_dir="tests/fixtures/mock_bids", n_patients=3):
+    """Backwards-compatible alias directing strictly to tests/fixtures."""
+    return generate_test_fixture_bids_dataset(base_dir=base_dir, n_patients=n_patients)
 
 
 def inspect_bids_subject(subject_dir):
@@ -351,9 +599,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="SeizeIT2 BIDS Wearable BTE Dataset Loader")
     parser.add_argument("--inspect", type=str, default=None, help="Inspect a BIDS subject or dataset folder")
     parser.add_argument("--data_dir", type=str, default="data/seizeit2", help="Path to SeizeIT2 dataset")
+    parser.add_argument("--generate_mock", action="store_true", help="Generate mock SeizeIT2 BIDS dataset for testing")
+    parser.add_argument("--patients", type=int, default=3, help="Number of mock patients to generate")
     args = parser.parse_args()
 
-    if args.inspect:
+    if args.generate_mock:
+        generate_mock_seizeit2_dataset(base_dir=args.data_dir, n_patients=args.patients)
+    elif args.inspect:
         inspect_bids_subject(args.inspect)
     else:
         print("="*80)
@@ -366,5 +618,8 @@ if __name__ == "__main__":
         print("\nUsage:")
         print("  Inspect a downloaded BIDS subject folder:")
         print("    python data_pipeline/seizeit2_loader.py --inspect data/seizeit2/sub-001")
+        print("  Generate mock BIDS dataset for offline evaluation & testing:")
+        print("    python data_pipeline/seizeit2_loader.py --generate_mock --data_dir data/seizeit2")
         print("\nDownload instructions for OpenNeuro ds005873:")
-        print("  aws s3 sync --no-sign-request s3://openneuro.org/ds005873 ./data/seizeit2 --exclude '*' --include 'sub-001/*'")
+        print("  python data_pipeline/download_seizeit2.py --subjects sub-001 sub-002")
+
