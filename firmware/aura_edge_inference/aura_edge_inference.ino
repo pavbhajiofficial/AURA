@@ -61,7 +61,6 @@ void setStatusLED(bool red, bool green, bool blue) {
 
 void setup() {
   Serial.begin(115200);
-  aura_ble::begin("AURA-Demo");
 
 #ifdef LED_RED
   pinMode(LED_RED, OUTPUT);
@@ -79,6 +78,8 @@ void setup() {
 
   // Initialize Mechanism 1: Online Normalizer with population prior
   normalizer_init(&device_normalizer, DEFAULT_ALPHA, DEFAULT_WARMUP_WINDOWS);
+
+  aura_ble::begin("AURA-Demo");
 
   delay(2000); // Allow Serial Monitor time to open
   Serial.println(F("\n================================================================================"));

@@ -210,7 +210,7 @@ inline float get_symmetric_sample(const float* signal, int idx, int N) {
 inline void dwt_db4_step_and_stats(const float* in, int in_len, float* approx_out, int &approx_len, float stats[4]) {
   int out_len = (in_len + 7) / 2;
   approx_len = out_len;
-  float detail[515];
+  static float detail[515];
   int max_out = (out_len < 515) ? out_len : 515;
 
   for (int i = 0; i < max_out; i++) {
@@ -364,8 +364,8 @@ inline int run_streaming_pipeline_raw(
   uint32_t start_all = DWT_CYCCNT;
   int decision = 0;
 
-  float bufA[520];
-  float bufB[520];
+  static float bufA[520];
+  static float bufB[520];
   const float* curr_in = raw_eeg;
   float* curr_out = bufA;
   int curr_len = raw_len;

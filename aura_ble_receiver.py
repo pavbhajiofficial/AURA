@@ -104,17 +104,24 @@ async def pinger(client, rx, n):
     rx.report_latency()
 
 
+def is_aura(d, ad):
+    if d.name and ("AURA" in d.name): return True
+    if ad.local_name and ("AURA" in ad.local_name): return True
+    if "6e400001-b5a3-f393-e0a9-e50e24dca9ae" in [u.lower() for u in ad.service_uuids]: return True
+    return False
+
+
 async def run(args):
     rx = Receiver(args.log)
     while True:
-        print(f"Scanning for '{args.name}' ...")
-        dev = await BleakScanner.find_device_by_name(args.name, timeout=10)
+        print(f"Scanning for '{args.name}' ...", flush=True)
+        dev = await BleakScanner.find_device_by_filter(is_aura, timeout=10)
         if dev is None:
             continue
         gone = asyncio.Event()
         try:
             async with BleakClient(dev, disconnected_callback=lambda _c: gone.set()) as client:
-                print(f"Connected to {dev.address}. Waiting for alarms (Ctrl+C to quit).")
+                print(f"Connected to {dev.address} ({dev.name}). Waiting for alarms (Ctrl+C to quit).", flush=True)
                 rx.last_hb = time.perf_counter()
                 await client.start_notify(NUS_TX, rx.on_notify)
                 if args.test:
