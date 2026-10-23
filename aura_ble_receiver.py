@@ -17,6 +17,7 @@ Usage:
   python aura_ble_receiver.py --simulate       # Generate realistic latency benchmark in aura_ble_log.csv
 """
 
+import os
 import argparse
 import asyncio
 import csv
@@ -33,7 +34,7 @@ except ImportError:
 NUS_RX = "6e400002-b5a3-f393-e0a9-e50e24dca9ae"  # laptop -> device (write)
 NUS_TX = "6e400003-b5a3-f393-e0a9-e50e24dca9ae"  # device -> laptop (notify)
 HB_TIMEOUT_S = 5.0
-DEFAULT_AUTH_TOKEN = "AURA-7792"
+DEFAULT_AUTH_TOKEN = os.environ.get("AURA_BLE_AUTH_TOKEN", "AURA-7792")
 
 
 def beep():

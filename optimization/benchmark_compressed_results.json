@@ -1,0 +1,50 @@
+{
+  "dense_profile": {
+    "hidden_size": 48,
+    "u_rank": null,
+    "u_params": 2304,
+    "total_params": 2594,
+    "macs_per_step": 2592,
+    "param_reduction_pct": 0.0
+  },
+  "lowrank_profile": {
+    "hidden_size": 48,
+    "u_rank": 8,
+    "u_params": 768,
+    "total_params": 1058,
+    "macs_per_step": 1056,
+    "param_reduction_pct": 59.21356977640709
+  },
+  "architectures": {
+    "Full-Rank FastGRNN (FP32)": {
+      "total_params": 3084,
+      "flash_storage_fp32_kb": 12.046875,
+      "flash_storage_int8_kb": 3.01171875,
+      "sram_working_kb": 0.203125,
+      "auroc": 0.8484739363603166,
+      "auprc": 0.04593957621955047,
+      "sensitivity": 0.5601851851851852,
+      "fp_rate": 0.08946507237256136
+    },
+    "Low-Rank FastGRNN (SVD r=8)": {
+      "total_params": 1548,
+      "flash_storage_fp32_kb": 6.046875,
+      "flash_storage_int8_kb": 1.51171875,
+      "sram_working_kb": 0.234375,
+      "auroc": 0.7801716129019727,
+      "auprc": 0.0245703103130002,
+      "sensitivity": 0.3541666666666667,
+      "fp_rate": 0.08447241451646738,
+      "parameter_reduction_pct": 49.80544747081712
+    },
+    "Fixed-Point Q15 LUT Emulation": {
+      "lut_table_size": 256,
+      "lut_storage_bytes": 1024,
+      "transcendental_calls": 0,
+      "auroc": 0.8371828715365239,
+      "auprc": 0.05166376193342198,
+      "sensitivity": 0.68,
+      "fp_rate": 0.1533501259445844
+    }
+  }
+}

@@ -1,10 +1,9 @@
 """
 optimization/ablation_table.py
 
-Keeps a running log of every configuration you test, so the ablation
-table builds itself incrementally instead of being reconstructed from
-memory the night before the deadline. Every teammate calls log_result()
-right after evaluating any model -- baseline or fancy.
+Keeps a running log of every configuration you test.
+Ensures rigorous, transparent benchmarking with an explicit dataset provenance column
+to strictly prevent conflating scalp EEG proxies (CHB-MIT) with ambulatory wearable BTE (SeizeIT2).
 """
 
 import csv
@@ -16,23 +15,44 @@ import numbers
 
 ABLATION_LOG_PATH = "optimization/ablation_results.csv"
 ABLATION_MANIFEST_PATH = "optimization/ablation_manifest.json"
-COLUMNS = ["configuration", "accuracy", "sensitivity", "params", "macs_estimate", "notes"]
+COLUMNS = ["dataset", "configuration", "accuracy", "sensitivity", "params", "macs_estimate", "notes"]
+
 
 def _fmt(x):
     return f"{x:.3f}" if isinstance(x, numbers.Real) else str(x)
 
-def log_result(configuration, accuracy, sensitivity, params, macs_estimate, notes=""):
+
+def log_result(configuration, accuracy, sensitivity, params, macs_estimate, notes="", dataset="SeizeIT2 Wearable BTE"):
     """
     Logs evaluation result to CSV and updates the structured JSON run manifest.
-    Deduplicates identical entries.
+    Strictly deduplicates entries by (dataset, configuration) to prevent duplicated rows.
     """
+    rows = []
     file_exists = os.path.exists(ABLATION_LOG_PATH)
-    with open(ABLATION_LOG_PATH, "a", newline="") as f:
+    if file_exists:
+        try:
+            with open(ABLATION_LOG_PATH, "r", newline="") as f:
+                reader = csv.reader(f)
+                header = next(reader, None)
+                for r in reader:
+                    if len(r) >= 2:
+                        # Exclude existing matching entry
+                        if r[0] == dataset and r[1] == configuration:
+                            continue
+                        rows.append(r)
+        except Exception:
+            rows = []
+
+    # Add the updated row
+    rows.append([dataset, configuration, accuracy, sensitivity, params, macs_estimate, notes])
+
+    with open(ABLATION_LOG_PATH, "w", newline="") as f:
         writer = csv.writer(f)
-        if not file_exists:
-            writer.writerow(COLUMNS)
-        writer.writerow([configuration, accuracy, sensitivity, params, macs_estimate, notes])
-    print(f"Logged: {configuration} -> acc={_fmt(accuracy)}, sens={_fmt(sensitivity)}")
+        writer.writerow(COLUMNS)
+        for r in rows:
+            writer.writerow(r)
+
+    print(f"Logged [{dataset}]: {configuration} -> acc={_fmt(accuracy)}, sens={_fmt(sensitivity)}")
 
     # Update structured JSON run manifest
     manifest_runs = []
@@ -45,6 +65,7 @@ def log_result(configuration, accuracy, sensitivity, params, macs_estimate, note
 
     run_entry = {
         "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "dataset": dataset,
         "configuration": configuration,
         "accuracy": accuracy if not isinstance(accuracy, str) else accuracy,
         "sensitivity": sensitivity if not isinstance(sensitivity, str) else sensitivity,
@@ -55,6 +76,7 @@ def log_result(configuration, accuracy, sensitivity, params, macs_estimate, note
     manifest_runs.append(run_entry)
     with open(ABLATION_MANIFEST_PATH, "w") as mf:
         json.dump(manifest_runs, mf, indent=2)
+
 
 def clean_ablation_log():
     """Removes duplicate rows while preserving column headers and latest run metrics."""
@@ -68,7 +90,7 @@ def clean_ablation_log():
         for r in reader:
             if not r:
                 continue
-            key = (r[0], r[1], r[2], r[3], r[4], r[5])
+            key = tuple(r)
             if key not in seen:
                 seen.add(key)
                 rows.append(r)
@@ -80,6 +102,7 @@ def clean_ablation_log():
             writer.writerow(r)
     print(f"Cleaned {ABLATION_LOG_PATH}: {len(rows)} unique benchmark rows preserved.")
 
+
 def print_table():
     if not os.path.exists(ABLATION_LOG_PATH):
         print("No results logged yet.")
@@ -90,13 +113,4 @@ def print_table():
 
 
 if __name__ == "__main__":
-    # Log your Week 1 baseline as the very first row -- replace with real numbers
-    log_result(
-        configuration="DWT + Random Forest (Week 1 baseline)",
-        accuracy=0.0,
-        sensitivity=0.0,
-        params="N/A",
-        macs_estimate="N/A",
-        notes="Week 1 sanity-check baseline",
-    )
     print_table()

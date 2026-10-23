@@ -29,24 +29,29 @@ class CausalFilterChain:
     Causal streaming IIR biquad filter chain.
     Maintains internal filter delays (zi) across consecutive sliding windows
     to prevent edge ringing, boundary discontinuities, and acausal filter leakage.
+    Applies 0.5 - 40.0 Hz 2nd-order bandpass + 50.0 Hz mains notch filter.
     """
 
-    def __init__(self, fs=256, hp_cutoff=0.5, mains_notch=50.0, notch_q=30.0):
+    def __init__(self, fs=256, hp_cutoff=0.5, lp_cutoff=40.0, mains_notch=50.0, notch_q=30.0):
         self.fs = float(fs)
         self.hp_cutoff = float(hp_cutoff)
+        self.lp_cutoff = float(lp_cutoff) if lp_cutoff is not None else None
         self.mains_notch = float(mains_notch)
         self.notch_q = float(notch_q)
 
-        # 1. 2nd-order highpass Butterworth filter (removes DC drift, sweat, baseline wander)
-        hp_sos = butter(2, self.hp_cutoff, 'high', fs=self.fs, output='sos')
+        # 1. 2nd-order Butterworth bandpass (0.5 to 40 Hz) or highpass filter
+        if self.lp_cutoff is not None and self.lp_cutoff < (self.fs / 2.0):
+            bp_sos = butter(2, [self.hp_cutoff, self.lp_cutoff], btype='bandpass', fs=self.fs, output='sos')
+        else:
+            bp_sos = butter(2, self.hp_cutoff, 'high', fs=self.fs, output='sos')
 
         # 2. IIR Notch filter (removes 50 Hz or 60 Hz mains powerline hum)
         if self.mains_notch > 0.0 and self.mains_notch < (self.fs / 2.0):
             b_notch, a_notch = iirnotch(self.mains_notch, self.notch_q, fs=self.fs)
             notch_sos = tf2sos(b_notch, a_notch)
-            self.sos = np.vstack([hp_sos, notch_sos])
+            self.sos = np.vstack([bp_sos, notch_sos])
         else:
-            self.sos = hp_sos
+            self.sos = bp_sos
 
         # Total biquad sections (each SOS row is 1 biquad: [b0, b1, b2, a0, a1, a2])
         self.num_biquads = self.sos.shape[0]
@@ -79,6 +84,25 @@ class CausalFilterChain:
     def get_cycle_cost(self, num_samples):
         """Returns modeled Cortex-M4 cycles required to filter num_samples."""
         return int(num_samples * self.cycles_per_sample)
+
+
+def clean_biopotential_stream(data, fs=256, hp_cutoff=0.5, lp_cutoff=40.0, mains_notch=50.0):
+    """
+    Causally filters 1D or 2D biopotential streams using CausalFilterChain.
+    Ensures 0.5-40 Hz bandpass and 50 Hz mains rejection per channel.
+    """
+    arr = np.asarray(data, dtype=np.float32)
+    chain = CausalFilterChain(fs=fs, hp_cutoff=hp_cutoff, lp_cutoff=lp_cutoff, mains_notch=mains_notch)
+    if arr.ndim == 1:
+        return chain.filter_stream(arr)
+    elif arr.ndim == 2:
+        out = np.zeros_like(arr)
+        for ch in range(arr.shape[0]):
+            chain.reset()
+            out[ch] = chain.filter_stream(arr[ch])
+        return out
+    else:
+        return arr
 
 
 class SignalQualityGate:

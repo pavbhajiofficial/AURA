@@ -14,7 +14,61 @@ import torch
 import torch.nn as nn
 from sklearn.model_selection import train_test_split, GroupShuffleSplit
 
-from edgeml_pytorch.graph.rnn import FastGRNNCell
+try:
+    from edgeml_pytorch.graph.rnn import FastGRNNCell
+except ImportError:
+    class FastGRNNCell(nn.Module):
+        """
+        Native PyTorch implementation of FastGRNN Cell (Kusupati et al., NeurIPS 2018).
+        Supports full-rank and low-rank factorized recurrent matrices (uRank, wRank).
+        Computes:
+          pre = x_t @ W + h_{t-1} @ U
+          z = sigmoid(pre + bias_gate)
+          c = tanh(pre + bias_update)
+          h_t = z * h_{t-1} + (zeta * (1 - z) + nu) * c
+        """
+        def __init__(self, input_size, hidden_size, wRank=None, uRank=None, zeta=1.0, nu=1.0):
+            super().__init__()
+            self.input_size = input_size
+            self.hidden_size = hidden_size
+            self.wRank = wRank
+            self.uRank = uRank
+
+            # W matrix (input to hidden)
+            if wRank is not None and wRank < min(input_size, hidden_size):
+                self.W1 = nn.Parameter(torch.randn(input_size, wRank) * 0.1)
+                self.W2 = nn.Parameter(torch.randn(wRank, hidden_size) * 0.1)
+            else:
+                self.W = nn.Parameter(torch.randn(input_size, hidden_size) * 0.1)
+
+            # U matrix (hidden to hidden)
+            if uRank is not None and uRank < hidden_size:
+                self.U1 = nn.Parameter(torch.randn(hidden_size, uRank) * 0.1)
+                self.U2 = nn.Parameter(torch.randn(uRank, hidden_size) * 0.1)
+            else:
+                self.U = nn.Parameter(torch.randn(hidden_size, hidden_size) * 0.1)
+
+            self.bias_gate = nn.Parameter(torch.zeros(hidden_size))
+            self.bias_update = nn.Parameter(torch.zeros(hidden_size))
+            self.zeta = nn.Parameter(torch.tensor(zeta, dtype=torch.float32))
+            self.nu = nn.Parameter(torch.tensor(nu, dtype=torch.float32))
+
+        def forward(self, x, h):
+            if hasattr(self, 'W'):
+                w_comp = torch.matmul(x, self.W)
+            else:
+                w_comp = torch.matmul(torch.matmul(x, self.W1), self.W2)
+
+            if hasattr(self, 'U'):
+                u_comp = torch.matmul(h, self.U)
+            else:
+                u_comp = torch.matmul(torch.matmul(h, self.U1), self.U2)
+
+            pre = w_comp + u_comp
+            z = torch.sigmoid(pre + self.bias_gate)
+            c = torch.tanh(pre + self.bias_update)
+            h_next = z * h + (self.zeta * (1.0 - z) + self.nu) * c
+            return h_next
 try:
     from training_utils import balanced_class_weights, get_device
 except ImportError:
@@ -377,12 +431,12 @@ def train_fastgrnn(
             batch_y = batch_y.to(device)
 
             if augment_gain and batch_X.shape[2] >= 4:
-                # Mathematically exact z-space augmentation with EMG-burst mixing onto seizures
+                # Physics-grounded z-space gain and drift augmentation
                 batch_np = batch_X.cpu().numpy()
                 y_np = batch_y.cpu().numpy()
                 batch_aug = apply_zspace_augmentation(
                     batch_np, std_norm=std_norm_use, y=y_np,
-                    gain_range=gain_range, drift_std=0.06, emg_prob=0.30, drop_prob=0.04
+                    gain_range=gain_range, drift_std=0.04, emg_prob=0.0, drop_prob=0.02
                 )
                 batch_X = torch.tensor(batch_aug, dtype=torch.float32, device=device)
 

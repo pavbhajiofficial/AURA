@@ -56,13 +56,15 @@ BTE_CHANNEL_NAMES = [
 
 SEIZURE_KEYWORDS = ["seiz", "sz", "ictal", "focal_seiz", "focal_ictal", "clonic", "tonic", "absence"]
 NON_SEIZURE_KEYWORDS = ["focal slowing", "focal artifact", "focal sharp wave", "non-epileptic"]
+MASKED_KEYWORDS = ["impd", "impedance", "artifact", "unclear", "suspicious", "non-epileptic"]
 
 
 def parse_bids_events(events_tsv_path, return_masked=False):
     """
     Parses a BIDS _events.tsv file to extract seizure intervals [(onset_s, offset_s), ...].
-    Safely handles 'n/a' durations by storing them as masked intervals, ensuring unquantified
-    seizure windows are excluded rather than silently labeled 'normal'.
+    Safely handles 'n/a' durations and impaired awareness / ambiguous events ('impd')
+    by storing them as masked intervals, ensuring unquantified / ambiguous windows are
+    excluded rather than contaminated as normal background.
     """
     if not os.path.exists(events_tsv_path):
         return ([], []) if return_masked else []
@@ -92,27 +94,30 @@ def parse_bids_events(events_tsv_path, return_masked=False):
         if any(term in val_str for term in SEIZURE_KEYWORDS) and not any(term in val_str for term in NON_SEIZURE_KEYWORDS):
             is_seizure = True
 
+        onset_raw = row["onset"]
+        dur_raw = row["duration"]
+        if pd.isna(onset_raw):
+            continue
+
+        try:
+            onset = float(onset_raw)
+            dur_str = str(dur_raw).strip().lower()
+            has_valid_dur = not (pd.isna(dur_raw) or dur_str in ("n/a", "na", "nan") or float(dur_raw) <= 0)
+            duration = float(dur_raw) if has_valid_dur else 60.0
+        except (ValueError, TypeError):
+            continue
+
         if is_seizure:
-            try:
-                onset_raw = row["onset"]
-                dur_raw = row["duration"]
-                if pd.isna(onset_raw):
-                    continue
-                onset = float(onset_raw)
-
-                # Check for missing / invalid duration
-                dur_str = str(dur_raw).strip().lower()
-                if pd.isna(dur_raw) or dur_str in ("n/a", "na", "nan") or float(dur_raw) <= 0:
-                    # Mask 60s around onset so unquantified seizure windows are NOT labeled normal
-                    masked_intervals.append((onset, onset + 60.0))
-                    print(f"  Masked unquantified seizure event (n/a duration) at t={onset:.1f}s in {os.path.basename(events_tsv_path)}")
-                    continue
-
-                duration = float(dur_raw)
+            if not has_valid_dur:
+                # Mask 60s around onset so unquantified seizure windows are NOT labeled normal
+                masked_intervals.append((onset, onset + 60.0))
+                print(f"  Masked unquantified seizure event (n/a duration) at t={onset:.1f}s in {os.path.basename(events_tsv_path)}")
+            else:
                 intervals.append((onset, onset + duration))
-            except (ValueError, TypeError) as e:
-                print(f"  Warning: could not parse event interval in {events_tsv_path}: {e}")
-                continue
+        elif any(term in val_str for term in MASKED_KEYWORDS):
+            # Exclude impaired-awareness / impedance testing episodes from normal negatives
+            masked_intervals.append((onset, onset + duration))
+            print(f"  Masked impaired/ambiguous event '{val_str}' [{onset:.1f}s - {onset+duration:.1f}s] in {os.path.basename(events_tsv_path)}")
 
     if not intervals and not masked_intervals:
         print(f"  Warning: No seizure events matched in {os.path.basename(events_tsv_path)} (checked {len(df)} rows).")
@@ -205,10 +210,14 @@ def load_bids_recording(eeg_file_path, target_fs=256):
         data = resample_signal(data, orig_fs, target_fs)
 
     try:
-        from preprocessing import ensure_microvolts
+        from preprocessing import ensure_microvolts, clean_biopotential_stream
     except ImportError:
-        from data_pipeline.preprocessing import ensure_microvolts
-    return ensure_microvolts(data), target_fs, bte_picks
+        from data_pipeline.preprocessing import ensure_microvolts, clean_biopotential_stream
+
+    data_uv = ensure_microvolts(data)
+    # Apply causal 0.5 - 40.0 Hz bandpass and 50.0 Hz mains notch filter
+    data_filtered = clean_biopotential_stream(data_uv, fs=target_fs, hp_cutoff=0.5, lp_cutoff=40.0, mains_notch=50.0)
+    return data_filtered, target_fs, bte_picks
 
 
 def window_seizeit2_recording(

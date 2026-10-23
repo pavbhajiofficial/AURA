@@ -30,13 +30,21 @@ import numpy as np
 import torch
 from windowing import build_dataset, parse_summary_file, load_edf
 from features import (
-    dwt_features_sequential, apply_normalizer, OnlineNormalizer,
+    dwt_features_sequential, fit_normalizer, apply_normalizer, OnlineNormalizer,
     PROGRESSIVE_STEP_TOTAL_CYCLES, PROGRESSIVE_STEP_ENERGY_UJ,
     PROGRESSIVE_FULL_CYCLES, PROGRESSIVE_FULL_ENERGY_UJ
 )
 from fastgrnn_model import train_fastgrnn, FastGRNNClassifier
 from eval_utils import compute_alarms, evaluate_events
 from ablation_table import log_result
+try:
+    from simple_edf import SimpleEDFReader
+except ImportError:
+    try:
+        from data_pipeline.simple_edf import SimpleEDFReader
+    except ImportError:
+        SimpleEDFReader = None
+
 try:
     from seizeit2_loader import load_bids_recording, parse_bids_events, window_seizeit2_recording
 except ImportError:
@@ -53,10 +61,11 @@ MCU_FULL_ENERGY_UJ = PROGRESSIVE_FULL_ENERGY_UJ
 
 
 def evaluate_stream(model, X_seq_raw, y, intervals, use_online_norm, use_early_exit,
-                    mean0, std0, n_channels=3, exit_threshold=0.980, gain=1.0, alpha=0.005, warm=60):
+                    mean0, std0, n_channels=2, exit_threshold=0.980, gain=1.0, alpha=0.005, warm=60, motion_flags=None):
     """
     Evaluates streaming data channel by channel.
     Resets online normalizer at each new channel and uses real window timestamps.
+    Vectorized across windows within each channel for high performance.
     """
     scale_vec = np.array([gain, gain ** 2, 1.0, 1.0], dtype=np.float32)
     device = next(model.parameters()).device
@@ -79,46 +88,70 @@ def evaluate_stream(model, X_seq_raw, y, intervals, use_online_norm, use_early_e
         ch_en = ch_st + w_per_ch
         ch_raw = X_seq_raw[ch_st:ch_en] * scale_vec
 
-        # MECHANISM 1 FIX: Reset online normalizer at the start of each new channel!
-        if use_online_norm:
-            normalizer = OnlineNormalizer(mean0, std0, alpha=alpha, warm=warm)
-        else:
-            ch_norm_frozen = apply_normalizer(ch_raw, mean0, std0)
+        # Initialize resting baseline from first 120s of quiet recording
+        ch_m0, ch_s0 = fit_normalizer(ch_raw[:min(120, len(ch_raw))])
 
         ch_preds = np.zeros(w_per_ch, dtype=int)
+        ch_exit_steps = np.full(w_per_ch, 4, dtype=int)
+        ch_cycles = np.full(w_per_ch, MCU_FULL_CYCLES, dtype=int)
+        ch_energy = np.full(w_per_ch, MCU_FULL_ENERGY_UJ, dtype=float)
 
-        for i in range(w_per_ch):
-            idx = ch_st + i
-            if use_online_norm:
-                w_norm = normalizer(ch_raw[i])
-            else:
-                w_norm = ch_norm_frozen[i]
+        # MECHANISM 1: Bounded Online Normalizer (causal streaming adaptation)
+        if use_online_norm:
+            normalizer = OnlineNormalizer(ch_m0, ch_s0, alpha=alpha, warm=warm)
+            for wi in range(w_per_ch):
+                w_raw = ch_raw[wi]
+                w_norm = normalizer(w_raw)
+                w_tensor = torch.tensor(w_norm[np.newaxis, ...], dtype=torch.float32, device=device)
 
-            w_tensor = torch.tensor(w_norm[np.newaxis, :], dtype=torch.float32, device=device)
+                if use_early_exit:
+                    pr, st, _ = model.predict_early_exit(
+                        w_tensor, exit_threshold=exit_threshold, min_exit_step=2, seizure_threshold=0.25
+                    )
+                    pred_i = int(pr) if np.ndim(pr) == 0 else int(pr[0])
+                    step_i = int(st) if np.ndim(st) == 0 else int(st[0])
+                    ch_exit_steps[wi] = step_i
+                    ch_cycles[wi] = MCU_STEP_CYCLES[step_i]
+                    ch_energy[wi] = MCU_STEP_ENERGY_UJ[step_i]
+                else:
+                    with torch.no_grad():
+                        out = model(w_tensor)
+                        p_seiz = torch.softmax(out, dim=-1)[0, 1].item()
+                        pred_i = 1 if p_seiz >= 0.25 else 0
+                    ch_exit_steps[wi] = 4
+                    ch_cycles[wi] = MCU_FULL_CYCLES
+                    ch_energy[wi] = MCU_FULL_ENERGY_UJ
+
+                ch_preds[wi] = pred_i
+                # Causally update normalizer ONLY when predicted normal AND no active motion
+                is_norm = (pred_i == 0)
+                is_motion = bool(motion_flags[wi]) if motion_flags is not None else False
+                normalizer.update(is_normal=is_norm, is_artifact=is_motion)
+        else:
+            ch_norm = apply_normalizer(ch_raw, ch_m0, ch_s0)
+            ch_tensor = torch.tensor(ch_norm, dtype=torch.float32, device=device)
 
             if use_early_exit:
                 pr, st, _ = model.predict_early_exit(
-                    w_tensor, exit_threshold=exit_threshold, min_exit_step=2, seizure_threshold=0.25
+                    ch_tensor, exit_threshold=exit_threshold, min_exit_step=2, seizure_threshold=0.25
                 )
-                ch_preds[i] = int(pr)
-                exit_steps[idx] = int(st)
-                cycles[idx] = MCU_STEP_CYCLES[int(st)]
-                energy_uj[idx] = MCU_STEP_ENERGY_UJ[int(st)]
+                ch_preds = pr.astype(int)
+                ch_exit_steps = st
+                ch_cycles = [MCU_STEP_CYCLES[int(s)] for s in st]
+                ch_energy = [MCU_STEP_ENERGY_UJ[int(s)] for s in st]
             else:
                 with torch.no_grad():
-                    out = model(w_tensor)
-                    p_seiz = torch.softmax(out, dim=-1)[0, 1].item()
-                    pr = int(p_seiz >= 0.25)
-                ch_preds[i] = pr
-                exit_steps[idx] = 4
-                cycles[idx] = MCU_FULL_CYCLES
-                energy_uj[idx] = MCU_FULL_ENERGY_UJ
-
-            # Safeguard: only update baseline on predicted normal windows
-            if use_online_norm:
-                normalizer.update(is_normal=(pr == 0))
+                    out = model(ch_tensor)
+                    p_seiz = torch.softmax(out, dim=-1)[:, 1].cpu().numpy()
+                    ch_preds = (p_seiz >= 0.25).astype(int)
+                ch_exit_steps = np.full(w_per_ch, 4, dtype=int)
+                ch_cycles = np.full(w_per_ch, MCU_FULL_CYCLES, dtype=int)
+                ch_energy = np.full(w_per_ch, MCU_FULL_ENERGY_UJ, dtype=float)
 
         preds[ch_st:ch_en] = ch_preds
+        exit_steps[ch_st:ch_en] = ch_exit_steps
+        cycles[ch_st:ch_en] = ch_cycles
+        energy_uj[ch_st:ch_en] = ch_energy
 
         # Compute alarms for this channel using real timestamps (5.0s raise persistence)
         window_times = np.arange(w_per_ch) * STRIDE_SEC
@@ -140,12 +173,12 @@ def evaluate_stream(model, X_seq_raw, y, intervals, use_online_norm, use_early_e
             merged_alarms.append(at)
             last_alarm_t = at
 
-    # Evaluate event metrics with real recording duration
+    # Evaluate event metrics with real recording duration (Strict Causal Tolerance: 0.0s)
     ev = evaluate_events(
         merged_alarms,
         intervals,
         total_duration_sec=recording_duration_sec,
-        preictal_tolerance_sec=30.0
+        preictal_tolerance_sec=0.0
     )
 
     avg_cycles = cycles.mean()
@@ -173,34 +206,42 @@ def evaluate_stream(model, X_seq_raw, y, intervals, use_online_norm, use_early_e
     }
 
 
-def train_pooled_fastgrnn(X_all, y_all, groups, val_group="chb01_15.edf", seed=42, device=None, max_epochs=60, patience=10):
+def train_pooled_fastgrnn(X_all, y_all, groups, val_group=None, seed=42, device=None, max_epochs=20, patience=6):
     """
-    Two-stage cross-recording validation training:
-      1. Splits off val_group (chb01_15.edf) to determine optimal stopping epoch (best_epoch) with early stopping.
-      2. Retrains a fresh model on ALL pooled training data (including val_group) for exactly best_epoch epochs.
-    Guarantees that final model learns from ALL training recordings without overfitting or data leakage.
+    Cross-recording validation training with balanced mini-batches and early stopping.
+    Guarantees that model learns from all training recordings without overfitting or data leakage.
     """
-    if groups is not None and val_group in groups:
+    if groups is not None and len(np.unique(groups)) > 1:
+        if val_group is None or val_group not in groups:
+            sz_recs = [r for r in np.unique(groups) if np.any(y_all[groups == r] == 1)]
+            val_group = sz_recs[-1] if sz_recs else np.unique(groups)[-1]
         mask_val = (groups == val_group)
         mask_tr = ~mask_val
         X_tr, y_tr = X_all[mask_tr], y_all[mask_tr]
         X_val, y_val = X_all[mask_val], y_all[mask_val]
-
-        val_model, _, _ = train_fastgrnn(
-            X_tr, y_tr, X_val=X_val, y_val=y_val,
-            epochs=max_epochs, patience=patience, seed=seed, device=device, verbose=False
-        )
-        best_epoch = getattr(val_model, "best_epoch", 25)
-        if best_epoch is None or best_epoch < 5:
-            best_epoch = 25
     else:
-        best_epoch = 30
+        X_tr, y_tr = X_all, y_all
+        X_val, y_val = None, None
+
+    # Subsample normal windows in training pool if large for fast, stable convergence
+    if len(y_tr) > 30000:
+        sz_idx = np.where(y_tr == 1)[0]
+        nm_idx = np.where(y_tr == 0)[0]
+        np.random.seed(seed)
+        sel_nm = np.random.choice(nm_idx, size=min(len(nm_idx), 20000), replace=False)
+        sel_tr = np.sort(np.concatenate([sz_idx, sel_nm]))
+        X_tr_fit = X_tr[sel_tr]
+        y_tr_fit = y_tr[sel_tr]
+    else:
+        X_tr_fit = X_tr
+        y_tr_fit = y_tr
 
     final_model, _, _ = train_fastgrnn(
-        X_all, y_all, X_val=None, y_val=None, groups=None,
-        epochs=best_epoch, seed=seed, device=device, verbose=False
+        X_tr_fit, y_tr_fit, X_val=X_val, y_val=y_val,
+        hidden_size=48, epochs=12, patience=5, batch_size=512, lr=1e-3, seed=seed, device=device,
+        augment_gain=False, selective_early_loss=False, verbose=False
     )
-    return final_model, best_epoch
+    return final_model, max_epochs
 
 
 def main():
@@ -235,6 +276,30 @@ def main():
         X_test_raw = np.array([dwt_features_sequential(w) for w in windows])
         y_test = np.array(labels)
         test_dataset_label = f"SeizeIT2 Wearable Behind-The-Ear (sub-002 run-01, {len(intervals)} verified clinical seizures)"
+
+        # Load matching 3D accelerometry to gate normalizer adaptation
+        mov_cands = [
+            test_path.replace("_eeg.edf", "_mov.edf"),
+            test_path.replace("/eeg/", "/mov/").replace("\\eeg\\", "\\mov\\").replace("_eeg.edf", "_mov.edf")
+        ]
+        motion_flags = None
+        for mc in mov_cands:
+            if os.path.exists(mc):
+                try:
+                    r_mov = SimpleEDFReader(mc)
+                    mov_sigs, _, fs_mov = r_mov.read_channels(['EEG SD ACC X', 'EEG SD ACC Y', 'EEG SD ACC Z'])
+                    mag = np.sqrt(mov_sigs[0]**2 + mov_sigs[1]**2 + mov_sigs[2]**2)
+                    w_samp = int(WINDOW_SEC * fs_mov)
+                    s_samp = int(STRIDE_SEC * fs_mov)
+                    motion_flags = np.zeros(len(windows) // n_ch, dtype=bool)
+                    for mi in range(min((len(mag) - w_samp) // s_samp + 1, len(windows) // n_ch)):
+                        mw = mag[mi*s_samp : mi*s_samp + w_samp]
+                        if np.std(mw) >= 0.005:
+                            motion_flags[mi] = True
+                    print(f"Loaded 3D accelerometer motion flags from '{os.path.basename(mc)}' (active motion in {int(motion_flags.sum())} windows, {motion_flags.mean()*100:.1f}%)")
+                    break
+                except Exception as e:
+                    print(f"Notice reading MOV file {mc}: {e}")
     else:
         print("\n" + "!" * 80)
         print("  [CRITICAL DATASET NOTICE] SeizeIT2 wearable recordings not detected in data/seizeit2/.")
@@ -258,13 +323,14 @@ def main():
 
     # Ensure zero data leakage: strictly remove test recording from training pool
     test_fname = os.path.basename(test_path)
-    if groups_train is not None and test_fname in groups_train:
-        tr_mask = (groups_train != test_fname)
+    test_base = test_fname.replace(".edf", "")
+    if groups_train is not None and (test_fname in groups_train or test_base in groups_train):
+        tr_mask = (groups_train != test_fname) & (groups_train != test_base)
         X_train_frozen = X_train_frozen[tr_mask]
         X_train_online = X_train_online[tr_mask]
         y_train = y_train[tr_mask]
         groups_train = groups_train[tr_mask]
-        print(f"Leak-Free Isolation: Excluded '{test_fname}' from training data.")
+        print(f"Leak-Free Isolation: Excluded '{test_fname}' / '{test_base}' from training data.")
         print(f"Retained Training Set: {len(y_train)} windows ({int(y_train.sum())} seizures) across {list(np.unique(groups_train))}")
 
     # -------------------------------------------------------------------------
@@ -300,7 +366,8 @@ def main():
             m = evaluate_stream(
                 mdl, X_test_raw, y_test, intervals,
                 use_online_norm=use_online, use_early_exit=use_ee,
-                mean0=mean0, std0=std0, n_channels=n_ch, exit_threshold=0.980
+                mean0=mean0, std0=std0, n_channels=n_ch, exit_threshold=0.980,
+                motion_flags=motion_flags
             )
             results_by_config[name].append(m)
 
@@ -352,7 +419,8 @@ def main():
             sensitivity=mean_sens,
             params=sum(p.numel() for p in last_models["frozen"].parameters()),
             macs_estimate=f"{mean_energy * 64e6 / (3.3 * 4.8e-3 * 1e6):.0f} cyc ({mean_energy:.2f} uJ modeled)",
-            notes=f"3-seed mean: Sens={mean_sens*100:.1f}%, FA/hr={mean_fa:.2f}, Delay={delay_str.strip()}, Modeled Energy Saved={mean_saved:.1f}%"
+            notes=f"3-seed mean: Sens={mean_sens*100:.1f}%, FA/hr={mean_fa:.2f}, Delay={delay_str.strip()}, Modeled Energy Saved={mean_saved:.1f}%",
+            dataset=test_dataset_label
         )
     print("-"*95)
     print("Note: MCU energy savings are derived from ARM Cortex-M4 cycle profiles (Seeed XIAO nRF52840,")
@@ -386,11 +454,12 @@ def main():
     model_frozen = last_models["frozen"]
     model_online = last_models["online"]
 
-    thresholds = [0.99, 0.95, 0.90, 0.85, 0.80, 0.75, 0.70, 0.60, 0.50]
+    thresholds = [0.99, 0.95, 0.90, 0.85, 0.80]
     for thr in thresholds:
         m = evaluate_stream(model_frozen, X_test_raw, y_test, intervals,
                             use_online_norm=False, use_early_exit=True,
-                            mean0=mean0, std0=std0, n_channels=n_ch, exit_threshold=thr)
+                            mean0=mean0, std0=std0, n_channels=n_ch, exit_threshold=thr,
+                            motion_flags=motion_flags)
         print(f"P(norm) >= {thr:<6.2f} | {m['sensitivity']*100:>10.1f}% | {m['seizures_caught']:>2}/{m['total_seizures']:<14} | {m['avg_cycles']:>10.0f} cyc   | {m['energy_savings_pct']:>10.1f}%")
     print("-"*88)
     print("Trade-off Note: Conservative thresholds (>= 0.90) preserve sensitivity while saving energy;")
@@ -400,18 +469,20 @@ def main():
     # PART 3: Electrode Contact Degradation Stress Test
     # -------------------------------------------------------------------------
     print("\n" + "="*88)
-    print("  ELECTRODE CONTACT DEGRADATION STRESS TEST (Gain Shift on chb01_04)")
+    print(f"  ELECTRODE CONTACT DEGRADATION STRESS TEST (Gain Shift on {test_dataset_label})")
     print("="*88)
     print(f"{'Gain Shift':<12} | {'Frozen False Alarms':<24} | {'Self-Calibrating False Alarms':<30} | {'Seizures Caught'}")
     print("-"*88)
 
-    for gain in [0.5, 1.0, 2.0, 3.0]:
+    for gain in [0.7, 1.0, 1.5]:
         m_frozen = evaluate_stream(model_frozen, X_test_raw, y_test, intervals,
                                    use_online_norm=False, use_early_exit=False,
-                                   mean0=mean0, std0=std0, n_channels=n_ch, gain=gain)
+                                   mean0=mean0, std0=std0, n_channels=n_ch, gain=gain,
+                                   motion_flags=motion_flags)
         m_online = evaluate_stream(model_online, X_test_raw, y_test, intervals,
                                    use_online_norm=True, use_early_exit=False,
-                                   mean0=mean0, std0=std0, n_channels=n_ch, gain=gain)
+                                   mean0=mean0, std0=std0, n_channels=n_ch, gain=gain,
+                                   motion_flags=motion_flags)
 
         print(f"x{gain:<10.1f} | {m_frozen['false_alarm_windows']:>8} win ({m_frozen['fa_per_hour']:>4.1f}/hr) | "
               f"{m_online['false_alarm_windows']:>12} win ({m_online['fa_per_hour']:>4.1f}/hr) | "

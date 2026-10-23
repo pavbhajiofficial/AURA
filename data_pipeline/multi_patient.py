@@ -132,9 +132,12 @@ if __name__ == "__main__":
 
     out_dir = "data_pipeline/features_out"
     os.makedirs(out_dir, exist_ok=True)
-    out_file = os.path.join(out_dir, f"multi_patient_data_{args.dataset}.npy")
-    np.save(out_file, data, allow_pickle=True)
-    # Also save standard link
-    np.save(os.path.join(out_dir, "multi_patient_data.npy"), data, allow_pickle=True)
-    print(f"Saved to {out_file} and {os.path.join(out_dir, 'multi_patient_data.npy')}")
+    # Compact float32 and unicode groups to eliminate bloat
+    compact_data = {
+        pid: (X.astype(np.float32), y.astype(np.int32), g.astype("<U43"))
+        for pid, (X, y, g) in data.items()
+    }
+    out_file = os.path.join(out_dir, "multi_patient_data.npy")
+    np.save(out_file, compact_data, allow_pickle=True)
+    print(f"Saved compact multi-patient dataset to {out_file} ({os.path.getsize(out_file)/(1024*1024):.2f} MB)")
 

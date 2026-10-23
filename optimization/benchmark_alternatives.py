@@ -238,7 +238,7 @@ def benchmark_all_candidates(
     # 1. AURA FastGRNN Early-Exit (min_exit_step=2 prevents step-0 collapse)
     aura_model, _, _ = train_fastgrnn(
         X_train, y_train, epochs=epochs, batch_size=batch_size,
-        hidden_size=48, lr=0.01, cycle_cost_weight=0.0, verbose=False
+        hidden_size=48, lr=1e-3, cycle_cost_weight=0.0, verbose=False
     )
     # Calibrated risk-controlling early-exit threshold (0.975) protects sensitivity
     aura_preds, aura_steps, _ = aura_model.predict_early_exit(
@@ -376,7 +376,20 @@ if __name__ == "__main__":
         else:
             tr_idx, te_idx = train_test_split(np.arange(len(y)), test_size=0.3, stratify=y, random_state=42)
 
-        res = benchmark_all_candidates(X[tr_idx], y[tr_idx], X[te_idx], y[te_idx], epochs=20, min_exit_step=2)
+        # For large continuous multi-patient datasets (>50k windows), balance training pool
+        # by preserving 100% of all seizure windows and sampling 25,000 continuous background windows
+        if len(tr_idx) > 30000:
+            tr_y = y[tr_idx]
+            sz_pos = tr_idx[tr_y == 1]
+            nm_pos = tr_idx[tr_y == 0]
+            np.random.seed(42)
+            sel_nm = np.random.choice(nm_pos, size=min(len(nm_pos), 25000), replace=False)
+            tr_idx = np.sort(np.concatenate([sz_pos, sel_nm]))
+
+        print(f"Training pool: {len(tr_idx)} windows ({int(y[tr_idx].sum())} seizure windows)")
+        print(f"Testing pool : {len(te_idx)} windows ({int(y[te_idx].sum())} seizure windows)")
+
+        res = benchmark_all_candidates(X[tr_idx], y[tr_idx], X[te_idx], y[te_idx], epochs=15, batch_size=256, min_exit_step=2)
         out_path = "optimization/benchmark_results.json"
         with open(out_path, "w") as fp:
             json.dump(res, fp, indent=2)

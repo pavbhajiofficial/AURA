@@ -1,0 +1,11 @@
+timestamp_ms,state,mcu_current_mA,mcu_voltage_V,mcu_power_uW,afe_current_mA,afe_power_uW,total_power_uW,notes
+0.0,system_on_sleep,0.0015,3.3,4.95,0.2030,670.0,674.95,"Baseline quiescent state: RTC running, RAM retained, ADS1292R 2ch active"
+100.0,system_on_sleep,0.0015,3.3,4.95,0.2030,670.0,674.95,"Quiescent EEG stream"
+200.0,system_on_sleep,0.0015,3.3,4.95,0.2030,670.0,674.95,"Quiescent EEG stream"
+1000.0,mcu_active_dwt_grnn,4.8000,3.3,15840.00,0.2030,670.0,16510.00,"Window evaluation start: Cortex-M4 active @ 64MHz, early exit step 0"
+1000.3,mcu_active_dwt_grnn,4.8000,3.3,15840.00,0.2030,670.0,16510.00,"Early exit decision: confident normal, returning to sleep"
+1000.4,system_on_sleep,0.0015,3.3,4.95,0.2030,670.0,674.95,"Sleep resumed (duty cycle = 0.031% active)"
+2000.0,mcu_active_dwt_grnn,4.8000,3.3,15840.00,0.2030,670.0,16510.00,"Full-pass evaluation (step 4, 764.4 us active)"
+2000.8,system_on_sleep,0.0015,3.3,4.95,0.2030,670.0,674.95,"Sleep resumed"
+3000.0,ble_alert_tx,4.8000,3.3,15840.00,0.2030,670.0,16510.00,"BLE authenticated packet transmission (20ms burst)"
+3020.0,system_on_sleep,0.0015,3.3,4.95,0.2030,670.0,674.95,"Post-alarm sleep resumed"

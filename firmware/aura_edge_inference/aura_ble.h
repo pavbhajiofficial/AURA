@@ -37,7 +37,11 @@
 namespace aura_ble {
 
 // Clinical pre-shared authentication key for command execution
-static const char DEFAULT_AUTH_TOKEN[] = "AURA-7792";
+// Can be customized at build time via -DAURA_AUTH_TOKEN="custom_token"
+#ifndef AURA_AUTH_TOKEN
+#define AURA_AUTH_TOKEN "AURA-7792"
+#endif
+static const char DEFAULT_AUTH_TOKEN[] = AURA_AUTH_TOKEN;
 static bool session_authenticated = false;
 
 // Hardware fallback alert pin (active HIGH, connects to haptic vibration motor or buzzer)

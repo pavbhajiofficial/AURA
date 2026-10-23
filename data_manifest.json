@@ -1,0 +1,155 @@
+{
+  "dataset_name": "SeizeIT2 Wearable Behind-the-Ear & CHB-MIT Scalp Proxy",
+  "description": "Clinical biopotential recordings used for AURA validation and benchmarking",
+  "recordings": [
+    {
+      "path": "data/seizeit2/sub-001/ses-01/eeg/sub-001_ses-01_task-szMonitoring_run-02_eeg.edf",
+      "filename": "sub-001_ses-01_task-szMonitoring_run-02_eeg.edf",
+      "patient_id": "sub-001",
+      "session_id": "ses-01",
+      "modality": "eeg",
+      "channels": [],
+      "sampling_rate_hz": 0.0,
+      "duration_sec": 0.0,
+      "duration_hours": 0.0,
+      "file_size_bytes": 22551632,
+      "file_size_mb": 21.51,
+      "sha256": "f89acc0ec6c04d7ccce87c3d9334da1b92563d56590fdd107a7740e83a16ae78",
+      "seizure_intervals": [],
+      "num_seizures": 0
+    },
+    {
+      "path": "data/seizeit2/sub-002/ses-01/eeg/sub-002_ses-01_task-szMonitoring_run-01_eeg.edf",
+      "filename": "sub-002_ses-01_task-szMonitoring_run-01_eeg.edf",
+      "patient_id": "sub-002",
+      "session_id": "ses-01",
+      "modality": "eeg",
+      "channels": [],
+      "sampling_rate_hz": 0.0,
+      "duration_sec": 0.0,
+      "duration_hours": 0.0,
+      "file_size_bytes": 12951464,
+      "file_size_mb": 12.35,
+      "sha256": "3956bb86c16897952b7ddd06c028335013c524ef95f9d2d7ee00f2e35f6d2d8f",
+      "seizure_intervals": [
+        [
+          4046.0,
+          4066.0
+        ],
+        [
+          10629.0,
+          10810.0
+        ]
+      ],
+      "num_seizures": 2
+    },
+    {
+      "path": "data/seizeit2/sub-002/ses-01/eeg/sub-002_ses-01_task-szMonitoring_run-02_eeg.edf",
+      "filename": "sub-002_ses-01_task-szMonitoring_run-02_eeg.edf",
+      "patient_id": "sub-002",
+      "session_id": "ses-01",
+      "modality": "eeg",
+      "channels": [],
+      "sampling_rate_hz": 0.0,
+      "duration_sec": 0.0,
+      "duration_hours": 0.0,
+      "file_size_bytes": 27306196,
+      "file_size_mb": 26.04,
+      "sha256": "8e42d6e395804f631880a5a0cb4bedcd4384f2351543605c17a7eb093e03d415",
+      "seizure_intervals": [
+        [
+          5224.0,
+          5336.0
+        ],
+        [
+          13745.0,
+          13925.0
+        ]
+      ],
+      "num_seizures": 2
+    },
+    {
+      "path": "data/seizeit2/sub-002/ses-01/mov/sub-002_ses-01_task-szMonitoring_run-01_mov.edf",
+      "filename": "sub-002_ses-01_task-szMonitoring_run-01_mov.edf",
+      "patient_id": "sub-002",
+      "session_id": "ses-01",
+      "modality": "mov",
+      "channels": [],
+      "sampling_rate_hz": 0.0,
+      "duration_sec": 0.0,
+      "duration_hours": 0.0,
+      "file_size_bytes": 8128904,
+      "file_size_mb": 7.75,
+      "sha256": "9cda63695490332e0fc328df36d48751a0246a92cd6ab6451c331935c2654f56",
+      "seizure_intervals": [],
+      "num_seizures": 0
+    },
+    {
+      "path": "data/seizeit2/sub-011/ses-01/eeg/sub-011_ses-01_task-szMonitoring_run-02_eeg.edf",
+      "filename": "sub-011_ses-01_task-szMonitoring_run-02_eeg.edf",
+      "patient_id": "sub-011",
+      "session_id": "ses-01",
+      "modality": "eeg",
+      "channels": [],
+      "sampling_rate_hz": 0.0,
+      "duration_sec": 0.0,
+      "duration_hours": 0.0,
+      "file_size_bytes": 23815950,
+      "file_size_mb": 22.71,
+      "sha256": "2de09dc5f181ddace50e5fc5bbcd91e7492a0c3525136d7fafb00a4fab95fd90",
+      "seizure_intervals": [
+        [
+          33.0,
+          85.0
+        ]
+      ],
+      "num_seizures": 1
+    },
+    {
+      "path": "data/seizeit2/sub-011/ses-01/mov/sub-011_ses-01_task-szMonitoring_run-02_mov.edf",
+      "filename": "sub-011_ses-01_task-szMonitoring_run-02_mov.edf",
+      "patient_id": "sub-011",
+      "session_id": "ses-01",
+      "modality": "mov",
+      "channels": [],
+      "sampling_rate_hz": 0.0,
+      "duration_sec": 0.0,
+      "duration_hours": 0.0,
+      "file_size_bytes": 14945462,
+      "file_size_mb": 14.25,
+      "sha256": "7ecf811c2f36a254bd37cf7f172f2197d774064c2e03c9fef74b929f1aee7133",
+      "seizure_intervals": [],
+      "num_seizures": 0
+    },
+    {
+      "path": "data/chb01/chb01_03.edf",
+      "filename": "chb01_03.edf",
+      "patient_id": "chb01",
+      "session_id": "scalp_proxy",
+      "modality": "eeg",
+      "channels": [],
+      "sampling_rate_hz": 0.0,
+      "duration_sec": 0.0,
+      "duration_hours": 0.0,
+      "file_size_bytes": 42399744,
+      "file_size_mb": 40.44,
+      "sha256": "4c4a95a9b4331aeaadadd538763eb2e735950d9aa615b85ee6246c784be8ae90",
+      "num_seizures": 0
+    },
+    {
+      "path": "data/chb01/chb01_04.edf",
+      "filename": "chb01_04.edf",
+      "patient_id": "chb01",
+      "session_id": "scalp_proxy",
+      "modality": "eeg",
+      "channels": [],
+      "sampling_rate_hz": 0.0,
+      "duration_sec": 0.0,
+      "duration_hours": 0.0,
+      "file_size_bytes": 42399744,
+      "file_size_mb": 40.44,
+      "sha256": "d91d190b2362697fe2cdef922a593baabadcb12fde437bd8d50c01b084ca9030",
+      "num_seizures": 1
+    }
+  ]
+}

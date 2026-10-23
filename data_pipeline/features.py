@@ -81,11 +81,11 @@ def apply_gain_augmentation(X_seq, gain_range=(0.7, 1.5)):
 
 def apply_zspace_augmentation(
     X_z, std_norm, y=None,
-    gain_range=(0.7, 1.5),
-    drift_std=0.08,
-    emg_prob=0.35,
-    emg_intensity_range=(0.8, 2.5),
-    drop_prob=0.05
+    gain_range=(0.8, 1.25),
+    drift_std=0.04,
+    emg_prob=0.0,
+    emg_intensity_range=(0.5, 1.5),
+    drop_prob=0.02
 ):
     """
     Applies mathematically exact data augmentation directly in z-space:
@@ -101,11 +101,10 @@ def apply_zspace_augmentation(
     2. Baseline Drift Offsets:
        Simulates slow galvanic baseline wander and electrode half-cell potential drift
        via smooth Gaussian offsets per sub-band.
-    3. Myogenic EMG-Burst Mixing onto Seizure Windows:
-       Injects high-frequency muscle artifact (chewing/speech/swallowing) predominantly
-       into Level 1 (64-128 Hz, step 0) and Level 2 (32-64 Hz, step 1) sub-bands.
-       Crucial for early exit logic: prevents early exit heads from mistaking
-       artifact-contaminated seizures for clean normal EEG.
+    3. Myogenic EMG Artifact Mining (Applied ONLY to normal background windows):
+       Injects high-frequency muscle artifact (chewing/speech/swallowing) into normal
+       windows to teach the classifier NOT to trigger false alarms on muscle activity.
+       Never corrupts genuine seizure morphology.
     4. Channel / Feature Dropout:
        Simulates intermittent packet loss or brief electrode disconnects.
     """
@@ -132,11 +131,11 @@ def apply_zspace_augmentation(
         drift = np.random.normal(0.0, drift_std, size=X_aug.shape).astype(np.float32)
         X_aug += drift
 
-    # 3. EMG-Burst Mixing onto Seizure Windows
+    # 3. EMG Artifact Robustness (Inject only on normal windows, NEVER on seizures)
     if emg_prob > 0:
         if y is not None:
-            seiz_mask = (np.asarray(y) == 1)
-            inject_mask = (seiz_mask & (np.random.rand(N) < 0.70)) | ((~seiz_mask) & (np.random.rand(N) < emg_prob))
+            norm_mask = (np.asarray(y) == 0)
+            inject_mask = (norm_mask & (np.random.rand(N) < emg_prob))
         else:
             inject_mask = (np.random.rand(N) < emg_prob)
 
@@ -163,14 +162,19 @@ def apply_zspace_augmentation(
 
 def _get_1d_signal(window):
     """Extracts a 1D single-channel time series from single-channel ear EEG or multi-channel window.
+    For 2-channel behind-the-ear EEG, computes the bipolar differential derivation (Ch0 - Ch1),
+    which rejects common-mode environmental noise and motion drift.
     Standardizes biopotential amplitude to clinical microvolts (uV) robustly across recordings."""
     arr = np.asarray(window, dtype=np.float64)
     if arr.ndim == 1:
         sig = arr
     elif arr.ndim == 2:
-        sig = arr[0] if arr.shape[0] == 1 else arr.mean(axis=0)
+        # For 2-channel wearable BTE montage, compute bipolar derivation (V_BTE - V_CROSS)
+        sig = arr[0] if arr.shape[0] == 1 else (arr[0] - arr[1])
     else:
         sig = arr.squeeze()
+        if sig.ndim == 2:
+            sig = sig[0] if sig.shape[0] == 1 else (sig[0] - sig[1])
     
     return ensure_microvolts(sig)
 
@@ -259,12 +263,15 @@ class OnlineNormalizer:
     Key algorithmic safeguards against baseline corruption (Novelty-MDM principle):
       1. Slower adaptation rate (alpha=0.005, effective window ~13.3 minutes).
       2. Strictly updates ONLY when predicted/labeled normal (is_normal=True).
-      3. Outlier guard: Never updates if window energy exceeds energy_threshold.
-      4. Clamps variance floor at 0.25 * v0 to prevent noise magnification.
+      3. Motion & Artifact freezing: Never adapts during gross motion or high-probability ictal windows.
+      4. Clamps variance to [0.25 * v0, 2.25 * v0] to prevent both noise magnification and artifact runaway.
+      5. Clamps mean drift to mu0 +/- 1.5 * sigma0 to prevent baseline migration into artifact space.
     """
     def __init__(self, mean0, std0, alpha=0.005, warm=60):
-        self.m = np.array(mean0, dtype=np.float32).copy()
-        self.v0 = (np.array(std0, dtype=np.float32) ** 2).copy()
+        self.m0 = np.array(mean0, dtype=np.float32).copy()
+        self.std0 = np.array(std0, dtype=np.float32).copy()
+        self.v0 = (self.std0 ** 2).copy()
+        self.m = self.m0.copy()
         self.v = self.v0.copy()
         self.a = float(alpha)
         self.warm = int(warm)
@@ -277,41 +284,54 @@ class OnlineNormalizer:
         std_safe = np.sqrt(np.maximum(self.v, 1e-8))
         return np.clip((self.f - self.m) / std_safe, -10.0, 10.0).astype(np.float32)
 
-    def update(self, is_normal=True, raw_energy=None, energy_threshold=None):
+    def update(self, is_normal=True, raw_energy=None, energy_threshold=None, is_artifact=False):
         """
-        Call after classifying: update ONLY on confirmed normal windows.
+        Call after classifying: update ONLY on confirmed clean normal windows.
         Guards baseline against corrupting high-energy seizure or artifact bursts.
         """
-        if self.f is None:
+        if self.f is None or is_artifact or not is_normal:
+            self.n += 1
             return
         # Outlier guard: if energy exceeds threshold, never update baseline
         if energy_threshold is not None and raw_energy is not None:
             if raw_energy > energy_threshold:
                 self.n += 1
                 return
-        if self.n < self.warm or is_normal:
-            self.m = (1.0 - self.a) * self.m + self.a * self.f
-            self.v = np.maximum((1.0 - self.a) * self.v + self.a * (self.f - self.m) ** 2, 0.25 * self.v0)
+        # Outlier guard against anomalous log power burst (> 3.0 std above resting baseline)
+        if np.any(self.f[:, 1] > (self.m0[:, 1] + 2.5 * self.std0[:, 1])):
+            self.n += 1
+            return
+
+        new_m = (1.0 - self.a) * self.m + self.a * self.f
+        self.m = np.clip(new_m, self.m0 - 1.5 * self.std0, self.m0 + 1.5 * self.std0)
+        new_v = (1.0 - self.a) * self.v + self.a * (self.f - self.m) ** 2
+        self.v = np.clip(new_v, 0.25 * self.v0, 2.25 * self.v0)
         self.n += 1
 
     def reset(self, mean0=None, std0=None):
         if mean0 is not None:
-            self.m = np.array(mean0, dtype=np.float32).copy()
+            self.m0 = np.array(mean0, dtype=np.float32).copy()
+            self.m = self.m0.copy()
         if std0 is not None:
-            self.v0 = (np.array(std0, dtype=np.float32) ** 2).copy()
+            self.std0 = np.array(std0, dtype=np.float32).copy()
+            self.v0 = (self.std0 ** 2).copy()
         self.v = self.v0.copy()
         self.n = 0
         self.f = None
 
-    def transform_sequence(self, raw_seq, is_normal_seq=None, energy_seq=None, energy_threshold=None):
+    def transform_sequence(self, raw_seq, is_normal_seq=None, energy_seq=None, energy_threshold=None, artifact_mask=None):
         """Causally normalizes a sequence of windows in time order."""
         out = np.zeros_like(raw_seq, dtype=np.float32)
         for i in range(len(raw_seq)):
             out[i] = self(raw_seq[i])
             is_norm = True if is_normal_seq is None else bool(is_normal_seq[i])
             raw_e = None if energy_seq is None else energy_seq[i]
-            self.update(is_norm, raw_energy=raw_e, energy_threshold=energy_threshold)
+            is_art = False if artifact_mask is None else bool(artifact_mask[i])
+            self.update(is_norm, raw_energy=raw_e, energy_threshold=energy_threshold, is_artifact=is_art)
         return out
+
+
+BoundedOnlineNormalizer = OnlineNormalizer
 
 
 # ==============================================================================

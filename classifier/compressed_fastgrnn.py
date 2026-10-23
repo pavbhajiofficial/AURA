@@ -16,7 +16,10 @@ Compressed FastGRNN Architecture for Ultra-Low-Power Edge Microcontrollers:
 import numpy as np
 import torch
 import torch.nn as nn
-from edgeml_pytorch.graph.rnn import FastGRNNCell
+try:
+    from fastgrnn_model import FastGRNNCell
+except ImportError:
+    from classifier.fastgrnn_model import FastGRNNCell
 
 
 class CompressedFastGRNNClassifier(nn.Module):
@@ -85,9 +88,9 @@ class CompressedFastGRNNClassifier(nn.Module):
             x = x.unsqueeze(0)
         batch, seq_len, _ = x.shape
 
-        mcu_cycles_table = [14314, 24528, 32692, 39831, 45945]
-        mcu_energy_table = [3.54, 6.07, 8.09, 9.86, 11.37]
-        level_costs = [c / 45945.0 for c in mcu_cycles_table]
+        mcu_cycles_table = [20114, 31974, 39674, 45274, 48924]
+        mcu_energy_table = [4.98, 7.91, 9.82, 11.20, 12.11]
+        level_costs = [c / 48924.0 for c in mcu_cycles_table]
 
         h = torch.zeros(batch, self.hidden_size, device=device, dtype=x.dtype)
         preds = np.zeros(batch, dtype=int)

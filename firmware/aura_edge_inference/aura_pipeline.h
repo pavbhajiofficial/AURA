@@ -29,12 +29,14 @@ inline float fast_sigmoid(float x) {
 }
 
 // ==============================================================================
-// Mechanism 1: Device-side Self-Calibrating Online Normalizer
+// Mechanism 1: Device-side Self-Calibrating Bounded Online Normalizer
 // Learns the wearer's resting baseline (mean & variance of log wavelet features)
 // during quiet periods and continuously adapts against electrode contact drift.
+// Strictly bounded against artifact-induced runaway (clamped mean & variance ceilings).
 // ==============================================================================
 struct OnlineNormalizer {
   float mean[5][4];
+  float mean0[5][4];
   float var[5][4];
   float var0[5][4];
   float alpha;
@@ -49,7 +51,8 @@ inline void normalizer_init(OnlineNormalizer* norm, float alpha = DEFAULT_ALPHA,
   norm->window_count = 0;
   for (int t = 0; t < 5; t++) {
     for (int k = 0; k < 4; k++) {
-      norm->mean[t][k] = NORM_MEAN_PRIOR[t][k];
+      norm->mean0[t][k] = NORM_MEAN_PRIOR[t][k];
+      norm->mean[t][k] = norm->mean0[t][k];
       float s = NORM_STD_PRIOR[t][k];
       norm->var0[t][k] = s * s;
       norm->var[t][k] = norm->var0[t][k];
@@ -75,18 +78,30 @@ inline void normalizer_transform_step(OnlineNormalizer* norm, int step, const fl
 }
 
 // Update normalizer running baseline based on classification result
-inline void normalizer_update(OnlineNormalizer* norm, bool is_normal) {
-  if (norm->window_count < norm->warmup_windows || is_normal) {
+// Clamps mean to mean0 +/- 1.5*std0 and variance to [0.25*var0, 2.25*var0]
+// Freezes adaptation when is_artifact is asserted (gross motion or pre-ictal activity)
+inline void normalizer_update(OnlineNormalizer* norm, bool is_normal, bool is_artifact = false) {
+  if (!is_artifact && (norm->window_count < norm->warmup_windows || is_normal)) {
     float a = norm->alpha;
     for (int t = 0; t < 5; t++) {
       for (int k = 0; k < 4; k++) {
         float f = norm->last_log_features[t][k];
         float m = norm->mean[t][k];
-        norm->mean[t][k] = (1.0f - a) * m + a * f;
+        float new_m = (1.0f - a) * m + a * f;
+        float std0 = sqrtf(norm->var0[t][k]);
+        float min_m = norm->mean0[t][k] - 1.5f * std0;
+        float max_m = norm->mean0[t][k] + 1.5f * std0;
+        if (new_m < min_m) new_m = min_m;
+        if (new_m > max_m) new_m = max_m;
+        norm->mean[t][k] = new_m;
+
         float diff = f - norm->mean[t][k];
         float new_v = (1.0f - a) * norm->var[t][k] + a * diff * diff;
         float min_v = 0.25f * norm->var0[t][k];
-        norm->var[t][k] = (new_v > min_v) ? new_v : min_v;
+        float max_v = 2.25f * norm->var0[t][k];
+        if (new_v < min_v) new_v = min_v;
+        if (new_v > max_v) new_v = max_v;
+        norm->var[t][k] = new_v;
       }
     }
   }

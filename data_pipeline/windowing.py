@@ -123,8 +123,18 @@ def load_edf(filepath, channel_mode="bte"):
                 break
         if picks:
             data = getter(picks)
+            try:
+                from preprocessing import clean_biopotential_stream, ensure_microvolts
+            except ImportError:
+                from data_pipeline.preprocessing import clean_biopotential_stream, ensure_microvolts
+            data = clean_biopotential_stream(ensure_microvolts(data), fs=sfreq)
             return data, sfreq, picks
     data = getter(ch_names)
+    try:
+        from preprocessing import clean_biopotential_stream, ensure_microvolts
+    except ImportError:
+        from data_pipeline.preprocessing import clean_biopotential_stream, ensure_microvolts
+    data = clean_biopotential_stream(ensure_microvolts(data), fs=sfreq)
     return data, sfreq, ch_names
 
 
