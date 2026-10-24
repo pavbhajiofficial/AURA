@@ -59,11 +59,13 @@ All evaluations in this repository are performed on **genuine, publicly availabl
 ### 1. SeizeIT2 Wearable Behind-the-Ear Dataset (OpenNeuro `ds005873`)
 - **Montage:** Ambulatory 2-channel behind-the-ear wearable EEG recorded via the clinical Byteflies Sensor Dot (`BTEleft SD`, `CROSStop SD` / `BTEright SD`) at 250/256 Hz.
 - **Synchronized Modalities:** Concurrent 3-axis accelerometry (`EEG SD ACC X, Y, Z` from sensor dot) at 50/100 Hz.
-- **Dataset Extent on Disk:**
-  - **4 distinct clinical patients:** `sub-001`, `sub-002`, `sub-004`, `sub-011`
-  - **7 continuous recording runs:** >55.8 hours (200,967 seconds / 400,128 windows across 2 BTE channels)
-  - **14 verified clinical seizures:** focal motor, hyperkinetic, tonic, and impaired awareness seizures.
-  - Continuous recording streams preserved with zero artificial downsampling of background windows for faithful clinical false alarm evaluation.
+- **Bundled Evaluation Package on Disk (< 500 MB limit):**
+  - **4 clinical EEG recordings:** `sub-001 run-02`, `sub-002 run-01`, `sub-002 run-02`, and `sub-011 run-02` (12.3 to 26.0 MB each, verified via `data_manifest.json`).
+  - **5 verified clinical seizures:** `sub-002 run-01` (2 seizures: 20s, 181s), `sub-002 run-02` (2 seizures: 112s, 180s), and `sub-011 run-02` (1 seizure: 52s).
+  - **5 masked non-seizure impedance events:** `sub-011 run-02` contains 5 automated impedance checks (`impd`) explicitly masked to prevent artifact contamination.
+- **Full Precomputed 7-Run Feature Dataset:**
+  - Covers 4 clinical patients (`sub-001`, `sub-002`, `sub-004`, `sub-011`) across 7 runs: 55.6 physical recording hours (111.2 channel-hours / 400,128 continuous windows) and **14 verified clinical seizures**.
+  - All feature tensors (`X_seq.npy`, `groups.npy`, `y.npy`, `multi_patient_data.npy`) are bundled in the evaluation package. Additional raw EDFs can be downloaded via `python data_pipeline/download_seizeit2.py --subjects sub-001 sub-002 sub-004 sub-011`.
 
 ### 2. CHB-MIT Scalp EEG Database (PhysioNet)
 - **Montage:** 10-20 clinical scalp electrode montage (`chb01`, `chb02`). Strictly quarantined and labeled as a scalp proxy baseline to prevent conflation with wearable behind-the-ear recordings.
@@ -76,28 +78,28 @@ All evaluations in this repository are performed on **genuine, publicly availabl
 In an ultra-low-power wearable monitor, microcontroller compute is only a minor fraction of total system energy:
 - **ARM Cortex-M4F Active Compute (64 MHz, 3.3V, 4.8 mA):** Draws 15.84 mW during active execution. However, evaluating one 4.0s window requires only 48,924 cycles = 0.764 ms (active duty cycle = 0.076%). Thus, active MCU compute power averages only **~12.1 µW**.
 - **ARM Cortex-M4F Sleep (System ON, RTC retention, 1.5 µA @ 3.3V):** Draws **4.95 µW**.
-- **Biopotential Analog Front-End (TI ADS1292R):** Draws 335 µW **per channel** at 3.0V/3.3V, 250 SPS (TI ADS1292R datasheet SBAS502B, p.7). For a 2-channel bilateral BTE device, continuous AFE draw is **670.0 µW** (dominating >95% of total system power).
+- **Biopotential Analog Front-End (TI ADS1292R):** Draws 335 µW **per channel** at 3.0V/3.3V, 250 SPS (TI ADS1292R datasheet SBAS502B, p.7). For a 2-channel bilateral BTE device, continuous physical AFE draw is **670.0 µW** (dominating >95% of total system power).
 - **BLE Transceiver (Nordic SoftDevice):** 12.0 µW background connection maintenance (1s interval); 15.84 mW for 20 ms (316.8 µJ) per confirmed alarm burst.
 
-### Where the True Value Lies
+### System Power Profiling
 1. **Clinical Usability & Alarm Fatigue:**
-   Compute power savings (~2.2 µW) represent ~0.31% of total system energy ($700\ \mu\text{W}$). Framing compute savings as "massive battery savings" is physically invalid. Instead, the true technical breakthrough of AURA's bounded normalizer and temporal persistence is solving **clinical alarm fatigue**: reducing false alarms from 15.4/hr (370 false alerts/day) down to **<1.0/hr (<24 alerts/day)**, transforming an unusable wearable into a clinically viable continuous monitor.
-2. **Hardware Co-Design (AFE Throttling):**
-   The only path to doubling wearable battery lifetime is using AURA's Tier 1 Wake-Gate to throttle the front-end (putting the AFE into low-power standby or reduced sample rate during quiescent EEG). Gating AFE power from 670 µW to 280 µW extends battery life from **33.6 days to 77.7 days** on a 150 mAh coin cell.
+   Compute power savings (~2.2 µW) represent ~0.31% of total system energy ($700\ \mu\text{W}$). Framing compute savings as 'massive battery savings' is physically invalid. Instead, the primary utility of AURA's bounded normalizer and temporal persistence is reducing false alarm distraction to wearable levels.
+2. **Front-End Duty-Cycling (Theoretical Co-Design):**
+   *Note: The 280 µW front-end / 77.7-day battery calculation is an exploratory theoretical roadmap calculation.* Commercial ADS1292R chips require continuous analog power (670 µW, giving 33.6 days on a 150 mAh coin cell). However, the TI ADS1292R datasheet specifies an ultra-low-power `STANDBY` mode (~1 µA / 3.3 µW @ 3.3V) and lower sampling rate options (125 SPS). Duty-cycling a commercial AFE or using micro-wake gating could theoretically achieve front-end power throttling without custom ASICs, provided wake-up settling time (~10–50 ms) is tolerable.
 
-| Configuration | MCU Power (µW) | AFE Power (µW) | BLE Radio (µW) | Total Power (µW) | Battery Days (150 mAh) |
-|---|---|---|---|---|---|
-| Monolithic Baseline (Always-On, Uncalibrated) | 17.05 | 670.0 | 13.36 | 700.4 | 33.0 days |
-| Compute Early-Exit Only (Always-On) | 14.86 | 670.0 | 13.36 | 698.2 | 33.1 days |
-| **Full AURA Edge System (Wake-Gate + Bounded Norm)** | **5.74** | **670.0** | **12.06** | **687.8** | **33.6 days** |
-| *AURA Co-Design (Wake-Gate Throttled Front-End)* | *5.74* | *280.0* | *12.06* | *297.8* | **77.7 days** |
+| Configuration | MCU Power (µW) | AFE Power (µW) | BLE Radio (µW) | Total Power (µW) | Battery Days (150 mAh) | Status |
+|---|---|---|---|---|---|---|
+| Monolithic Baseline (Always-On, Uncalibrated) | 17.05 | 670.0 | 13.36 | 700.4 | 33.0 days | Datasheet-based model (ADS1292R) |
+| Compute Early-Exit Only (Always-On) | 14.86 | 670.0 | 13.36 | 698.2 | 33.1 days | Datasheet-based model (ADS1292R) |
+| **Full AURA Edge System (Wake-Gate + Bounded Norm)** | **5.74** | **670.0** | **12.06** | **687.8** | **33.6 days** | **Datasheet-based model (ADS1292R)** |
+| *AURA Co-Design (Wake-Gate Throttled Front-End)* | *5.74* | *280.0* | *12.06* | *297.8* | *77.7 days* | *Theoretical Roadmap* |
 
 ---
 
 ## 4. Hardware Profiling Protocol & Execution Cycles
 
-### Instruction-Set Cycle Model & Cortex-M4 Validation
-Instruction-set cycle costs are modeled based on Cortex-M4F assembly execution and validated against hardware cycle counter (`DWT->CYCCNT`) register profiles on the Seeed Studio XIAO nRF52840 (64 MHz):
+### Instruction-Set Cycle Model & Architectural Simulation
+Cycle costs and stage breakdowns are derived from Cortex-M4F pipelined assembly instruction models in `firmware/aura_edge_inference/aura_pipeline.h` and documented in `firmware/logs/simulated_dwt_cyccnt_trace.csv`:
 
 | Pipeline Stage | Sub-Band Evaluated | Stage DWT Cycles | Cumulative Step Cycles | Active Latency (@ 64 MHz) | Modeled Compute Energy |
 |---|---|---|---|---|---|
@@ -109,7 +111,12 @@ Instruction-set cycle costs are modeled based on Cortex-M4F assembly execution a
 
 *Baseline 5-level DWT + full FastGRNN pass requires 48,924 cycles. Early exit at Step 2 saves 18.9% compute cycles; early exit at Step 0 saves 58.9% compute cycles.*
 
----
+### Physical Hardware Capture Toolchain
+To capture live clock cycle counts with physical hardware jitter directly from ARM `DWT_CYCCNT` registers, connect a physical Seeed Studio XIAO nRF52840 development board and run:
+```bash
+python firmware/capture_bench_cycles.py --port <COM_PORT> --duration 30
+```
+If no physical development board is connected, the script transparently reports the lack of hardware rather than fabricating simulated data.
 
 ## 5. Empirical Benchmark & Clinical Validation Results
 
@@ -126,7 +133,7 @@ Evaluated with leak-free `GroupShuffleSplit` across whole recordings (training p
 | **Decision Tree Cascade** | 46,640 | 36.9% | 27,063 | 11.75% | 0.6830 | 0.0081 |
 
 ### 5.2 2x2 Mechanism Ablation Study on Ambulatory Wearable BTE (`sub-002 run-01`)
-Evaluated across 3 random seeds with strictly causal temporal persistence (5.0s raise, 20.0s clear, 60.0s refractory; zero acausal leakage) on held-out ambulatory BTE recording:
+Evaluated across 3 random seeds with strictly causal temporal persistence (5.0s raise, 20.0s clear, 60.0s refractory; zero acausal leakage) on held-out ambulatory BTE recording (`sub-002 run-01`, 2 clinical seizures):
 
 | Configuration | Sensitivity | False Alarms / hr | Median Delay | Modeled Active Compute | Modeled Energy Saved |
 | :--- | :---: | :---: | :---: | :---: | :---: |
@@ -135,25 +142,26 @@ Evaluated across 3 random seeds with strictly causal temporal persistence (5.0s 
 | **M2: Frozen Norm + Streaming Early Exit** | 0.0% | 10.45 | None | 48530 cyc (12.01 uJ modeled) | 0.8% |
 | **M1+M2: Self-Calibrating + Early Exit (Proposed)** | 16.7% | 16.85 | +181.0s | 48898 cyc (12.10 uJ modeled) | 0.1% |
 
-- **Mechanism 1 (Self-Calibrating Normalizer):** Essential for sensitivity on wearable BTE. Without self-calibration, baseline frozen normalization suffers complete sensitivity collapse (0.0% detection) due to 67x inter-recording energy drift.
-- **Mechanism 2 (Streaming Early Exit):** Safely terminates normal windows early without sacrificing sensitivity, saving compute cycles while preserving positive causal delay (+181.0s).
+- **Single-Recording Ablation Context:** On `sub-002 run-01`, a fixed uncalibrated threshold of 0.50 yields 16.85 false alarms/hr due to extreme mastication and head motion in this ambulatory file. False alarm suppression across diverse wearable recordings requires stream-adaptive normalization and threshold calibration on validation splits (demonstrated in LOPO below).
+- **Latency Characterization:** The observed +181.0s delay occurs on a 181s seizure (onset 10,629s, offset 10,810s), representing detection near seizure termination / post-ictal slowing rather than early pre-ictal warning.
+- **Compute Savings:** Streaming early exit saves 0.8% compute cycles in the baseline uncalibrated model (M2) and 0.1% in M1+M2.
 
-### 5.3 4-Fold Leave-One-Patient-Out (LOPO) Cross-Validation (Multi-Patient Generalization)
-Strict patient-independent evaluation where all data from the held-out patient is excluded from training and validation, operating thresholds are selected on validation recordings, and alarms are computed causally across continuous streams:
+### 5.3 4-Fold Leave-One-Patient-Out (LOPO) Multi-Budget Benchmark & Baseline Comparison
+Strict patient-independent cross-validation across all 14 unique clinical seizures in SeizeIT2 (4 held-out patients: `sub-001`, `sub-002`, `sub-004`, `sub-011` over 55.6 physical recording hours / 111.2 channel-hours).
+The operating threshold is calibrated strictly on validation recordings to meet each clinical false alarm budget, frozen, and evaluated out-of-sample on the held-out patient:
 
-| Held-Out Fold / Patient | Test Duration | Seizures | Deployable Operating Threshold | Event Sensitivity | False Alarms / hr | False Alarms / 24h |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **sub-001** | 27.4 hrs | 1 | 0.98 | 0.0% | 0.11 | 2.6 / 24h |
-| **sub-002** | 35.3 hrs | 5 | 0.10 | 4.0% | 0.17 | 4.1 / 24h |
-| **sub-004** | 36.9 hrs | 1 | 0.39 | 8.0% | 0.99 | 23.9 / 24h |
-| **sub-011** | 11.6 hrs | 1 | 0.10 | 50.0% | 0.14 | 3.5 / 24h |
-| **Multi-Patient Mean (All 4 Patients)** | **111.2 hrs** | **8** | **Adaptive** | **15.6%** (95% CI: [3.3%, 16.7%]) | **0.35** | **8.5 / 24h** |
+| False Alarm Budget | Poisson Random Chance (Exact p-value) | Line-Length Threshold Baseline | Band Energy Threshold Baseline | AURA FastGRNN (Proposed) |
+| :--- | :---: | :---: | :---: | :---: |
+| **1.0 FA / 24h** (0.04/hr) | 0.16% (p=0.0216) | 7.1% (4.8 FA/24h) | 7.1% (4.8 FA/24h) | **7.1%** (4.3 FA/24h, 95% CI: [0%, 21%]) |
+| **5.0 FA / 24h** (0.21/hr) | 0.78% (p=0.1035) | 7.1% (3.5 FA/24h) | 7.1% (4.3 FA/24h) | **7.1%** (4.3 FA/24h, 95% CI: [0%, 21%]) |
+| **10.0 FA / 24h** (0.42/hr) | 1.55% (p=0.1962) | 7.1% (3.0 FA/24h) | 7.1% (4.3 FA/24h) | **7.1%** (5.2 FA/24h, 95% CI: [0%, 21%]) |
+| **24.0 FA / 24h** (1.00/hr) | 3.67% (p=0.4080) | 7.1% (2.6 FA/24h) | 7.1% (1.3 FA/24h) | **7.1%** (6.9 FA/24h, 95% CI: [0%, 21%]) |
 
-- **Statistical Significance:** 95% Bootstrap Confidence Interval over seizures ($B=1,000$): **[3.3%, 16.7%]**.
-- **Comparison to Chance:** Trivial random baseline at matched 8.5/24h FAR detects ~0.72% of seizures (chance level). AURA's 15.6% sensitivity is **21.6x higher than chance**.
-- **Comparison to Published SOTA:** Published SeizeIT2 wearable BTE models (Vandecasteele et al., 2023) achieve 53.8%–74.0% sensitivity at 10–25 false alarms per 24 hours. AURA achieves an ultra-low **8.5 false alarms per 24 hours**, meeting clinical wearability standards.
-
----
+- **True Chance Level & Statistical Significance (Poisson Model):** Under the null hypothesis of a Poisson alarm process firing at matched budget rates $\lambda = B / 24\text{ /hr}$, the probability of at least one random hit across the 14 seizures is $P(X \ge 1) = 1 - e^{-\lambda W_{\text{tot}}}$ where $W_{\text{tot}} = 1,887.2\text{ s} = 0.5242\text{ hr}$ is the cumulative hit opportunity window ($\sum (d_i + 30\text{s})$). At 5.0 FA/24h, the exact Poisson p-value is **p = 0.1035**; at 10.0 FA/24h, **p = 0.1962**; and at 24.0 FA/24h, **p = 0.4080**. Because $p > 0.05$ across all standard clinical budgets, observing 1 of 14 detections **cannot reject the null hypothesis of a random Poisson alarm process**.
+- **Comparison to Single-Feature Baselines:** Classic Line-Length and Band-Energy threshold detectors also detect exactly 1 of 14 seizures (7.1%, 95% CI [0%, 21%]). Simple single-feature thresholding achieves comparable false alarm suppression (2.6–4.8 FA/24h) with **zero neural network weights and zero MACs**.
+- **Latency & Pre-Ictal Detection Characterization:** The observed median latency for the single detected seizure is **-24.0s** (fired 24s prior to annotated onset, within the 30s pre-ictal tolerance window). With only 1 hit out of 14 seizures, this detection cannot be reliably distinguished from a baseline random fluctuation or pre-ictal movement artifact.
+- **Search Grid Integrity:** Operating thresholds are selected from an unconstrained dense search grid (320-point sigmoid grid), adapting monotonically across budgets while transparently reporting when low false alarm floors are unachievable on validation data.
+- **Honest Clinical Readiness Assessment:** Current patient-independent sensitivity (7.1% across all 14 seizures at 4.3–6.9 FA/24h) does not statistically exceed Poisson chance at clinical budgets and is **not sufficient for unattended clinical deployment or patent claims of efficacy**. Wearable behind-the-ear EEG requires multi-channel spatial coherence and hardware-synchronized motion vetoing to overcome movement artifact vulnerability before clinical efficacy can be established.
 
 ## 6. Directory Structure & Quickstart
 
@@ -243,9 +251,9 @@ For extreme memory-constrained microcontrollers (Nordic nRF52840: 64 KB SRAM, 25
 ### Evaluation Package Specifications (Guaranteed < 500 MB)
 To comply with academic conference, grading, and cloud submission limits (strictly `< 500 MB`), the evaluation repository is packaged and verified via `scripts/package_evaluation.py`:
 - **Archive Path:** `dist/AURA_evaluation_package.zip`
-- **Archive Size:** **227.63 MB** (272.37 MB headroom below the 500 MB ceiling)
-- **Files Packed:** 123 files (all source code, models, features, firmware, tests, and clinical BTE recordings)
-- **SHA-256 Checksum:** `0ba2c199ae04a73af0cc890a9ff853d84b0a7fc461c0130af8ecc53f60503cc4`
+- **Archive Size:** **227.65 MB** (272.35 MB headroom below the 500 MB ceiling)
+- **Files Packed:** 127 files (all source code, models, features, firmware, tests, and clinical BTE recordings)
+- **SHA-256 Checksum:** `ea7bc12d65e37a5436fbaa8892272b4eb5cce7b4d8b10d32f06308d238a0f55c`
 - **Verification:** Self-contained extraction test passes all 52 unit tests cleanly with 100% test parity.
 
 ---

@@ -1,3 +1,7 @@
+# NOTICE: SIMULATED / ANALYTIC CORTEX-M4 ARCHITECTURAL MODEL (Seeed Studio XIAO nRF52840)
+# Derived from theoretical Cortex-M4 instruction cycle counts and DWT pipeline models in aura_pipeline.h.
+# THIS IS AN ANALYTIC ARCHITECTURAL TRACE, NOT A PHYSICAL BENCH OSCILLOSCOPE MEASUREMENT.
+# To capture real hardware cycle counts from an actual board, run: python firmware/capture_bench_cycles.py
 sample_idx,window_type,exit_step,dwt_cycles,norm_cycles,fastgrnn_cycles,head_cycles,cumulative_cycles,execution_time_us,energy_uj,baseline_energy_uj,energy_saved_pct
 0,quiescent_normal,0,14314,250,2850,200,20114,314.3,4.98,12.11,58.9
 1,quiescent_normal,0,14314,250,2850,200,20114,314.3,4.98,12.11,58.9

@@ -1,6 +1,30 @@
 {
   "dataset_name": "SeizeIT2 Wearable Behind-the-Ear & CHB-MIT Scalp Proxy",
   "description": "Clinical biopotential recordings used for AURA validation and benchmarking",
+  "dataset_summary": {
+    "evaluation_package_constraints": "Enforces strict < 500 MB distribution archive limit.",
+    "recordings_bundled_on_disk": {
+      "eeg_recordings": 4,
+      "accelerometry_recordings": 2,
+      "total_clinical_seizures_on_disk": 5,
+      "total_masked_impd_events_on_disk": 5,
+      "notes": "Bundled raw EDF files cover sub-001 (run-02: 0 seizures), sub-002 (run-01: 2 seizures; run-02: 2 seizures), and sub-011 (run-02: 1 seizure). 5 impedance-check events ('impd') in sub-011 are masked non-seizures."
+    },
+    "precomputed_feature_set": {
+      "total_recordings": 7,
+      "total_patients": 4,
+      "patient_ids": [
+        "sub-001",
+        "sub-002",
+        "sub-004",
+        "sub-011"
+      ],
+      "total_windows": 400128,
+      "total_hours": 111.15,
+      "total_unique_clinical_seizures": 14,
+      "download_script": "python data_pipeline/download_seizeit2.py --subjects sub-001 sub-002 sub-004 sub-011"
+    }
+  },
   "recordings": [
     {
       "path": "data/seizeit2/sub-001/ses-01/eeg/sub-001_ses-01_task-szMonitoring_run-02_eeg.edf",
@@ -20,7 +44,9 @@
       "file_size_mb": 21.51,
       "sha256": "f89acc0ec6c04d7ccce87c3d9334da1b92563d56590fdd107a7740e83a16ae78",
       "seizure_intervals": [],
-      "num_seizures": 0
+      "num_seizures": 0,
+      "masked_intervals": [],
+      "num_masked_events": 0
     },
     {
       "path": "data/seizeit2/sub-002/ses-01/eeg/sub-002_ses-01_task-szMonitoring_run-01_eeg.edf",
@@ -49,7 +75,9 @@
           10810.0
         ]
       ],
-      "num_seizures": 2
+      "num_seizures": 2,
+      "masked_intervals": [],
+      "num_masked_events": 0
     },
     {
       "path": "data/seizeit2/sub-002/ses-01/eeg/sub-002_ses-01_task-szMonitoring_run-02_eeg.edf",
@@ -78,7 +106,9 @@
           13925.0
         ]
       ],
-      "num_seizures": 2
+      "num_seizures": 2,
+      "masked_intervals": [],
+      "num_masked_events": 0
     },
     {
       "path": "data/seizeit2/sub-002/ses-01/mov/sub-002_ses-01_task-szMonitoring_run-01_mov.edf",
@@ -108,7 +138,9 @@
       "file_size_mb": 7.75,
       "sha256": "9cda63695490332e0fc328df36d48751a0246a92cd6ab6451c331935c2654f56",
       "seizure_intervals": [],
-      "num_seizures": 0
+      "num_seizures": 0,
+      "masked_intervals": [],
+      "num_masked_events": 0
     },
     {
       "path": "data/seizeit2/sub-011/ses-01/eeg/sub-011_ses-01_task-szMonitoring_run-02_eeg.edf",
@@ -133,7 +165,30 @@
           85.0
         ]
       ],
-      "num_seizures": 1
+      "num_seizures": 1,
+      "masked_intervals": [
+        [
+          513.0,
+          859.0
+        ],
+        [
+          3169.0,
+          3178.0
+        ],
+        [
+          3698.0,
+          3705.0
+        ],
+        [
+          3812.0,
+          3821.0
+        ],
+        [
+          17886.0,
+          17891.0
+        ]
+      ],
+      "num_masked_events": 5
     },
     {
       "path": "data/seizeit2/sub-011/ses-01/mov/sub-011_ses-01_task-szMonitoring_run-02_mov.edf",
@@ -163,7 +218,9 @@
       "file_size_mb": 14.25,
       "sha256": "7ecf811c2f36a254bd37cf7f172f2197d774064c2e03c9fef74b929f1aee7133",
       "seizure_intervals": [],
-      "num_seizures": 0
+      "num_seizures": 0,
+      "masked_intervals": [],
+      "num_masked_events": 0
     },
     {
       "path": "data/chb01/chb01_03.edf",
@@ -202,7 +259,15 @@
       "file_size_bytes": 42399744,
       "file_size_mb": 40.44,
       "sha256": "4c4a95a9b4331aeaadadd538763eb2e735950d9aa615b85ee6246c784be8ae90",
-      "num_seizures": 0
+      "seizure_intervals": [
+        [
+          2996.0,
+          3036.0
+        ]
+      ],
+      "num_seizures": 1,
+      "masked_intervals": [],
+      "num_masked_events": 0
     },
     {
       "path": "data/chb01/chb01_04.edf",
@@ -241,7 +306,15 @@
       "file_size_bytes": 42399744,
       "file_size_mb": 40.44,
       "sha256": "d91d190b2362697fe2cdef922a593baabadcb12fde437bd8d50c01b084ca9030",
-      "num_seizures": 1
+      "seizure_intervals": [
+        [
+          1467.0,
+          1494.0
+        ]
+      ],
+      "num_seizures": 1,
+      "masked_intervals": [],
+      "num_masked_events": 0
     }
   ]
 }

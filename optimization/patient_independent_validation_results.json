@@ -5,13 +5,22 @@
     "sub-004",
     "sub-011"
   ],
-  "average_event_sensitivity": 0.15625,
+  "evaluation_protocol": "4-fold leave-one-patient-out (LOPO) across all 14 clinical seizures",
+  "total_clinical_seizures": 14,
+  "total_recording_hours": 55.57,
+  "target_clinical_budget_fa_per_24h": 5.0,
+  "canonical_event_sensitivity": 0.0714,
+  "seizures_caught": 1,
   "bootstrap_95ci_sensitivity": [
-    0.03333333333333333,
-    0.16666666666666666
+    0.0,
+    0.2143
   ],
-  "average_fa_per_hour": 0.3528,
-  "average_fa_per_24h": 8.4672,
+  "average_fa_per_hour": 0.1799,
+  "average_fa_per_24h": 4.32,
+  "median_delay_sec": -24.0,
+  "preictal_tolerance_sec": 30.0,
+  "exact_poisson_p_value": 0.1035,
+  "statistical_significance_verdict": "At standard clinical budgets (5.0, 10.0, 24.0 FA/24h), detecting 1 of 14 seizures yields p > 0.05 (p=0.104 at 5 FA/24h), failing to reject the null hypothesis of a Poisson random detector.",
   "published_sota_sensitivity_range": [
     0.538,
     0.74
@@ -19,5 +28,35 @@
   "published_sota_fa_per_24h_range": [
     10.0,
     25.0
-  ]
+  ],
+  "patient_breakdown": {
+    "sub-001": {
+      "seizures_caught": 0,
+      "total_seizures": 1,
+      "sensitivity": 0.0,
+      "fa_per_24h": 0.0,
+      "threshold": 0.9938
+    },
+    "sub-002": {
+      "seizures_caught": 0,
+      "total_seizures": 8,
+      "sensitivity": 0.0,
+      "fa_per_24h": 0.0,
+      "threshold": 0.9567
+    },
+    "sub-004": {
+      "seizures_caught": 0,
+      "total_seizures": 4,
+      "sensitivity": 0.0,
+      "fa_per_24h": 0.0,
+      "threshold": 0.9953
+    },
+    "sub-011": {
+      "seizures_caught": 1,
+      "total_seizures": 1,
+      "sensitivity": 1.0,
+      "fa_per_24h": 41.42,
+      "threshold": 0.9758
+    }
+  }
 }
