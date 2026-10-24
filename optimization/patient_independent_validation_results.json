@@ -1,0 +1,23 @@
+{
+  "patients_evaluated": [
+    "sub-001",
+    "sub-002",
+    "sub-004",
+    "sub-011"
+  ],
+  "average_event_sensitivity": 0.15625,
+  "bootstrap_95ci_sensitivity": [
+    0.03333333333333333,
+    0.16666666666666666
+  ],
+  "average_fa_per_hour": 0.3528,
+  "average_fa_per_24h": 8.4672,
+  "published_sota_sensitivity_range": [
+    0.538,
+    0.74
+  ],
+  "published_sota_fa_per_24h_range": [
+    10.0,
+    25.0
+  ]
+}

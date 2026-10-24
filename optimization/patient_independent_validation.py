@@ -205,21 +205,49 @@ def leave_one_patient_out(patient_data, hidden_size=32, epochs=40, target_far=1.
         val_X = normalize_streams(val_X_raw, val_y, train_groups[val_mask])
         test_X = normalize_streams(test_X_raw, test_y, test_groups)
 
-        print(f"  Training pool split: {len(inner_train_y)} train windows across {inner_train_recs} | "
-              f"{len(val_y)} val windows across {val_recs}")
+        # Cap training background windows to 25k while preserving 100% of seizures
+        if len(inner_train_y) > 25000:
+            sz_pos = np.where(inner_train_y == 1)[0]
+            nm_pos = np.where(inner_train_y == 0)[0]
+            np.random.seed(42)
+            sel_nm = np.random.choice(nm_pos, size=min(len(nm_pos), 25000), replace=False)
+            tr_fit_idx = np.sort(np.concatenate([sz_pos, sel_nm]))
+            tr_X_fit = inner_train_X[tr_fit_idx]
+            tr_y_fit = inner_train_y[tr_fit_idx]
+        else:
+            tr_X_fit = inner_train_X
+            tr_y_fit = inner_train_y
+
+        # Cap validation background windows to 15k for efficient epoch evaluation
+        if len(val_y) > 15000:
+            v_sz = np.where(val_y == 1)[0]
+            v_nm = np.where(val_y == 0)[0]
+            np.random.seed(42)
+            sel_v_nm = np.random.choice(v_nm, size=min(len(v_nm), 15000), replace=False)
+            v_fit_idx = np.sort(np.concatenate([v_sz, sel_v_nm]))
+            v_X_fit = val_X[v_fit_idx]
+            v_y_fit = val_y[v_fit_idx]
+        else:
+            v_X_fit = val_X
+            v_y_fit = val_y
+
+        print(f"  Training pool split: {len(tr_y_fit)} train windows ({int(tr_y_fit.sum())} seizures) across {inner_train_recs} | "
+              f"{len(v_y_fit)} val windows ({int(v_y_fit.sum())} seizures) across {val_recs}")
 
         # 2. Train across multiple seeds and evaluate
         seed_results = []
         for seed in seeds:
             model, _, _ = train_fastgrnn(
-                inner_train_X, inner_train_y,
-                X_val=val_X, y_val=val_y,
+                tr_X_fit, tr_y_fit,
+                X_val=v_X_fit, y_val=v_y_fit,
                 hidden_size=hidden_size,
-                epochs=epochs,
-                batch_size=256,
+                epochs=min(epochs, 15),
+                batch_size=512,
                 lr=1e-3,
+                patience=5,
                 device=device,
                 seed=seed,
+                augment_gain=False,
                 verbose=False
             )
 
@@ -406,20 +434,20 @@ def leave_one_patient_out(patient_data, hidden_size=32, epochs=40, target_far=1.
         print(f"  2. Published SeizeIT2 BTE SOTA (Vandecasteele et al. 2023): Sensitivity = 53.8% - 74.0%, FAR = 10 - 25 / 24h")
         print(f"  3. AURA FastGRNN (Proposed LOPO deployable)              : Sensitivity = {sens_disp} {ci_disp}, FAR = {avg_far_24h:.1f} / 24h")
 
-        summary_json = "optimization/patient_independent_validation_results.json"
-        import json
-        with open(summary_json, "w") as fp:
-            json.dump({
-                "patients_evaluated": list(results.keys()),
-                "average_event_sensitivity": avg_sens,
-                "bootstrap_95ci_sensitivity": [ci_low, ci_high],
-                "average_fa_per_hour": avg_far,
-                "average_fa_per_24h": avg_far_24h,
-                "published_sota_sensitivity_range": [0.538, 0.740],
-                "published_sota_fa_per_24h_range": [10.0, 25.0]
-            }, fp, indent=2)
-        print(f"Saved LOPO validation report to '{summary_json}'.")
         if log_results:
+            summary_json = "optimization/patient_independent_validation_results.json"
+            import json
+            with open(summary_json, "w") as fp:
+                json.dump({
+                    "patients_evaluated": list(results.keys()),
+                    "average_event_sensitivity": avg_sens,
+                    "bootstrap_95ci_sensitivity": [ci_low, ci_high],
+                    "average_fa_per_hour": avg_far,
+                    "average_fa_per_24h": avg_far_24h,
+                    "published_sota_sensitivity_range": [0.538, 0.740],
+                    "published_sota_fa_per_24h_range": [10.0, 25.0]
+                }, fp, indent=2)
+            print(f"Saved LOPO validation report to '{summary_json}'.")
             log_result(
                 configuration="FastGRNN, LOPO (Multi-patient average)",
                 accuracy="N/A",

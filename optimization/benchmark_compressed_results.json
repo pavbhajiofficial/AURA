@@ -21,30 +21,30 @@
       "flash_storage_fp32_kb": 12.046875,
       "flash_storage_int8_kb": 3.01171875,
       "sram_working_kb": 0.203125,
-      "auroc": 0.8484739363603166,
-      "auprc": 0.04593957621955047,
-      "sensitivity": 0.5601851851851852,
-      "fp_rate": 0.08946507237256136
+      "auroc": 0.674625264520587,
+      "auprc": 0.006576487775803809,
+      "sensitivity": 0.2439824945295405,
+      "fp_rate": 0.14439050654346824
     },
     "Low-Rank FastGRNN (SVD r=8)": {
       "total_params": 1548,
       "flash_storage_fp32_kb": 6.046875,
       "flash_storage_int8_kb": 1.51171875,
       "sram_working_kb": 0.234375,
-      "auroc": 0.7801716129019727,
-      "auprc": 0.0245703103130002,
-      "sensitivity": 0.3541666666666667,
-      "fp_rate": 0.08447241451646738,
+      "auroc": 0.5923325875396563,
+      "auprc": 0.005650507240236047,
+      "sensitivity": 0.16083150984682712,
+      "fp_rate": 0.10422655076289805,
       "parameter_reduction_pct": 49.80544747081712
     },
     "Fixed-Point Q15 LUT Emulation": {
       "lut_table_size": 256,
       "lut_storage_bytes": 1024,
       "transcendental_calls": 0,
-      "auroc": 0.8371828715365239,
-      "auprc": 0.05166376193342198,
-      "sensitivity": 0.68,
-      "fp_rate": 0.1533501259445844
+      "auroc": 0.6238597717440193,
+      "auprc": 0.004621440504470749,
+      "sensitivity": 0.2903225806451613,
+      "fp_rate": 0.17734978433142742
     }
   }
 }

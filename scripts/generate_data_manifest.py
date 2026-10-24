@@ -51,9 +51,10 @@ def main():
         try:
             r = SimpleEDFReader(edf)
             chs = r.ch_names
-            fs = r.get_sampling_rate()
-            dur = r.get_duration_seconds()
+            fs = float(r.get_sampling_rate())
+            dur = float(r.num_records * r.record_duration)
         except Exception as e:
+            print(f"Error reading {edf}: {e}")
             chs, fs, dur = [], 0.0, 0.0
 
         sha256 = compute_sha256(edf)
@@ -82,9 +83,10 @@ def main():
         try:
             r = SimpleEDFReader(edf)
             chs = r.ch_names
-            fs = r.get_sampling_rate()
-            dur = r.get_duration_seconds()
-        except Exception:
+            fs = float(r.get_sampling_rate())
+            dur = float(r.num_records * r.record_duration)
+        except Exception as e:
+            print(f"Error reading {edf}: {e}")
             chs, fs, dur = [], 0.0, 0.0
 
         sha256 = compute_sha256(edf)
