@@ -698,7 +698,7 @@ To comply with academic conference, grading, and cloud submission limits (strict
    - **Archive Path:** `AURA_condensed_evaluation.zip` (located directly in project directory)
    - **Archive Size:** **195.25 MB** (304.75 MB headroom below the 500 MB ceiling)
    - **Files Packed:** 178 files (contains all compressed & full-rank model weights, all firmware, all 80 unit tests, golden vectors, feature arrays, and clinical SeizeIT2 wearable BTE recordings; omits quarantined non-wearable scalp proxy data)
-   - **SHA-256 Checksum:** `e92c2b8632f5c4d16aca641e7a8349d29d7bedddb508adc02e325482ee8aaa16` (recorded in `AURA_condensed_evaluation.zip.sha256`)
+   - **SHA-256 Checksum:** `d32adf5f6e3219d7e39be75de60f9f07790950f909888068d6e508e46bee6c62` (recorded in `AURA_condensed_evaluation.zip.sha256`)
    - **Verification:** Built via `python scripts/package_condensed_evaluation.py` and validated with 100% test pass rate (80 of 80 tests).
 
 2. **Complete Evaluation Package:**

@@ -1,0 +1,159 @@
+{
+  "e0_baseline": {
+    "sensitivity": 64.28571428571429,
+    "caught_count": 9,
+    "total_seizures": 14,
+    "fa_24h": 24.07559450058965,
+    "ci_95": [
+      20.0,
+      88.9
+    ]
+  },
+  "e1_neural_model": {
+    "mean_sensitivity": 0.0,
+    "std_sensitivity": 0.0,
+    "mean_fa_24h": 0.0,
+    "std_fa_24h": 0.0,
+    "caught_count": 0,
+    "total_seizures": 14,
+    "ci_95": [
+      0.0,
+      0.0
+    ]
+  },
+  "semiology_breakdown": {
+    "counts": {
+      "motor": 8,
+      "non_motor": 5,
+      "impaired": 1
+    },
+    "e0_hits": {
+      "motor": 8,
+      "non_motor": 1,
+      "impaired": 0
+    },
+    "e1_hits": {
+      "motor": 0,
+      "non_motor": 0,
+      "impaired": 0
+    },
+    "seizure_details": [
+      {
+        "seizure_id": "sub-001_ses-01_task-szMonitoring_run-07_eeg_sz1",
+        "patient": "sub-001",
+        "semiology": "sz_foc_ia_m_tonic",
+        "category": "motor",
+        "e0_caught": true,
+        "e1_caught": false
+      },
+      {
+        "seizure_id": "sub-002_ses-01_task-szMonitoring_run-01_eeg_sz1",
+        "patient": "sub-002",
+        "semiology": "sz_foc_a_nm",
+        "category": "non_motor",
+        "e0_caught": false,
+        "e1_caught": false
+      },
+      {
+        "seizure_id": "sub-002_ses-01_task-szMonitoring_run-01_eeg_sz2",
+        "patient": "sub-002",
+        "semiology": "sz_foc_ia_m_hyperkinetic",
+        "category": "motor",
+        "e0_caught": true,
+        "e1_caught": false
+      },
+      {
+        "seizure_id": "sub-002_ses-01_task-szMonitoring_run-02_eeg_sz1",
+        "patient": "sub-002",
+        "semiology": "sz_foc_a_m_hyperkinetic",
+        "category": "motor",
+        "e0_caught": true,
+        "e1_caught": false
+      },
+      {
+        "seizure_id": "sub-002_ses-01_task-szMonitoring_run-02_eeg_sz2",
+        "patient": "sub-002",
+        "semiology": "sz_foc_ia_m_hyperkinetic",
+        "category": "motor",
+        "e0_caught": true,
+        "e1_caught": false
+      },
+      {
+        "seizure_id": "sub-002_ses-01_task-szMonitoring_run-09_eeg_sz1",
+        "patient": "sub-002",
+        "semiology": "sz_foc_ia_m_hyperkinetic",
+        "category": "motor",
+        "e0_caught": true,
+        "e1_caught": false
+      },
+      {
+        "seizure_id": "sub-002_ses-01_task-szMonitoring_run-09_eeg_sz2",
+        "patient": "sub-002",
+        "semiology": "sz_foc_ia_m_hyperkinetic",
+        "category": "motor",
+        "e0_caught": true,
+        "e1_caught": false
+      },
+      {
+        "seizure_id": "sub-002_ses-01_task-szMonitoring_run-09_eeg_sz3",
+        "patient": "sub-002",
+        "semiology": "sz_foc_ia_m_hyperkinetic",
+        "category": "motor",
+        "e0_caught": true,
+        "e1_caught": false
+      },
+      {
+        "seizure_id": "sub-002_ses-01_task-szMonitoring_run-09_eeg_sz4",
+        "patient": "sub-002",
+        "semiology": "sz_foc_ia_m_hyperkinetic",
+        "category": "motor",
+        "e0_caught": true,
+        "e1_caught": false
+      },
+      {
+        "seizure_id": "sub-004_ses-01_task-szMonitoring_run-01_eeg_sz1",
+        "patient": "sub-004",
+        "semiology": "sz_foc_a_nm",
+        "category": "non_motor",
+        "e0_caught": false,
+        "e1_caught": false
+      },
+      {
+        "seizure_id": "sub-004_ses-01_task-szMonitoring_run-01_eeg_sz2",
+        "patient": "sub-004",
+        "semiology": "sz_foc_a_nm",
+        "category": "non_motor",
+        "e0_caught": true,
+        "e1_caught": false
+      },
+      {
+        "seizure_id": "sub-004_ses-01_task-szMonitoring_run-01_eeg_sz3",
+        "patient": "sub-004",
+        "semiology": "sz_foc_a_nm_behavior",
+        "category": "non_motor",
+        "e0_caught": false,
+        "e1_caught": false
+      },
+      {
+        "seizure_id": "sub-004_ses-01_task-szMonitoring_run-01_eeg_sz4",
+        "patient": "sub-004",
+        "semiology": "sz_foc_a_nm_behavior",
+        "category": "non_motor",
+        "e0_caught": false,
+        "e1_caught": false
+      },
+      {
+        "seizure_id": "sub-011_ses-01_task-szMonitoring_run-02_eeg_sz1",
+        "patient": "sub-011",
+        "semiology": "sz_foc_ia",
+        "category": "impaired",
+        "e0_caught": false,
+        "e1_caught": false
+      }
+    ]
+  },
+  "decision_rule_verdict": {
+    "e1_beats_e0": false,
+    "recommendation": "Ship Calibrated Line-Length + Governor; drop neural network"
+  }
+}

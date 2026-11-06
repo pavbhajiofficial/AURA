@@ -5,22 +5,28 @@ Temporal Recurrent Architecture for Continuous Ambulatory Seizure Detection.
 
 Key Architectural Principles:
   1. Temporal Recurrence across Streaming Windows (NOT across wavelet bands):
-     Processes sequences of consecutive 4.0s windows (stride 1.0s, T = 16-32 windows),
-     carrying hidden state across 30-60 seconds of streaming EEG. Seizures evolve
+     Processes sequences of consecutive 4.0s windows (stride 1.0s, T = 16-64 windows),
+     carrying hidden state across 30-128 seconds of streaming EEG. Seizures evolve
      over tens of seconds; the recurrent state explicitly models temporal evolution.
-  2. Tiny 1D-CNN + Stateful GRU / FastGRNN (5k - 8k parameters):
-     - 1D causal temporal convolution extracts multi-window gradient and rhythmic burst dynamics.
-     - Recurrent cell (stateful GRU or FastGRNN) tracks continuous ictal progression.
+  2. Dilated Causal 1D-CNN + Stateful GRU (~14k parameters):
+     - 3-layer causal temporal convolution with dilations [1, 2, 4] and kernel size 3
+       providing a 15-second receptive field.
+     - 32-unit stateful GRU cell tracking continuous multi-minute ictal progression.
      - Single-step streaming inference method for nRF52840 / Cortex-M4F edge firmware.
   3. 3-Class Artifact Modeling:
      Class 0: Normal Ambulatory Background
      Class 1: High-Frequency Artifact (Chewing, Mastication, EMG, Walking)
      Class 2: Clinical Seizure (Ictal Discharge)
-  4. Focal Loss & Boundary Margin Masking:
-     - Focal loss (gamma=2.0) tackles extreme 0.4% stream class imbalance without
-       distorting the natural stream prior.
-     - Boundary masking ignores ambiguous transition margins (+-15s to 30s around onsets).
-  5. Post-Hoc Probability Calibration:
+  4. Logit Adjustment for Stream Class Imbalance:
+     - Logit adjustment (Menon et al., ICML 2020) shifts seizure logits by
+       log(pi_s / (1 - pi_s)) - log(pi_t / (1 - pi_t)), correcting from training
+       prior pi_t to true ambulatory prevalence pi_s (~0.004) without negative discarding.
+  5. Soft Label Transition Ramp & Boundary Margin Masking:
+     - Linear probability ramp over the initial 15s of seizure onset accounts for
+       clinical annotation jitter (3 - 130s).
+     - Margin masking (+-30s around seizure onset/offset) prevents ambiguous transitions
+       from corrupting loss gradients.
+  6. Post-Hoc Probability Calibration:
      Temperature scaling to output well-calibrated posterior probabilities.
 """
 
@@ -39,7 +45,7 @@ class FocalLoss(nn.Module):
 
     def __init__(self, alpha=None, gamma=2.0, reduction="mean", ignore_index=-100):
         super().__init__()
-        self.alpha = alpha  # Tensor of shape (num_classes,) or float
+        self.alpha = alpha
         self.gamma = float(gamma)
         self.reduction = reduction
         self.ignore_index = ignore_index
@@ -82,12 +88,41 @@ class FocalLoss(nn.Module):
         return loss
 
 
+class CausalDilatedConvLayer(nn.Module):
+    """
+    Single 1D Causal Convolution with Left-Only Padding to prevent future peeking.
+    """
+
+    def __init__(self, in_channels, out_channels, kernel_size=3, dilation=1, dropout=0.10):
+        super().__init__()
+        self.kernel_size = kernel_size
+        self.dilation = dilation
+        self.pad_left = (kernel_size - 1) * dilation
+        self.conv = nn.Conv1d(
+            in_channels=in_channels,
+            out_channels=out_channels,
+            kernel_size=kernel_size,
+            dilation=dilation
+        )
+        self.act = nn.ReLU()
+        self.dropout = nn.Dropout(dropout)
+
+    def forward(self, x):
+        """x: (B, C, T)"""
+        x_pad = F.pad(x, (self.pad_left, 0))
+        out = self.conv(x_pad)
+        out = out[:, :, :x.shape[-1]]
+        return self.dropout(self.act(out))
+
+
 class TemporalCNNGRU(nn.Module):
     """
-    Tiny 1D-CNN + Stateful GRU for Streaming Seizure Monitoring:
-    Parameters: ~5,000 to 8,000 weights (fits within <32 KB Cortex-M4 flash, <4 KB SRAM).
-    Cycle cost: ~490k cycles/s (0.76% CPU duty cycle @ 64 MHz = ~120 uW active power),
-    readily affordable within the 1,140 uW AD8232 power envelope.
+    Causal Temporal CNN + Stateful GRU for Streaming Wearable Seizure Monitoring.
+    Supports:
+      - Default mode (dilations=None): Single causal conv layer (~3.8k params).
+      - Dilated stack mode (dilations=[1, 2, 4], conv_channels=24, hidden_size=32):
+        3 dilated causal conv layers (RF = 15s) + GRU-32 = 14,379 parameters.
+        ~14k MACs per second (<0.05% CPU duty cycle @ 64 MHz on Cortex-M4F).
     """
 
     def __init__(
@@ -97,6 +132,7 @@ class TemporalCNNGRU(nn.Module):
         hidden_size=24,
         num_classes=3,
         kernel_size=3,
+        dilations=None,
         dropout=0.10
     ):
         super().__init__()
@@ -105,17 +141,26 @@ class TemporalCNNGRU(nn.Module):
         self.hidden_size = hidden_size
         self.num_classes = num_classes
         self.kernel_size = kernel_size
+        self.dilations = list(dilations) if dilations is not None else [1]
 
-        # Causal 1D Convolution over consecutive time windows
-        # Padding = kernel_size - 1 ensures causality (no future peeking)
-        self.causal_conv = nn.Conv1d(
-            in_channels=in_features,
-            out_channels=conv_channels,
-            kernel_size=kernel_size,
-            padding=kernel_size - 1
-        )
-        self.conv_act = nn.ReLU()
-        self.conv_dropout = nn.Dropout(dropout)
+        # Calculate receptive field of causal conv stack
+        self.receptive_field = 1 + sum((kernel_size - 1) * d for d in self.dilations)
+
+        # Causal Conv Stack
+        layers = []
+        cur_in = in_features
+        for d in self.dilations:
+            layers.append(
+                CausalDilatedConvLayer(
+                    in_channels=cur_in,
+                    out_channels=conv_channels,
+                    kernel_size=kernel_size,
+                    dilation=d,
+                    dropout=dropout
+                )
+            )
+            cur_in = conv_channels
+        self.conv_stack = nn.ModuleList(layers)
 
         # Stateful GRU cell
         self.gru = nn.GRU(
@@ -136,14 +181,12 @@ class TemporalCNNGRU(nn.Module):
         batch, seq_len, _ = x.shape
 
         # Conv1d expects (batch, in_features, seq_len)
-        x_conv = x.transpose(1, 2)
-        conv_out = self.causal_conv(x_conv)
-        # Trim causal padding to match input sequence length
-        conv_out = conv_out[:, :, :seq_len]
-        conv_out = self.conv_dropout(self.conv_act(conv_out))
+        h = x.transpose(1, 2)
+        for layer in self.conv_stack:
+            h = layer(h)
 
         # Transpose back for GRU: (batch, seq_len, conv_channels)
-        gru_in = conv_out.transpose(1, 2)
+        gru_in = h.transpose(1, 2)
 
         gru_out, h_n = self.gru(gru_in, h_0)
 
@@ -159,26 +202,25 @@ class TemporalCNNGRU(nn.Module):
         Streaming edge execution for real-time firmware execution (1 window at a time):
         Args:
             x_t: (1, in_features) current window feature vector
-            conv_buffer: list or deque of previous (kernel_size - 1) feature vectors
+            conv_buffer: list of previous feature vectors (max length = receptive_field)
             h_prev: (1, 1, hidden_size) previous GRU hidden state
         Returns:
             logits: (1, num_classes)
             h_next: updated hidden state
             conv_buffer: updated buffer
         """
-        # Maintain causal history window for convolution
         conv_buffer.append(x_t)
-        if len(conv_buffer) > self.kernel_size:
+        if len(conv_buffer) > self.receptive_field:
             conv_buffer.pop(0)
 
-        # Stack into tensor: (1, kernel_size, in_features)
-        buf_tensor = torch.stack(conv_buffer, dim=1)  # (1, K, in_features)
-        buf_in = buf_tensor.transpose(1, 2)            # (1, in_features, K)
+        # Stack into tensor: (1, in_features, cur_len)
+        buf_tensor = torch.stack(conv_buffer, dim=2)
 
         with torch.no_grad():
-            c_out = self.conv_act(self.causal_conv(buf_in))
-            # The latest causal sample corresponds to the last output step
-            feat_t = c_out[:, :, -1:].transpose(1, 2)  # (1, 1, conv_channels)
+            h = buf_tensor
+            for layer in self.conv_stack:
+                h = layer(h)
+            feat_t = h[:, :, -1:].transpose(1, 2)  # (1, 1, conv_channels)
             gru_out, h_next = self.gru(feat_t, h_prev)
             logits = self.fc(gru_out.squeeze(1))
 
@@ -194,15 +236,75 @@ def apply_boundary_masking(labels, timestamps, seizure_intervals, margin_sec=15.
     timestamps = np.asarray(timestamps, dtype=float)
 
     for onset, offset in seizure_intervals:
-        # Near onset transition [onset - margin, onset + margin]
         onset_mask = (timestamps >= onset - margin_sec) & (timestamps <= onset + margin_sec)
-        # Near offset transition [offset - margin, offset + margin]
         offset_mask = (timestamps >= offset - margin_sec) & (timestamps <= offset + margin_sec)
-
         trans_mask = onset_mask | offset_mask
         masked_labels[trans_mask] = ignore_index
 
     return masked_labels
+
+
+def apply_soft_labels_and_masking(
+    labels,
+    timestamps,
+    seizure_intervals,
+    ramp_sec=15.0,
+    margin_sec=30.0,
+    ignore_index=-100
+):
+    """
+    Applies:
+      1. Boundary margin masking: ignores [-margin_sec, 0] pre-onset and [0, +margin_sec] post-offset.
+      2. Soft label ramp: linearly ramps seizure target probability from 0.0 to 1.0
+         over the first ramp_sec (10-20s) following annotated onset, acknowledging clinical annotation jitter.
+    Returns:
+      soft_targets: (N, 3) float array of class target probabilities [background, artifact, seizure]
+      mask: (N,) boolean array where True indicates valid (unmasked) window
+    """
+    N = len(labels)
+    timestamps = np.asarray(timestamps, dtype=float)
+    soft_targets = np.zeros((N, 3), dtype=np.float32)
+    soft_targets[:, 0] = 1.0  # Default to 100% background
+    valid_mask = np.ones(N, dtype=bool)
+
+    for onset, offset in seizure_intervals:
+        # 1. Mask +- margin_sec around transition boundaries
+        pre_onset_mask = (timestamps >= onset - margin_sec) & (timestamps < onset)
+        post_offset_mask = (timestamps > offset) & (timestamps <= offset + margin_sec)
+        valid_mask[pre_onset_mask | post_offset_mask] = False
+
+        # 2. Inside seizure interval [onset, offset]
+        ictal_mask = (timestamps >= onset) & (timestamps <= offset)
+        for idx in np.where(ictal_mask)[0]:
+            t = timestamps[idx]
+            elapsed = t - onset
+            if elapsed < ramp_sec and ramp_sec > 0:
+                p_sz = float(np.clip(elapsed / ramp_sec, 0.05, 1.0))
+            else:
+                p_sz = 1.0
+            soft_targets[idx, 2] = p_sz
+            soft_targets[idx, 0] = 1.0 - p_sz
+            soft_targets[idx, 1] = 0.0
+
+    return soft_targets, valid_mask
+
+
+def apply_logit_adjustment(logits, pi_stream=0.004, pi_train=0.10, seizure_class_idx=2):
+    """
+    Post-hoc or inference-time logit adjustment (Menon et al., ICML 2020).
+    Adjusts the seizure logit by:
+      delta = log(pi_s / (1 - pi_s)) - log(pi_t / (1 - pi_t))
+    Corrects from training prior pi_t (e.g. 10%) down to true stream prevalence pi_s (~0.4%),
+    eliminating the need for artificial negative subsampling.
+    """
+    delta = float(np.log(pi_stream / (1.0 - pi_stream + 1e-12)) - np.log(pi_train / (1.0 - pi_train + 1e-12)))
+    adjusted = np.array(logits, copy=True)
+    if isinstance(adjusted, np.ndarray):
+        adjusted[..., seizure_class_idx] += delta
+    elif torch.is_tensor(adjusted):
+        adjusted = adjusted.clone()
+        adjusted[..., seizure_class_idx] += delta
+    return adjusted
 
 
 class TemperatureCalibrator(nn.Module):

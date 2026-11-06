@@ -101,7 +101,12 @@ CRITICAL_VERIFICATION_FILES = [
     "tests/golden_vectors_ad8232.json",
     "tests/test_c_firmware_harness.c",
     "tests/test_ad8232_firmware_parity.py",
-    "tests/test_compressed_fastgrnn.py"
+    "tests/test_compressed_fastgrnn.py",
+    "data_pipeline/bilateral_evolution_features.py",
+    "optimization/run_e0_e1_benchmark.py",
+    "optimization/e0_e1_benchmark_report.json",
+    "tests/test_dilated_model_and_72d_features.py",
+    "data_pipeline/features_out/seizeit2_72d_bilateral.npz"
 ]
 
 
