@@ -133,6 +133,84 @@ class CircadianBoundedCFARDetector:
         return is_alarm, float(self.theta)
 
 
+class TwoStateSleepWakeCFARDetector:
+    """
+    Two-State (Sleep/Wake) Clamped CFAR Detector.
+    Tracks state (WAKE vs SLEEP) using baseline line-length and optional motion.
+    During quiet sleep (suppressed EEG amplitude and lack of movement), threshold
+    decay is clamped to a strict wake-state quantile floor (theta_wake_floor).
+    This stops the nocturnal decay into the noise floor and prevents morning awakening
+    false alarm bursts.
+    """
+    def __init__(
+        self,
+        target_far_24h=24.0,
+        stride_sec=1.0,
+        eta_wake=0.008,
+        initial_theta=4.0,
+        wake_floor_ratio=0.90,
+        sleep_amplitude_ratio=0.55,
+        sleep_dwell_windows=300
+    ):
+        self.target_far_24h = target_far_24h
+        self.stride_sec = stride_sec
+        self.windows_per_24h = 86400.0 / stride_sec
+        self.alpha_event = float(target_far_24h / self.windows_per_24h)
+        self.alpha_window = float(np.sqrt(self.alpha_event))
+        self.eta_wake = eta_wake
+        self.initial_theta = initial_theta
+        self.theta = initial_theta
+        self.theta_wake_floor = initial_theta * wake_floor_ratio
+        self.theta_ceiling = initial_theta * 2.5
+        self.sleep_amplitude_ratio = sleep_amplitude_ratio
+        self.sleep_dwell_windows = sleep_dwell_windows
+
+        # State tracking
+        self.state = "WAKE"  # "WAKE" or "SLEEP"
+        self.quiescent_count = 0
+        self.running_baseline = 1.0
+        self.alpha_baseline = 0.002
+        self.persistence_count = 0
+        self.required_persistence = 2
+
+    def step(self, score, motion_mag=0.0, freeze_adaptation=False):
+        # Update running baseline of ambulatory amplitude
+        self.running_baseline = (1.0 - self.alpha_baseline) * self.running_baseline + self.alpha_baseline * score
+
+        # Detect quiescence: amplitude below sleep threshold and negligible motion
+        is_quiescent = (score < (self.running_baseline * self.sleep_amplitude_ratio)) and (motion_mag < 0.05)
+        if is_quiescent:
+            self.quiescent_count += 1
+            if self.quiescent_count >= self.sleep_dwell_windows:
+                self.state = "SLEEP"
+        else:
+            self.quiescent_count = 0
+            self.state = "WAKE"
+
+        is_suprathreshold = bool(score >= self.theta)
+        if is_suprathreshold:
+            self.persistence_count += 1
+        else:
+            self.persistence_count = 0
+
+        is_alarm = bool(self.persistence_count >= self.required_persistence)
+
+        if not freeze_adaptation and not is_alarm:
+            if self.state == "WAKE":
+                err = (1.0 - self.alpha_window) if is_suprathreshold else -self.alpha_window
+                self.theta = max(self.theta_wake_floor, min(self.theta_ceiling, float(self.theta + self.eta_wake * err)))
+            else:
+                # In SLEEP state: freeze downward decay or clamp strictly to wake floor
+                # If a large burst occurs during sleep, allow upward adaptation, but prevent downward decay
+                if is_suprathreshold:
+                    self.theta = min(self.theta_ceiling, float(self.theta + self.eta_wake * (1.0 - self.alpha_window)))
+                else:
+                    # Do not decay below wake floor
+                    self.theta = max(self.theta_wake_floor, self.theta)
+
+        return is_alarm, float(self.theta)
+
+
 def evaluate_stream_with_detector(detector_class, scores, intervals, total_duration_sec, target_far_24h, **kwargs):
     detector = detector_class(target_far_24h=target_far_24h, **kwargs)
     n_windows = len(scores)

@@ -370,9 +370,15 @@ if __name__ == "__main__":
         groups = np.load(groups_path) if os.path.exists(groups_path) else None
 
         from sklearn.model_selection import GroupShuffleSplit, train_test_split
+        from training_utils import extract_patient_id
+
+        # Strict Patient-Level Splitting: Extract patient ID (e.g. 'sub-002') from recording group
+        # to guarantee zero cross-run patient leakage between training and testing cohorts.
         if groups is not None and len(np.unique(groups)) > 1:
+            patient_groups = np.array([extract_patient_id(g) for g in groups])
+            print(f"Enforcing strict patient-level grouping across patients: {list(np.unique(patient_groups))}")
             gss = GroupShuffleSplit(n_splits=1, test_size=0.3, random_state=42)
-            tr_idx, te_idx = next(gss.split(X, y, groups=groups))
+            tr_idx, te_idx = next(gss.split(X, y, groups=patient_groups))
         else:
             tr_idx, te_idx = train_test_split(np.arange(len(y)), test_size=0.3, stratify=y, random_state=42)
 
@@ -386,8 +392,8 @@ if __name__ == "__main__":
             sel_nm = np.random.choice(nm_pos, size=min(len(nm_pos), 25000), replace=False)
             tr_idx = np.sort(np.concatenate([sz_pos, sel_nm]))
 
-        print(f"Training pool: {len(tr_idx)} windows ({int(y[tr_idx].sum())} seizure windows)")
-        print(f"Testing pool : {len(te_idx)} windows ({int(y[te_idx].sum())} seizure windows)")
+        print(f"Training pool: {len(tr_idx)} windows ({int(y[tr_idx].sum())} seizure windows, prevalence {y[tr_idx].mean()*100:.2f}%)")
+        print(f"Testing pool : {len(te_idx)} windows ({int(y[te_idx].sum())} seizure windows, prevalence {y[te_idx].mean()*100:.2f}%)")
 
         res = benchmark_all_candidates(X[tr_idx], y[tr_idx], X[te_idx], y[te_idx], epochs=15, batch_size=256, min_exit_step=2)
         out_path = "optimization/benchmark_results.json"

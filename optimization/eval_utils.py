@@ -7,8 +7,9 @@ Clinically Rigorous, Strictly Causal Event-Based Evaluation for Wearable EEG:
      t_start + window_sec. The earliest an alarm on that window can physically fire
      is t_causal = t_start + window_sec. Delays are measured strictly against t_causal.
   2. Persistence Alarm Filter (in Seconds):
-     - raise_persist_sec (default 8.0s): requires sustained positive detection
-       spanning at least 8.0s before firing an alarm. Prevents flicker false alarms.
+     - raise_persist_sec (default 6.0s): requires sustained positive detection
+       spanning at least 6.0s before firing an alarm (4.0s window + 6.0s persist = 10.0s floor).
+       Prevents flicker false alarms.
      - clear_persist_sec (default 20.0s): requires 20.0s of continuous normal state
        to clear the active alarm.
      - refractory_sec (default 60.0s): suppresses redundant re-triggers within
@@ -24,13 +25,21 @@ Clinically Rigorous, Strictly Causal Event-Based Evaluation for Wearable EEG:
 """
 
 import numpy as np
+try:
+    from evidence_accumulator import EvidenceAccumulator, compute_evidence_alarms
+except ImportError:
+    try:
+        from optimization.evidence_accumulator import EvidenceAccumulator, compute_evidence_alarms
+    except ImportError:
+        EvidenceAccumulator = None
+        compute_evidence_alarms = None
 
 
 def compute_alarms(
     predictions,
     window_times,
     window_sec=4.0,
-    raise_persist_sec=8.0,
+    raise_persist_sec=6.0,
     clear_persist_sec=20.0,
     refractory_sec=60.0,
     max_gap_sec=None,
@@ -227,7 +236,7 @@ def evaluate_recording_stream(
     seizure_intervals,
     window_sec=4.0,
     total_duration_sec=None,
-    raise_persist_sec=8.0,
+    raise_persist_sec=6.0,
     clear_persist_sec=20.0,
     refractory_sec=60.0,
     max_gap_sec=2.5,

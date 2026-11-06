@@ -110,12 +110,86 @@ def download_subject(sub_id, output_dir, max_runs=2):
     return True
 
 
+def discover_all_subjects():
+    """
+    Discovers all patient subject folders present in OpenNeuro ds005873 via S3.
+    Returns list of subject IDs: ['sub-001', 'sub-002', ...].
+    """
+    print(f"Discovering all clinical subjects in OpenNeuro {BUCKET_PREFIX}...")
+    files = list_s3_files(f"{BUCKET_PREFIX}/")
+    subjects = set()
+    for k, _ in files:
+        parts = k.split("/")
+        if len(parts) > 1 and parts[1].startswith("sub-"):
+            subjects.add(parts[1])
+    sorted_subs = sorted(list(subjects))
+    print(f"Discovered {len(sorted_subs)} subjects in ds005873: {sorted_subs[:10]} ...")
+    return sorted_subs
+
+
+def generate_patient_split_manifest(subject_list, train_ratio=0.60, val_ratio=0.20, seed=42):
+    """
+    Partitions subjects strictly by patient ID into Train, Validation, and Test cohorts.
+    Guarantees zero patient leakage.
+    """
+    rng = np.random.RandomState(seed)
+    subs = np.array(sorted(subject_list))
+    rng.shuffle(subs)
+
+    n_tot = len(subs)
+    n_tr = int(n_tot * train_ratio)
+    n_va = int(n_tot * val_ratio)
+
+    tr_subs = sorted(subs[:n_tr].tolist())
+    va_subs = sorted(subs[n_tr:n_tr + n_va].tolist())
+    te_subs = sorted(subs[n_tr + n_va:].tolist())
+
+    manifest = {
+        "dataset": "SeizeIT2 (OpenNeuro ds005873)",
+        "split_method": "Patient-Strict Split (Zero Patient Leakage)",
+        "train_patients": tr_subs,
+        "val_patients": va_subs,
+        "test_patients": te_subs,
+        "counts": {
+            "total": n_tot,
+            "train": len(tr_subs),
+            "val": len(va_subs),
+            "test": len(te_subs)
+        }
+    }
+    return manifest
+
+
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Download SeizeIT2 Behind-The-Ear EEG from OpenNeuro ds005873")
-    parser.add_argument("--subjects", nargs="+", default=["sub-001"], help="Subject IDs to download (e.g. sub-001 sub-002)")
+    import json
+    import numpy as np
+
+    parser = argparse.ArgumentParser(description="Download & Partition SeizeIT2 Behind-The-Ear EEG from OpenNeuro ds005873")
+    parser.add_argument("--subjects", nargs="+", default=None, help="Subject IDs to download (e.g. sub-001 sub-002)")
+    parser.add_argument("--discover", action="store_true", help="Discover all subjects available on OpenNeuro S3")
+    parser.add_argument("--download_all", action="store_true", help="Download all discovered subjects")
+    parser.add_argument("--split_manifest", type=str, default=None, help="Path to save patient-strict train/val/test split manifest")
     parser.add_argument("--data_dir", type=str, default="data/seizeit2", help="Destination root directory")
     parser.add_argument("--max_runs", type=int, default=2, help="Max EEG runs per subject to download")
     args = parser.parse_args()
 
-    for sub in args.subjects:
-        download_subject(sub, args.data_dir, max_runs=args.max_runs)
+    target_subjects = args.subjects
+
+    if args.discover or args.download_all:
+        discovered = discover_all_subjects()
+        if args.split_manifest:
+            manifest = generate_patient_split_manifest(discovered)
+            with open(args.split_manifest, "w") as fp:
+                json.dump(manifest, fp, indent=2)
+            print(f"Patient split manifest saved to: {args.split_manifest}")
+            print(f"  Train: {manifest['counts']['train']} patients | Val: {manifest['counts']['val']} patients | Test: {manifest['counts']['test']} patients")
+
+        if args.download_all:
+            target_subjects = discovered
+
+    if target_subjects:
+        for sub in target_subjects:
+            download_subject(sub, args.data_dir, max_runs=args.max_runs)
+    elif not args.discover:
+        # Default behavior: download sub-001
+        download_subject("sub-001", args.data_dir, max_runs=args.max_runs)
