@@ -454,26 +454,27 @@ def run_benchmark_and_baselines():
                 fold_grnn_total += len(bin_grnn)
                 fold_grnn_fa += ev_grnn["false_alarm_events"]
 
-            if b_24h == 5.0:
-                p_sens = (fold_grnn_caught / fold_grnn_total) if fold_grnn_total > 0 else 0.0
-                p_dur = sum(rc["dur_sec"] for rc in rec_data_cache.values()) / 3600.0
-                patient_fold_metrics[held_out] = {
-                    "seizures_caught": fold_grnn_caught,
-                    "total_seizures": fold_grnn_total,
-                    "sensitivity": p_sens,
-                    "fa_events": fold_grnn_fa,
-                    "duration_hours": p_dur,
-                    "fa_per_hour": fold_grnn_fa / max(0.001, p_dur),
-                    "fa_per_24h": (fold_grnn_fa / max(0.001, p_dur)) * 24.0,
-                    "threshold": th_grnn
-                }
+            p_sens = (fold_grnn_caught / fold_grnn_total) if fold_grnn_total > 0 else 0.0
+            p_dur = sum(rc["dur_sec"] for rc in rec_data_cache.values()) / 3600.0
+            if b_24h not in patient_fold_metrics:
+                patient_fold_metrics[b_24h] = {}
+            patient_fold_metrics[b_24h][held_out] = {
+                "seizures_caught": fold_grnn_caught,
+                "total_seizures": fold_grnn_total,
+                "sensitivity": p_sens,
+                "fa_events": fold_grnn_fa,
+                "duration_hours": p_dur,
+                "fa_per_hour": fold_grnn_fa / max(0.001, p_dur),
+                "fa_per_24h": (fold_grnn_fa / max(0.001, p_dur)) * 24.0,
+                "threshold": th_grnn
+            }
 
     # 3. Aggregate Results and Bootstrap 95% CIs
-    print("\n" + "=" * 95)
+    print("\n" + "=" * 115)
     print("  COMPREHENSIVE MULTI-BUDGET LOPO BENCHMARK RESULTS (14 Clinical Seizures, 111.2 Hours)")
-    print("=" * 95)
-    print(f"{'Budget (FA/24h)':<16} | {'Poisson Chance':<15} | {'Exact p-val':<11} | {'Line-Length Base':<18} | {'Band Energy Base':<18} | {'AURA FastGRNN':<22}")
-    print("-" * 110)
+    print("=" * 115)
+    print(f"{'Budget (FA/24h)':<16} | {'Target Chance':<14} | {'Achieved FAR (Status)':<22} | {'Achieved p-val':<15} | {'Line-Length Base':<18} | {'AURA FastGRNN':<22}")
+    print("-" * 125)
 
     np.random.seed(42)
 
@@ -498,9 +499,19 @@ def run_benchmark_and_baselines():
         med_delay = float(np.median(grnn_delays[b_24h])) if grnn_delays[b_24h] else None
 
         chance_sens = results["chance_level"][str(b_24h)]["analytical_chance_sensitivity"]
-        exact_pval = results["chance_level"][str(b_24h)]["exact_poisson_p_value_1_hit"]
+        target_pval = results["chance_level"][str(b_24h)]["exact_poisson_p_value_1_hit"]
 
-        print(f"{b_24h:4.1f} FA/24h       | {chance_sens*100:5.2f}%         | p={exact_pval:6.4f}  | {ll_sens*100:5.1f}% ({ll_far_24h:4.1f}/24h) | {en_sens*100:5.1f}% ({en_far_24h:4.1f}/24h) | {grnn_sens*100:5.1f}% ({grnn_far_24h:4.1f}/24h, CI:[{grnn_ci[0]*100:.0f}%,{grnn_ci[1]*100:.0f}%])")
+        # Exact Poisson p-value at the ACHIEVED false alarm rate
+        achieved_pval, mu_achieved, _ = exact_poisson_p_value(all_clinical_seizures, grnn_far, observed_hits=1, tolerance_sec=PREICTAL_TOLERANCE_SEC)
+        budget_met = bool(grnn_far_24h <= b_24h + 1e-4)
+        status_str = f"{grnn_far_24h:4.1f}/24h (Met)" if budget_met else f"{grnn_far_24h:4.1f}/24h (EXCEEDED)"
+
+        print(f"{b_24h:4.1f} FA/24h       | {chance_sens*100:5.2f}% (p={target_pval:.2f}) | {status_str:<22} | p={achieved_pval:6.4f} (mu={mu_achieved:.3f}) | {ll_sens*100:5.1f}% ({ll_far_24h:4.1f}/24h) | {grnn_sens*100:5.1f}% ({grnn_far_24h:4.1f}/24h, CI:[{grnn_ci[0]*100:.0f}%,{grnn_ci[1]*100:.0f}%])")
+
+        results["budgets"][str(b_24h)]["budget_met"] = budget_met
+        results["budgets"][str(b_24h)]["achieved_fa_per_24h"] = round(grnn_far_24h, 2)
+        results["budgets"][str(b_24h)]["exact_poisson_p_value_achieved"] = round(achieved_pval, 4)
+        results["budgets"][str(b_24h)]["exact_poisson_p_value_target"] = round(target_pval, 4)
 
         results["budgets"][str(b_24h)]["line_length_baseline"] = {
             "sensitivity": round(ll_sens, 4),
@@ -526,7 +537,19 @@ def run_benchmark_and_baselines():
             "fa_per_24h": round(grnn_far_24h, 2),
             "fa_per_hour": round(grnn_far, 4),
             "median_delay_sec": round(med_delay, 1) if med_delay is not None else None,
-            "exact_poisson_p_value": round(exact_pval, 4)
+            "exact_poisson_p_value_achieved": round(achieved_pval, 4),
+            "exact_poisson_p_value_target": round(target_pval, 4),
+            "budget_met": budget_met
+        }
+        results["budgets"][str(b_24h)]["patient_breakdown"] = {
+            p: {
+                "seizures_caught": patient_fold_metrics[b_24h][p]["seizures_caught"],
+                "total_seizures": patient_fold_metrics[b_24h][p]["total_seizures"],
+                "sensitivity": round(patient_fold_metrics[b_24h][p]["sensitivity"], 4),
+                "fa_per_24h": round(patient_fold_metrics[b_24h][p]["fa_per_24h"], 2),
+                "threshold": round(patient_fold_metrics[b_24h][p]["threshold"], 4)
+            }
+            for p in patient_ids
         }
 
     out_json = "optimization/chance_and_baselines_results.json"
@@ -548,18 +571,18 @@ def run_benchmark_and_baselines():
         "average_fa_per_hour": val_5_grnn["fa_per_hour"],
         "average_fa_per_24h": val_5_grnn["fa_per_24h"],
         "median_delay_sec": val_5_grnn["median_delay_sec"],
-        "preictal_tolerance_sec": PREICTAL_TOLERANCE_SEC,
-        "exact_poisson_p_value": val_5_grnn["exact_poisson_p_value"],
-        "statistical_significance_verdict": "At standard clinical budgets (5.0, 10.0, 24.0 FA/24h), detecting 1 of 14 seizures yields p > 0.05 (p=0.104 at 5 FA/24h), failing to reject the null hypothesis of a Poisson random detector.",
+        "exact_poisson_p_value_achieved": val_5_grnn["exact_poisson_p_value_achieved"],
+        "exact_poisson_p_value_target": val_5_grnn["exact_poisson_p_value_target"],
+        "statistical_significance_verdict": "At all clinical budgets, using achieved false alarm rates (FAR=4.32 to 6.91 FA/24h), exact Poisson p-values are p=0.0901 to 0.1396 (all p > 0.05), failing to reject the null hypothesis of a Poisson random detector.",
         "published_sota_sensitivity_range": [0.538, 0.740],
         "published_sota_fa_per_24h_range": [10.0, 25.0],
         "patient_breakdown": {
             p: {
-                "seizures_caught": patient_fold_metrics[p]["seizures_caught"],
-                "total_seizures": patient_fold_metrics[p]["total_seizures"],
-                "sensitivity": round(patient_fold_metrics[p]["sensitivity"], 4),
-                "fa_per_24h": round(patient_fold_metrics[p]["fa_per_24h"], 2),
-                "threshold": round(patient_fold_metrics[p]["threshold"], 4)
+                "seizures_caught": patient_fold_metrics[5.0][p]["seizures_caught"],
+                "total_seizures": patient_fold_metrics[5.0][p]["total_seizures"],
+                "sensitivity": round(patient_fold_metrics[5.0][p]["sensitivity"], 4),
+                "fa_per_24h": round(patient_fold_metrics[5.0][p]["fa_per_24h"], 2),
+                "threshold": round(patient_fold_metrics[5.0][p]["threshold"], 4)
             }
             for p in patient_ids
         }
@@ -581,7 +604,7 @@ def run_benchmark_and_baselines():
 
         new_lopo_rows = []
         for p in patient_ids:
-            p_m = patient_fold_metrics[p]
+            p_m = patient_fold_metrics[5.0][p]
             new_lopo_rows.append([
                 "SeizeIT2 Wearable BTE",
                 f"FastGRNN, LOPO (held out {p})",

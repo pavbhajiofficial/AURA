@@ -18,9 +18,9 @@
   "average_fa_per_hour": 0.1799,
   "average_fa_per_24h": 4.32,
   "median_delay_sec": -24.0,
-  "preictal_tolerance_sec": 30.0,
-  "exact_poisson_p_value": 0.1035,
-  "statistical_significance_verdict": "At standard clinical budgets (5.0, 10.0, 24.0 FA/24h), detecting 1 of 14 seizures yields p > 0.05 (p=0.104 at 5 FA/24h), failing to reject the null hypothesis of a Poisson random detector.",
+  "exact_poisson_p_value_achieved": 0.09,
+  "exact_poisson_p_value_target": 0.1035,
+  "statistical_significance_verdict": "At all clinical budgets, using achieved false alarm rates (FAR=4.32 to 6.91 FA/24h), exact Poisson p-values are p=0.0901 to 0.1396 (all p > 0.05), failing to reject the null hypothesis of a Poisson random detector.",
   "published_sota_sensitivity_range": [
     0.538,
     0.74

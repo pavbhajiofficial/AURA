@@ -113,6 +113,8 @@ void loop() {
     Serial.println(F("  [TIER 1 WAKE-GATE]: Energy below threshold."));
     Serial.println(F("  [POWER SAVING]    : FastGRNN Bypassed (Cortex-M4 Sleeps)."));
     Serial.println(F("  [STATUS]          : NORMAL BACKGROUND EEG"));
+
+    aura_ble::telemetry(sample_index, sample.energy, 0, 0, 1.0f, 0.0f, 0, 0, millis());
   } 
   else {
     // Anomalous Energy detected: Invoke Tier 3 Streaming FastGRNN with Early Exit
@@ -199,6 +201,8 @@ void loop() {
       setStatusLED(false, true, false); // GREEN LED
       Serial.println(F("  [STATUS]          : FastGRNN verified normal EEG."));
     }
+
+    aura_ble::telemetry(sample_index, sample.energy, 1, exit_step, prob_norm, prob_seiz, cycles, consecutive_seizure_count, millis());
   }
 
   sample_index = (sample_index + 1) % 6;

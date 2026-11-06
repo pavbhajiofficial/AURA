@@ -167,7 +167,7 @@ def validate_eeg_amplitudes(data, ch_names, file_path):
             )
 
 
-def load_bids_recording(eeg_file_path, target_fs=256):
+def load_bids_recording(eeg_file_path, target_fs=256, apply_filtering=False):
     """
     Loads one BIDS EEG file (.edf, .vhdr, or .bdf), isolates behind-the-ear channels,
     validates biopotential amplitudes, and resamples to target_fs (256 Hz).
@@ -210,14 +210,19 @@ def load_bids_recording(eeg_file_path, target_fs=256):
         data = resample_signal(data, orig_fs, target_fs)
 
     try:
-        from preprocessing import ensure_microvolts, clean_biopotential_stream
+        from preprocessing import ensure_microvolts
     except ImportError:
-        from data_pipeline.preprocessing import ensure_microvolts, clean_biopotential_stream
+        from data_pipeline.preprocessing import ensure_microvolts
 
     data_uv = ensure_microvolts(data)
-    # Apply causal 0.5 - 40.0 Hz bandpass and 50.0 Hz mains notch filter
-    data_filtered = clean_biopotential_stream(data_uv, fs=target_fs, hp_cutoff=0.5, lp_cutoff=40.0, mains_notch=50.0)
-    return data_filtered, target_fs, bte_picks
+    if apply_filtering:
+        try:
+            from preprocessing import clean_biopotential_stream
+        except ImportError:
+            from data_pipeline.preprocessing import clean_biopotential_stream
+        data_uv = clean_biopotential_stream(data_uv, fs=target_fs, hp_cutoff=0.5, lp_cutoff=40.0, mains_notch=50.0)
+
+    return data_uv, target_fs, bte_picks
 
 
 def window_seizeit2_recording(

@@ -1,0 +1,264 @@
+{
+  "seizure_by_seizure": [
+    {
+      "sz_idx": 1,
+      "patient_id": "sub-001",
+      "recording": "sub-001_ses-01_task-szMonitoring_run-07_eeg",
+      "onset_sec": 16300.0,
+      "duration_sec": 143.0,
+      "peak_line_length": 10.0,
+      "peak_p2": 1.24,
+      "lopo_threshold": 3.9578,
+      "max_consecutive_sec_above_th": 144,
+      "hit_linelength": true,
+      "hit_p2": false,
+      "true_root_cause": "HIT: Suprathreshold sustained burst (>=6s persistence satisfied)"
+    },
+    {
+      "sz_idx": 2,
+      "patient_id": "sub-002",
+      "recording": "sub-002_ses-01_task-szMonitoring_run-01_eeg",
+      "onset_sec": 4046.0,
+      "duration_sec": 20.0,
+      "peak_line_length": 4.61,
+      "peak_p2": 2.011,
+      "lopo_threshold": 3.9578,
+      "max_consecutive_sec_above_th": 4,
+      "hit_linelength": false,
+      "hit_p2": false,
+      "true_root_cause": "MISS: Persistence Filter Reset (Exceeded threshold for 4s < 6.0s required; burst was brief/fragmented)"
+    },
+    {
+      "sz_idx": 3,
+      "patient_id": "sub-002",
+      "recording": "sub-002_ses-01_task-szMonitoring_run-01_eeg",
+      "onset_sec": 10629.0,
+      "duration_sec": 181.0,
+      "peak_line_length": 10.0,
+      "peak_p2": 5.452,
+      "lopo_threshold": 3.9578,
+      "max_consecutive_sec_above_th": 102,
+      "hit_linelength": false,
+      "hit_p2": true,
+      "true_root_cause": "MISS: Refractory Lockout (Preceding false alarm at t=10576s locked detector for 60s)"
+    },
+    {
+      "sz_idx": 4,
+      "patient_id": "sub-002",
+      "recording": "sub-002_ses-01_task-szMonitoring_run-02_eeg",
+      "onset_sec": 5224.0,
+      "duration_sec": 112.0,
+      "peak_line_length": 3.881,
+      "peak_p2": 4.652,
+      "lopo_threshold": 3.9578,
+      "max_consecutive_sec_above_th": 0,
+      "hit_linelength": false,
+      "hit_p2": false,
+      "true_root_cause": "MISS: Cross-Patient Threshold Transfer (Patient peak=3.88 is prominent, but pooled LOPO threshold=3.96 was driven up by sub-001 daytime artifacts)"
+    },
+    {
+      "sz_idx": 5,
+      "patient_id": "sub-002",
+      "recording": "sub-002_ses-01_task-szMonitoring_run-02_eeg",
+      "onset_sec": 13745.0,
+      "duration_sec": 180.0,
+      "peak_line_length": 10.0,
+      "peak_p2": 6.625,
+      "lopo_threshold": 3.9578,
+      "max_consecutive_sec_above_th": 25,
+      "hit_linelength": true,
+      "hit_p2": true,
+      "true_root_cause": "HIT: Suprathreshold sustained burst (>=6s persistence satisfied)"
+    },
+    {
+      "sz_idx": 6,
+      "patient_id": "sub-002",
+      "recording": "sub-002_ses-01_task-szMonitoring_run-09_eeg",
+      "onset_sec": 16790.0,
+      "duration_sec": 59.0,
+      "peak_line_length": 10.0,
+      "peak_p2": 6.341,
+      "lopo_threshold": 3.9578,
+      "max_consecutive_sec_above_th": 24,
+      "hit_linelength": true,
+      "hit_p2": true,
+      "true_root_cause": "HIT: Suprathreshold sustained burst (>=6s persistence satisfied)"
+    },
+    {
+      "sz_idx": 7,
+      "patient_id": "sub-002",
+      "recording": "sub-002_ses-01_task-szMonitoring_run-09_eeg",
+      "onset_sec": 22216.0,
+      "duration_sec": 118.0,
+      "peak_line_length": 10.0,
+      "peak_p2": 7.914,
+      "lopo_threshold": 3.9578,
+      "max_consecutive_sec_above_th": 82,
+      "hit_linelength": false,
+      "hit_p2": true,
+      "true_root_cause": "MISS: Refractory Lockout (Preceding false alarm at t=22137s locked detector for 60s)"
+    },
+    {
+      "sz_idx": 8,
+      "patient_id": "sub-002",
+      "recording": "sub-002_ses-01_task-szMonitoring_run-09_eeg",
+      "onset_sec": 27736.0,
+      "duration_sec": 100.0,
+      "peak_line_length": 7.89,
+      "peak_p2": 4.389,
+      "lopo_threshold": 3.9578,
+      "max_consecutive_sec_above_th": 11,
+      "hit_linelength": false,
+      "hit_p2": false,
+      "true_root_cause": "MISS: Timing Boundary Condition"
+    },
+    {
+      "sz_idx": 9,
+      "patient_id": "sub-002",
+      "recording": "sub-002_ses-01_task-szMonitoring_run-09_eeg",
+      "onset_sec": 28456.0,
+      "duration_sec": 161.0,
+      "peak_line_length": 4.231,
+      "peak_p2": 2.208,
+      "lopo_threshold": 3.9578,
+      "max_consecutive_sec_above_th": 3,
+      "hit_linelength": false,
+      "hit_p2": false,
+      "true_root_cause": "MISS: Persistence Filter Reset (Exceeded threshold for 3s < 6.0s required; burst was brief/fragmented)"
+    },
+    {
+      "sz_idx": 10,
+      "patient_id": "sub-004",
+      "recording": "sub-004_ses-01_task-szMonitoring_run-01_eeg",
+      "onset_sec": 1359.0,
+      "duration_sec": 42.0,
+      "peak_line_length": 4.962,
+      "peak_p2": 0.79,
+      "lopo_threshold": 3.9578,
+      "max_consecutive_sec_above_th": 6,
+      "hit_linelength": false,
+      "hit_p2": false,
+      "true_root_cause": "MISS: Timing Boundary Condition"
+    },
+    {
+      "sz_idx": 11,
+      "patient_id": "sub-004",
+      "recording": "sub-004_ses-01_task-szMonitoring_run-01_eeg",
+      "onset_sec": 8300.0,
+      "duration_sec": 81.0,
+      "peak_line_length": 5.189,
+      "peak_p2": 3.391,
+      "lopo_threshold": 3.9578,
+      "max_consecutive_sec_above_th": 7,
+      "hit_linelength": false,
+      "hit_p2": false,
+      "true_root_cause": "MISS: Refractory Lockout (Preceding false alarm at t=8260s locked detector for 60s)"
+    },
+    {
+      "sz_idx": 12,
+      "patient_id": "sub-004",
+      "recording": "sub-004_ses-01_task-szMonitoring_run-01_eeg",
+      "onset_sec": 19956.0,
+      "duration_sec": 106.0,
+      "peak_line_length": 3.192,
+      "peak_p2": 2.673,
+      "lopo_threshold": 3.9578,
+      "max_consecutive_sec_above_th": 0,
+      "hit_linelength": false,
+      "hit_p2": false,
+      "true_root_cause": "MISS: Cross-Patient Threshold Transfer (Patient peak=3.19 is prominent, but pooled LOPO threshold=3.96 was driven up by sub-001 daytime artifacts)"
+    },
+    {
+      "sz_idx": 13,
+      "patient_id": "sub-004",
+      "recording": "sub-004_ses-01_task-szMonitoring_run-01_eeg",
+      "onset_sec": 26559.0,
+      "duration_sec": 85.0,
+      "peak_line_length": 0.791,
+      "peak_p2": 0.987,
+      "lopo_threshold": 3.9578,
+      "max_consecutive_sec_above_th": 0,
+      "hit_linelength": false,
+      "hit_p2": false,
+      "true_root_cause": "MISS: Low Biophysical Contrast (Ictal peak=0.79 is buried under resting baseline, contrast ~1.3x)"
+    },
+    {
+      "sz_idx": 14,
+      "patient_id": "sub-011",
+      "recording": "sub-011_ses-01_task-szMonitoring_run-02_eeg",
+      "onset_sec": 33.0,
+      "duration_sec": 52.0,
+      "peak_line_length": 1.743,
+      "peak_p2": 1.415,
+      "lopo_threshold": 3.9578,
+      "max_consecutive_sec_above_th": 0,
+      "hit_linelength": false,
+      "hit_p2": false,
+      "true_root_cause": "MISS: Electrode Settling / Startup (Onset t=33s before 15m baseline stabilized)"
+    }
+  ],
+  "patient_oracle_results": {
+    "sub-001": {
+      "total_seizures": 1,
+      "oracle_48": {
+        "thresh": 10.0,
+        "achieved_far": 143.81,
+        "hits": 1,
+        "sens_pct": 100.0
+      },
+      "oracle_24": {
+        "thresh": 10.0,
+        "achieved_far": 143.81,
+        "hits": 1,
+        "sens_pct": 100.0
+      }
+    },
+    "sub-002": {
+      "total_seizures": 8,
+      "oracle_48": {
+        "thresh": 6.025,
+        "achieved_far": 21.74,
+        "hits": 4,
+        "sens_pct": 50.0
+      },
+      "oracle_24": {
+        "thresh": 6.025,
+        "achieved_far": 21.74,
+        "hits": 4,
+        "sens_pct": 50.0
+      }
+    },
+    "sub-004": {
+      "total_seizures": 4,
+      "oracle_48": {
+        "thresh": 3.379,
+        "achieved_far": 33.86,
+        "hits": 1,
+        "sens_pct": 25.0
+      },
+      "oracle_24": {
+        "thresh": 9.264,
+        "achieved_far": 0.0,
+        "hits": 0,
+        "sens_pct": 0.0
+      }
+    },
+    "sub-011": {
+      "total_seizures": 1,
+      "oracle_48": {
+        "thresh": 4.168,
+        "achieved_far": 0.0,
+        "hits": 0,
+        "sens_pct": 0.0
+      },
+      "oracle_24": {
+        "thresh": 4.168,
+        "achieved_far": 0.0,
+        "hits": 0,
+        "sens_pct": 0.0
+      }
+    }
+  },
+  "pooled_lopo_hits_48": 3,
+  "oracle_hits_48": 6
+}

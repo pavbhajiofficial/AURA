@@ -1,0 +1,260 @@
+{
+  "stochastic_cfar": {
+    "10.0": {
+      "target_far_24h": 10.0,
+      "pooled_achieved_far_24h": 315.44,
+      "pooled_hits": 9,
+      "pooled_sensitivity_pct": 64.3,
+      "per_patient": {
+        "sub-001": {
+          "achieved_far_24h": 666.44,
+          "hits": 1
+        },
+        "sub-002": {
+          "achieved_far_24h": 209.23,
+          "hits": 6
+        },
+        "sub-004": {
+          "achieved_far_24h": 251.34,
+          "hits": 2
+        },
+        "sub-011": {
+          "achieved_far_24h": 8.44,
+          "hits": 0
+        }
+      },
+      "far_range": [
+        8.44,
+        666.44
+      ]
+    },
+    "24.0": {
+      "target_far_24h": 24.0,
+      "pooled_achieved_far_24h": 465.59,
+      "pooled_hits": 10,
+      "pooled_sensitivity_pct": 71.4,
+      "per_patient": {
+        "sub-001": {
+          "achieved_far_24h": 894.43,
+          "hits": 1
+        },
+        "sub-002": {
+          "achieved_far_24h": 343.74,
+          "hits": 7
+        },
+        "sub-004": {
+          "achieved_far_24h": 405.01,
+          "hits": 2
+        },
+        "sub-011": {
+          "achieved_far_24h": 8.44,
+          "hits": 0
+        }
+      },
+      "far_range": [
+        8.44,
+        894.43
+      ]
+    },
+    "48.0": {
+      "target_far_24h": 48.0,
+      "pooled_achieved_far_24h": 560.79,
+      "pooled_hits": 12,
+      "pooled_sensitivity_pct": 85.7,
+      "per_patient": {
+        "sub-001": {
+          "achieved_far_24h": 975.1,
+          "hits": 1
+        },
+        "sub-002": {
+          "achieved_far_24h": 497.26,
+          "hits": 8
+        },
+        "sub-004": {
+          "achieved_far_24h": 484.45,
+          "hits": 3
+        },
+        "sub-011": {
+          "achieved_far_24h": 8.44,
+          "hits": 0
+        }
+      },
+      "far_range": [
+        8.44,
+        975.1
+      ]
+    }
+  },
+  "p2_quantile_cfar": {
+    "10.0": {
+      "target_far_24h": 10.0,
+      "pooled_achieved_far_24h": 227.6,
+      "pooled_hits": 5,
+      "pooled_sensitivity_pct": 35.7,
+      "per_patient": {
+        "sub-001": {
+          "achieved_far_24h": 713.79,
+          "hits": 1
+        },
+        "sub-002": {
+          "achieved_far_24h": 131.79,
+          "hits": 4
+        },
+        "sub-004": {
+          "achieved_far_24h": 16.93,
+          "hits": 0
+        },
+        "sub-011": {
+          "achieved_far_24h": 37.99,
+          "hits": 0
+        }
+      },
+      "far_range": [
+        16.93,
+        713.79
+      ]
+    },
+    "24.0": {
+      "target_far_24h": 24.0,
+      "pooled_achieved_far_24h": 247.08,
+      "pooled_hits": 6,
+      "pooled_sensitivity_pct": 42.9,
+      "per_patient": {
+        "sub-001": {
+          "achieved_far_24h": 733.08,
+          "hits": 1
+        },
+        "sub-002": {
+          "achieved_far_24h": 171.19,
+          "hits": 5
+        },
+        "sub-004": {
+          "achieved_far_24h": 20.84,
+          "hits": 0
+        },
+        "sub-011": {
+          "achieved_far_24h": 46.43,
+          "hits": 0
+        }
+      },
+      "far_range": [
+        20.84,
+        733.08
+      ]
+    },
+    "48.0": {
+      "target_far_24h": 48.0,
+      "pooled_achieved_far_24h": 274.34,
+      "pooled_hits": 7,
+      "pooled_sensitivity_pct": 50.0,
+      "per_patient": {
+        "sub-001": {
+          "achieved_far_24h": 762.89,
+          "hits": 1
+        },
+        "sub-002": {
+          "achieved_far_24h": 214.67,
+          "hits": 6
+        },
+        "sub-004": {
+          "achieved_far_24h": 36.46,
+          "hits": 0
+        },
+        "sub-011": {
+          "achieved_far_24h": 54.87,
+          "hits": 0
+        }
+      },
+      "far_range": [
+        36.46,
+        762.89
+      ]
+    }
+  },
+  "circadian_bounded_cfar": {
+    "10.0": {
+      "target_far_24h": 10.0,
+      "pooled_achieved_far_24h": 273.47,
+      "pooled_hits": 7,
+      "pooled_sensitivity_pct": 50.0,
+      "per_patient": {
+        "sub-001": {
+          "achieved_far_24h": 785.69,
+          "hits": 1
+        },
+        "sub-002": {
+          "achieved_far_24h": 138.58,
+          "hits": 5
+        },
+        "sub-004": {
+          "achieved_far_24h": 106.79,
+          "hits": 1
+        },
+        "sub-011": {
+          "achieved_far_24h": 0.0,
+          "hits": 0
+        }
+      },
+      "far_range": [
+        0.0,
+        785.69
+      ]
+    },
+    "24.0": {
+      "target_far_24h": 24.0,
+      "pooled_achieved_far_24h": 325.83,
+      "pooled_hits": 9,
+      "pooled_sensitivity_pct": 64.3,
+      "per_patient": {
+        "sub-001": {
+          "achieved_far_24h": 861.11,
+          "hits": 1
+        },
+        "sub-002": {
+          "achieved_far_24h": 195.64,
+          "hits": 6
+        },
+        "sub-004": {
+          "achieved_far_24h": 153.67,
+          "hits": 2
+        },
+        "sub-011": {
+          "achieved_far_24h": 0.0,
+          "hits": 0
+        }
+      },
+      "far_range": [
+        0.0,
+        861.11
+      ]
+    },
+    "48.0": {
+      "target_far_24h": 48.0,
+      "pooled_achieved_far_24h": 385.98,
+      "pooled_hits": 10,
+      "pooled_sensitivity_pct": 71.4,
+      "per_patient": {
+        "sub-001": {
+          "achieved_far_24h": 943.53,
+          "hits": 1
+        },
+        "sub-002": {
+          "achieved_far_24h": 266.29,
+          "hits": 7
+        },
+        "sub-004": {
+          "achieved_far_24h": 205.76,
+          "hits": 2
+        },
+        "sub-011": {
+          "achieved_far_24h": 0.0,
+          "hits": 0
+        }
+      },
+      "far_range": [
+        0.0,
+        943.53
+      ]
+    }
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "status": "EXPLORATORY_OFF_HEAD_CARDIAC_STUDY",
+  "afe_chip": "Analog Devices AD8232 (Single-Lead Heart Rate / Biopotential Front End)",
+  "hardware_form_factor_reality": {
+    "can_measure_cardiac_on_ear": false,
+    "r_peak_amplitude_on_bte_uv_pp": 3.14,
+    "afe_noise_floor_uv_pp": 14.65,
+    "conclusion": "Behind-the-ear scalp channels pick up only 1.5 - 3.5 uV p-p cardiac biopotential, far below the AD8232 14.6 uV p-p noise floor. Multi-modal cardiac surveillance strictly requires an off-head biopotential lead (e.g. chest patch or sternal reference)."
+  },
+  "r_peak_detection_fidelity": {
+    "clean_peaks_count": 11902,
+    "emulated_peaks_count": 13275,
+    "parity_pct": 111.54
+  },
+  "seizure_evaluations": [
+    {
+      "seizure_index": 1,
+      "event_name": "Sz 1 (sz_foc_a_nm)",
+      "clinical_type": "sz_foc_a_nm",
+      "onset_sec": 4046.0,
+      "duration_sec": 20.0,
+      "preictal_resting_hr_bpm": 75.7,
+      "ictal_peak_hr_bpm": 95.4,
+      "ictal_mean_hr_bpm": 84.4,
+      "delta_hr_peak_bpm": 19.7,
+      "tachycardia_triggered": true,
+      "eeg_alone_status": "MISS",
+      "multi_modal_status": "HIT"
+    },
+    {
+      "seizure_index": 2,
+      "event_name": "Sz 2 (sz_foc_ia_m_hyperkinetic)",
+      "clinical_type": "sz_foc_ia_m_hyperkinetic",
+      "onset_sec": 10629.0,
+      "duration_sec": 181.0,
+      "preictal_resting_hr_bpm": 68.9,
+      "ictal_peak_hr_bpm": 155.2,
+      "ictal_mean_hr_bpm": 94.0,
+      "delta_hr_peak_bpm": 86.3,
+      "tachycardia_triggered": true,
+      "eeg_alone_status": "HIT",
+      "multi_modal_status": "HIT"
+    }
+  ],
+  "false_alarm_measurement": {
+    "recording_duration_hours": 3.16,
+    "cardiac_alarms_total": 17,
+    "false_cardiac_alarms": 14,
+    "achieved_far_24h": 106.29,
+    "finding": "Standalone Delta HR >= 12 BPM triggers 106.3 false alarms/24h from daytime motion and postural shifts. Tachycardia cannot be used as an independent trigger; it must be conditioned on electrographic screening."
+  }
+}

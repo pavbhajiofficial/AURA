@@ -51,16 +51,36 @@ CRITICAL_FILES = [
     "optimization/benchmark_compressed_model.py",
     "optimization/system_power_model.py",
     "data/seizeit2/sub-002/ses-01/eeg/sub-002_ses-01_task-szMonitoring_run-01_eeg.edf",
-    "tests/test_compressed_fastgrnn.py"
+    "tests/test_compressed_fastgrnn.py",
+    "data_pipeline/ad8232_emulation.py",
+    "firmware/aura_ad8232_firmware/aura_ad8232_pipeline.h",
+    "optimization/calibration_comparison.py",
+    "optimization/cfar_online_threshold.py",
+    "optimization/sweep_ad8232_parameters.py",
+    "optimization/diagnose_missed_seizures.py",
+    "optimization/test_leaky_bucket_governor.py",
+    "optimization/leaky_bucket_governor_results.json",
+    "optimization/test_cardiac_analysis_rigorous.py",
+    "data_pipeline/ecg_seizure_analysis.py",
+    "scripts/audit_reproducibility.py",
+    "optimization/reproducibility_audit_report.json",
+    "optimization/missed_seizure_diagnosis.json",
+    "optimization/ecg_seizure_analysis_results.json",
+    "optimization/calibration_comparison_results.json",
+    "optimization/ad8232_parameter_sweep_results.json",
+    "optimization/cfar_online_threshold_results.json",
+    "tests/golden_vectors_ad8232.json",
+    "tests/test_c_firmware_harness.c",
+    "tests/test_ad8232_firmware_parity.py"
 ]
 
 
 def should_exclude(rel_path):
     parts = rel_path.replace("\\", "/").split("/")
     for p in parts:
-        if p in [".git", "__pycache__", ".vscode", ".idea", "dist"]:
+        if p in [".git", "__pycache__", ".vscode", ".idea", "dist", "scratch"]:
             return True
-    for ext in [".pyc", ".pyo", ".log"]:
+    for ext in [".pyc", ".pyo", ".log", ".zip"]:
         if rel_path.endswith(ext):
             return True
     return False
@@ -144,11 +164,19 @@ def main():
     # 6. Checksum
     sha256 = compute_sha256(archive_path)
     print(f"\n5. Package Integrity:")
-    print(f"   SHA-256 Checksum    : {sha256}")
     checksum_file = archive_path + ".sha256"
     with open(checksum_file, "w") as cf:
         cf.write(f"{sha256}  {ARCHIVE_NAME}\n")
     print(f"   Checksum saved to   : '{checksum_file}'")
+
+    # 7. Mirror to root directory
+    import shutil
+    root_zip = ARCHIVE_NAME
+    root_sha = ARCHIVE_NAME + ".sha256"
+    shutil.copy2(archive_path, root_zip)
+    shutil.copy2(checksum_file, root_sha)
+    print(f"   Mirrored package to root : '{root_zip}'")
+    print(f"   Mirrored checksum to root: '{root_sha}'")
 
     print("\n" + "=" * 80)
     print("  PACKAGE BUILD COMPLETE: Ready for distribution and grading.")

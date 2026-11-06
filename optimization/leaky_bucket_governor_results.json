@@ -1,0 +1,98 @@
+{
+  "10.0": {
+    "1.0": {
+      "threshold": 5.05,
+      "candidate_alarms": 124,
+      "emitted_alarms": 11,
+      "false_alarms": 10,
+      "achieved_far_24h": 4.32,
+      "hits": 1,
+      "sensitivity_pct": 7.1,
+      "budget_status": "HELD"
+    },
+    "2.0": {
+      "threshold": 5.05,
+      "candidate_alarms": 121,
+      "emitted_alarms": 15,
+      "false_alarms": 13,
+      "achieved_far_24h": 5.61,
+      "hits": 2,
+      "sensitivity_pct": 14.3,
+      "budget_status": "HELD"
+    },
+    "3.0": {
+      "threshold": 5.05,
+      "candidate_alarms": 107,
+      "emitted_alarms": 18,
+      "false_alarms": 15,
+      "achieved_far_24h": 6.48,
+      "hits": 3,
+      "sensitivity_pct": 21.4,
+      "budget_status": "HELD"
+    }
+  },
+  "24.0": {
+    "1.0": {
+      "threshold": 3.973,
+      "candidate_alarms": 247,
+      "emitted_alarms": 25,
+      "false_alarms": 23,
+      "achieved_far_24h": 9.93,
+      "hits": 2,
+      "sensitivity_pct": 14.3,
+      "budget_status": "HELD"
+    },
+    "2.0": {
+      "threshold": 3.973,
+      "candidate_alarms": 214,
+      "emitted_alarms": 37,
+      "false_alarms": 34,
+      "achieved_far_24h": 14.68,
+      "hits": 3,
+      "sensitivity_pct": 21.4,
+      "budget_status": "HELD"
+    },
+    "3.0": {
+      "threshold": 3.973,
+      "candidate_alarms": 197,
+      "emitted_alarms": 44,
+      "false_alarms": 39,
+      "achieved_far_24h": 16.84,
+      "hits": 4,
+      "sensitivity_pct": 28.6,
+      "budget_status": "HELD"
+    }
+  },
+  "48.0": {
+    "1.0": {
+      "threshold": 3.143,
+      "candidate_alarms": 512,
+      "emitted_alarms": 50,
+      "false_alarms": 49,
+      "achieved_far_24h": 21.16,
+      "hits": 1,
+      "sensitivity_pct": 7.1,
+      "budget_status": "HELD"
+    },
+    "2.0": {
+      "threshold": 3.143,
+      "candidate_alarms": 465,
+      "emitted_alarms": 71,
+      "false_alarms": 67,
+      "achieved_far_24h": 28.93,
+      "hits": 3,
+      "sensitivity_pct": 21.4,
+      "budget_status": "HELD"
+    },
+    "3.0": {
+      "threshold": 3.143,
+      "candidate_alarms": 444,
+      "emitted_alarms": 80,
+      "false_alarms": 74,
+      "achieved_far_24h": 31.96,
+      "hits": 4,
+      "sensitivity_pct": 28.6,
+      "budget_status": "HELD"
+    }
+  }
+}

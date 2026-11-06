@@ -135,6 +135,22 @@ inline void heartbeat(uint8_t state, uint32_t now_ms) {
   }
 }
 
+// Window-level real-time telemetry for live clinical/architectural dashboard
+inline void telemetry(uint8_t sample_idx, float energy, uint8_t wake_gate, uint8_t exit_step, float p_norm, float p_seiz, uint32_t cycles, uint8_t hyst_count, uint32_t now_ms) {
+  char m[80];
+  snprintf(m, sizeof m, "WIN,%u,%u,%u,%u,%u,%u,%lu,%u,%lu\n",
+           (unsigned)sample_idx,
+           (unsigned)(energy * 10.0f),
+           (unsigned)wake_gate,
+           (unsigned)exit_step,
+           (unsigned)(p_norm * 1000.0f),
+           (unsigned)(p_seiz * 1000.0f),
+           (unsigned long)cycles,
+           (unsigned)hyst_count,
+           (unsigned long)now_ms);
+  sendLine(m);
+}
+
 // Dispatches confirmed seizure alarm with clinical refractory guard and ACK tracking
 inline bool alarm(uint8_t exit_step, float p_seiz, uint32_t cycles, uint32_t now_ms, bool is_test = false) {
   if (!is_test && alarm_ever && (now_ms - last_alarm_ms) < ALARM_REFRACTORY_MS) {
