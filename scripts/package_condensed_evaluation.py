@@ -105,6 +105,8 @@ CRITICAL_VERIFICATION_FILES = [
     "data_pipeline/bilateral_evolution_features.py",
     "optimization/run_e0_e1_benchmark.py",
     "optimization/e0_e1_benchmark_report.json",
+    "optimization/test_motion_controls.py",
+    "optimization/motion_artifact_control_results.json",
     "tests/test_dilated_model_and_72d_features.py",
     "data_pipeline/features_out/seizeit2_72d_bilateral.npz"
 ]

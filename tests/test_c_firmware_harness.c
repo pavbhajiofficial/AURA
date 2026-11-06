@@ -330,6 +330,50 @@ static bool test_biquad_notch_filter(void) {
 }
 
 // ==============================================================================
+// Test 7: Leaky CUSUM Evidence Accumulator with Decoupled Refractory
+// ==============================================================================
+static bool test_evidence_accumulator_c(void) {
+    printf("--- Running Test 7: CUSUM Evidence Accumulator with Decoupled Refractory ---\n");
+
+    EvidenceAccumulatorC acc;
+    evidence_accumulator_init(&acc, 15.0f, 0.90f, 0.30f, 60.0f, 1.8f, 0.5f);
+
+    HARNESS_ASSERT(acc.evidence == 0.0f, "Initial evidence must be 0.0");
+    HARNESS_ASSERT(!acc.in_detection, "Initial state must not be in detection");
+
+    bool is_esc = false;
+
+    // Normal baseline (score = 0.2 < drift 0.3): evidence must stay 0
+    bool emit = evidence_accumulator_update(&acc, 0.2f, 1.0f, &is_esc);
+    HARNESS_ASSERT(!emit, "No alert on baseline score");
+    HARNESS_ASSERT(acc.evidence == 0.0f, "Evidence clamped to >= 0");
+
+    // Surge score: 5.0 for 5 consecutive steps
+    for (int t = 2; t <= 6; t++) {
+        emit = evidence_accumulator_update(&acc, 5.0f, (float)t, &is_esc);
+    }
+    // After 5 steps of +4.7 with decay 0.9: evidence should exceed 15.0
+    HARNESS_ASSERT(acc.evidence >= 15.0f, "Evidence must accumulate above threshold");
+    HARNESS_ASSERT(acc.in_detection, "Must enter internal detection state");
+    HARNESS_ASSERT(emit, "Must emit alert upon crossing threshold");
+
+    // Immediate redundant step (t=7s): within 60s refractory, score=5.0 -> no redundant alert
+    emit = evidence_accumulator_update(&acc, 5.0f, 7.0f, &is_esc);
+    HARNESS_ASSERT(!emit, "Must suppress redundant alert inside refractory");
+
+    // Severe escalation step (score=20.0, evidence surges >= 15.0 * 1.8 = 27.0): override refractory!
+    for (int t = 8; t <= 10; t++) {
+        emit = evidence_accumulator_update(&acc, 20.0f, (float)t, &is_esc);
+    }
+    HARNESS_ASSERT(acc.evidence >= 27.0f, "Evidence must cross escalation threshold");
+    HARNESS_ASSERT(emit, "Must emit escalation alert even inside refractory window");
+    HARNESS_ASSERT(is_esc, "Escalation flag must be true");
+
+    printf("  -> [PASSED] CUSUM Evidence Accumulator and Refractory Escalation verified.\n\n");
+    return true;
+}
+
+// ==============================================================================
 // Main Test Runner
 // ==============================================================================
 int main(void) {
@@ -344,6 +388,7 @@ int main(void) {
     ok = ok && test_electrode_state_machine();
     ok = ok && test_dynamic_midscale_calibration();
     ok = ok && test_biquad_notch_filter();
+    ok = ok && test_evidence_accumulator_c();
 
     printf("================================================================================\n");
     if (ok) {

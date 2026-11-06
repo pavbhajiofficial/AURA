@@ -319,7 +319,79 @@ class TestAD8232FirmwareParity(unittest.TestCase):
         # Note check_alarm consumes 1 token if >= 1.0, so after capping at 2.0, it leaves 1.0
         self.assertAlmostEqual(tokens, 1.0, delta=1e-3)
 
+    def test_evidence_accumulator_c_firmware_parity(self):
+        """Verifies step-by-step parity between Python EvidenceAccumulator and C EvidenceAccumulatorC."""
+        from evidence_accumulator import EvidenceAccumulator
+
+        # Python reference
+        py_acc = EvidenceAccumulator(
+            threshold=15.0,
+            decay=0.90,
+            drift=0.30,
+            notification_refractory_sec=60.0,
+            escalate_multiplier=1.8,
+            clear_threshold=0.5
+        )
+
+        # C simulation matching aura_ad8232_pipeline.h struct EvidenceAccumulatorC
+        c_acc = {
+            "threshold": 15.0,
+            "decay": 0.90,
+            "drift": 0.30,
+            "notification_refractory_sec": 60.0,
+            "escalate_threshold": 15.0 * 1.8,
+            "clear_threshold": 0.5,
+            "evidence": 0.0,
+            "in_detection": False,
+            "last_notification_time_sec": -1e9
+        }
+
+        def c_evidence_accumulator_update(acc, score, t_sec):
+            step_val = score - acc["drift"]
+            acc["evidence"] = max(0.0, acc["decay"] * acc["evidence"] + step_val)
+
+            emit = False
+            is_esc = False
+            time_since = t_sec - acc["last_notification_time_sec"]
+
+            if not acc["in_detection"]:
+                if acc["evidence"] >= acc["threshold"]:
+                    acc["in_detection"] = True
+                    if time_since >= acc["notification_refractory_sec"]:
+                        emit = True
+                        acc["last_notification_time_sec"] = t_sec
+                    elif acc["evidence"] >= acc["escalate_threshold"]:
+                        emit = True
+                        is_esc = True
+                        acc["last_notification_time_sec"] = t_sec
+            else:
+                if acc["evidence"] >= acc["escalate_threshold"] and time_since >= 15.0:
+                    emit = True
+                    is_esc = True
+                    acc["last_notification_time_sec"] = t_sec
+                if acc["evidence"] < acc["clear_threshold"]:
+                    acc["in_detection"] = False
+            return emit, is_esc, acc["evidence"]
+
+        # Stream 120 seconds of synthetic biopotential excursion
+        np.random.seed(42)
+        scores = np.random.uniform(0.0, 1.0, 120)
+        # Inject surge at t=20..35
+        scores[20:35] = 5.0
+        # Inject escalation surge at t=45..55 (within refractory)
+        scores[45:55] = 8.0
+
+        for t in range(120):
+            t_sec = float(t)
+            py_res = py_acc.update(scores[t], t_sec)
+            c_emit, c_esc, c_ev = c_evidence_accumulator_update(c_acc, scores[t], t_sec)
+
+            self.assertAlmostEqual(py_res["evidence"], c_ev, delta=1e-5, msg=f"Mismatch at t={t}")
+            self.assertEqual(py_res["emit_notification"], c_emit, msg=f"Emit mismatch at t={t}")
+            self.assertEqual(py_res["is_escalation"], c_esc, msg=f"Escalate mismatch at t={t}")
+
 
 if __name__ == "__main__":
     unittest.main()
+
 

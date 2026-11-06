@@ -629,3 +629,85 @@ static inline bool leaky_bucket_check_alarm(LeakyBucketGovernor* gov, uint32_t c
     return false;     // Governed / Rate-limited
 }
 
+// ==============================================================================
+// 7. Leaky CUSUM Evidence Accumulator with Decoupled Notification Refractory
+// ==============================================================================
+typedef struct {
+    float threshold;                    // Alarm threshold on evidence S_t
+    float decay;                        // Memory retention factor lambda in [0, 1] (e.g. 0.90)
+    float drift;                        // Reference level / drift delta subtracted at each step (e.g. 0.30)
+    float notification_refractory_sec;  // Minimum seconds between normal notifications (e.g. 60.0s)
+    float escalate_threshold;           // Escalate threshold (e.g. threshold * 1.8)
+    float clear_threshold;              // Evidence level to clear internal detection state (e.g. 0.5)
+
+    // Running state
+    float evidence;                     // Current accumulated evidence S_t
+    bool in_detection;                  // Internal continuous detection state
+    float last_notification_time_sec;   // Timestamp of last emitted notification
+} EvidenceAccumulatorC;
+
+static inline void evidence_accumulator_init(
+    EvidenceAccumulatorC* acc,
+    float threshold,
+    float decay,
+    float drift,
+    float notification_refractory_sec,
+    float escalate_multiplier,
+    float clear_threshold
+) {
+    acc->threshold = threshold;
+    acc->decay = decay;
+    acc->drift = drift;
+    acc->notification_refractory_sec = notification_refractory_sec;
+    acc->escalate_threshold = threshold * escalate_multiplier;
+    acc->clear_threshold = clear_threshold;
+    acc->evidence = 0.0f;
+    acc->in_detection = false;
+    acc->last_notification_time_sec = -1e9f;
+}
+
+static inline bool evidence_accumulator_update(
+    EvidenceAccumulatorC* acc,
+    float score,
+    float current_time_sec,
+    bool* is_escalation
+) {
+    if (is_escalation) *is_escalation = false;
+
+    // Leaky integration: S_t = max(0, lambda * S_{t-1} + (s_t - delta))
+    float step_val = score - acc->drift;
+    acc->evidence = acc->decay * acc->evidence + step_val;
+    if (acc->evidence < 0.0f) {
+        acc->evidence = 0.0f;
+    }
+
+    bool emit_notification = false;
+    float time_since_last = current_time_sec - acc->last_notification_time_sec;
+
+    if (!acc->in_detection) {
+        if (acc->evidence >= acc->threshold) {
+            acc->in_detection = true;
+            if (time_since_last >= acc->notification_refractory_sec) {
+                emit_notification = true;
+                acc->last_notification_time_sec = current_time_sec;
+            } else if (acc->evidence >= acc->escalate_threshold) {
+                emit_notification = true;
+                if (is_escalation) *is_escalation = true;
+                acc->last_notification_time_sec = current_time_sec;
+            }
+        }
+    } else {
+        if (acc->evidence >= acc->escalate_threshold && time_since_last >= 15.0f) {
+            emit_notification = true;
+            if (is_escalation) *is_escalation = true;
+            acc->last_notification_time_sec = current_time_sec;
+        }
+        if (acc->evidence < acc->clear_threshold) {
+            acc->in_detection = false;
+        }
+    }
+
+    return emit_notification;
+}
+
+
