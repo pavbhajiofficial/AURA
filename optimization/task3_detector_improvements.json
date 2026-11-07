@@ -1,0 +1,289 @@
+{
+  "metadata": {
+    "harness_git_commit": "5a21d6a1cbeb310ba5f4f7647d87fd1677508023",
+    "evaluation_cohort": "SeizeIT2 BTE Wearable (OpenNeuro ds005873)",
+    "target_fa_budget_24h": 24.0
+  },
+  "part1_tier1_feature_ablation": {
+    "baseline": {
+      "pooled_hits": 7,
+      "pooled_seizures": 14,
+      "pooled_sensitivity": 50.0,
+      "pooled_fa": 32,
+      "pooled_fa_24h": 13.76,
+      "fold_results": {
+        "sub-001": {
+          "selected_threshold": 117.32284717873992,
+          "test_hits": 0,
+          "test_sz": 1,
+          "test_sensitivity": 0.0,
+          "test_fa": 11,
+          "test_hours": 13.703888888888887,
+          "test_fa_24h": 19.264604532371187
+        },
+        "sub-002": {
+          "selected_threshold": 151.05027843160903,
+          "test_hits": 5,
+          "test_sz": 8,
+          "test_sensitivity": 62.5,
+          "test_fa": 8,
+          "test_hours": 17.807222222222222,
+          "test_fa_24h": 10.782142077184663
+        },
+        "sub-004": {
+          "selected_threshold": 131.52475696429113,
+          "test_hits": 1,
+          "test_sz": 4,
+          "test_sensitivity": 25.0,
+          "test_fa": 13,
+          "test_hours": 18.5,
+          "test_fa_24h": 16.864864864864867
+        },
+        "sub-011": {
+          "selected_threshold": 145.82612042281207,
+          "test_hits": 1,
+          "test_sz": 1,
+          "test_sensitivity": 100.0,
+          "test_fa": 0,
+          "test_hours": 5.813055555555556,
+          "test_fa_24h": 0.0
+        }
+      }
+    },
+    "high_low_ratio": {
+      "pooled_hits": 6,
+      "pooled_seizures": 14,
+      "pooled_sensitivity": 42.9,
+      "pooled_fa": 23,
+      "pooled_fa_24h": 9.89,
+      "fold_results": {
+        "sub-001": {
+          "selected_threshold": 240.33855269892274,
+          "test_hits": 0,
+          "test_sz": 1,
+          "test_sensitivity": 0.0,
+          "test_fa": 9,
+          "test_hours": 13.703888888888887,
+          "test_fa_24h": 15.761949162849152
+        },
+        "sub-002": {
+          "selected_threshold": 132.25395028147977,
+          "test_hits": 5,
+          "test_sz": 8,
+          "test_sensitivity": 62.5,
+          "test_fa": 8,
+          "test_hours": 17.807222222222222,
+          "test_fa_24h": 10.782142077184663
+        },
+        "sub-004": {
+          "selected_threshold": 230.4227810202207,
+          "test_hits": 0,
+          "test_sz": 4,
+          "test_sensitivity": 0.0,
+          "test_fa": 6,
+          "test_hours": 18.5,
+          "test_fa_24h": 7.783783783783784
+        },
+        "sub-011": {
+          "selected_threshold": 134.1816563801487,
+          "test_hits": 1,
+          "test_sz": 1,
+          "test_sensitivity": 100.0,
+          "test_fa": 0,
+          "test_hours": 5.813055555555556,
+          "test_fa_24h": 0.0
+        }
+      }
+    },
+    "interchannel_ratio": {
+      "pooled_hits": 6,
+      "pooled_seizures": 14,
+      "pooled_sensitivity": 42.9,
+      "pooled_fa": 38,
+      "pooled_fa_24h": 16.34,
+      "fold_results": {
+        "sub-001": {
+          "selected_threshold": 120.85194180477394,
+          "test_hits": 0,
+          "test_sz": 1,
+          "test_sensitivity": 0.0,
+          "test_fa": 12,
+          "test_hours": 13.703888888888887,
+          "test_fa_24h": 21.015932217132203
+        },
+        "sub-002": {
+          "selected_threshold": 126.01998936552165,
+          "test_hits": 4,
+          "test_sz": 8,
+          "test_sensitivity": 50.0,
+          "test_fa": 10,
+          "test_hours": 17.807222222222222,
+          "test_fa_24h": 13.477677596480827
+        },
+        "sub-004": {
+          "selected_threshold": 106.56620272468138,
+          "test_hits": 1,
+          "test_sz": 4,
+          "test_sensitivity": 25.0,
+          "test_fa": 16,
+          "test_hours": 18.5,
+          "test_fa_24h": 20.756756756756758
+        },
+        "sub-011": {
+          "selected_threshold": 141.96486774668958,
+          "test_hits": 1,
+          "test_sz": 1,
+          "test_sensitivity": 100.0,
+          "test_fa": 0,
+          "test_hours": 5.813055555555556,
+          "test_fa_24h": 0.0
+        }
+      }
+    },
+    "line_length_rhythmicity": {
+      "pooled_hits": 5,
+      "pooled_seizures": 14,
+      "pooled_sensitivity": 35.7,
+      "pooled_fa": 34,
+      "pooled_fa_24h": 14.62,
+      "fold_results": {
+        "sub-001": {
+          "selected_threshold": 126.8003491246849,
+          "test_hits": 0,
+          "test_sz": 1,
+          "test_sensitivity": 0.0,
+          "test_fa": 11,
+          "test_hours": 13.703888888888887,
+          "test_fa_24h": 19.264604532371187
+        },
+        "sub-002": {
+          "selected_threshold": 195.52516340907445,
+          "test_hits": 3,
+          "test_sz": 8,
+          "test_sensitivity": 37.5,
+          "test_fa": 8,
+          "test_hours": 17.807222222222222,
+          "test_fa_24h": 10.782142077184663
+        },
+        "sub-004": {
+          "selected_threshold": 130.85846125613966,
+          "test_hits": 1,
+          "test_sz": 4,
+          "test_sensitivity": 25.0,
+          "test_fa": 15,
+          "test_hours": 18.5,
+          "test_fa_24h": 19.45945945945946
+        },
+        "sub-011": {
+          "selected_threshold": 149.47003647434013,
+          "test_hits": 1,
+          "test_sz": 1,
+          "test_sensitivity": 100.0,
+          "test_fa": 0,
+          "test_hours": 5.813055555555556,
+          "test_fa_24h": 0.0
+        }
+      }
+    }
+  },
+  "part1_decision_summary": {
+    "high_low_ratio": {
+      "delta_sensitivity_pct": -7.54,
+      "delta_sensitivity_95ci": [
+        -23.08,
+        0.0
+      ],
+      "decision": "DROP",
+      "reason": "95% CI [-23.08, 0.00] covers zero (delta=-7.54%)"
+    },
+    "interchannel_ratio": {
+      "delta_sensitivity_pct": -5.79,
+      "delta_sensitivity_95ci": [
+        -12.0,
+        0.0
+      ],
+      "decision": "DROP",
+      "reason": "95% CI [-12.00, 0.00] covers zero (delta=-5.79%)"
+    },
+    "line_length_rhythmicity": {
+      "delta_sensitivity_pct": -11.59,
+      "delta_sensitivity_95ci": [
+        -24.0,
+        0.0
+      ],
+      "decision": "DROP",
+      "reason": "95% CI [-24.00, 0.00] covers zero (delta=-11.59%)"
+    }
+  },
+  "part2_second_stage_verifier": {
+    "n_total_triggers": 40,
+    "n_true_seizure_triggers": 15,
+    "n_false_alarm_triggers": 25,
+    "verifier_auc_on_triggers": 0.515,
+    "fixed_retention_points": {
+      "100_pct_retention": {
+        "verifier_threshold": 0.03074977409906402,
+        "retention_rate_pct": 100.0,
+        "false_alarm_reduction_pct": 0.0,
+        "retained_true_seizures": 15,
+        "retained_false_alarms": 25
+      },
+      "95_pct_retention": {
+        "verifier_threshold": 0.03074977409906402,
+        "retention_rate_pct": 100.0,
+        "false_alarm_reduction_pct": 0.0,
+        "retained_true_seizures": 15,
+        "retained_false_alarms": 25
+      },
+      "90_pct_retention": {
+        "verifier_threshold": 0.09001741833049325,
+        "retention_rate_pct": 93.3,
+        "false_alarm_reduction_pct": 4.0,
+        "retained_true_seizures": 14,
+        "retained_false_alarms": 24
+      },
+      "80_pct_retention": {
+        "verifier_threshold": 0.38445429609581416,
+        "retention_rate_pct": 80.0,
+        "false_alarm_reduction_pct": 24.0,
+        "retained_true_seizures": 12,
+        "retained_false_alarms": 19
+      }
+    },
+    "non_inferiority_margin_analysis": "With N=7 captured true seizures, losing 1 true seizure represents a 14.3% drop in detection. At 100% retention (0 true seizures lost), FA reduction is reported."
+  },
+  "part3_self_calibrating_threshold": {
+    "global_threshold_far_mean": 13.47,
+    "global_threshold_far_std": 4.25,
+    "global_threshold_max_exceedance": 0.0,
+    "self_calibrating_far_mean": 17.92,
+    "self_calibrating_far_std": 9.01,
+    "self_calibrating_max_exceedance": 4.02,
+    "per_patient_comparison": {
+      "sub-001": {
+        "global_threshold_far_24h": 19.26,
+        "self_calibrating_far_24h": 28.02,
+        "budget_exceeded_global": false,
+        "budget_exceeded_self_calib": true
+      },
+      "sub-002": {
+        "global_threshold_far_24h": 10.78,
+        "self_calibrating_far_24h": 16.17,
+        "budget_exceeded_global": false,
+        "budget_exceeded_self_calib": false
+      },
+      "sub-004": {
+        "global_threshold_far_24h": 15.57,
+        "self_calibrating_far_24h": 23.35,
+        "budget_exceeded_global": false,
+        "budget_exceeded_self_calib": false
+      },
+      "sub-011": {
+        "global_threshold_far_24h": 8.26,
+        "self_calibrating_far_24h": 4.13,
+        "budget_exceeded_global": false,
+        "budget_exceeded_self_calib": false
+      }
+    }
+  }
+}

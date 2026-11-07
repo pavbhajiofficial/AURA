@@ -1,0 +1,1345 @@
+{
+  "metadata": {
+    "harness_git_commit": "5a21d6a1cbeb310ba5f4f7647d87fd1677508023",
+    "evaluation_cohort": "SeizeIT2 BTE Wearable (OpenNeuro ds005873)",
+    "total_physical_hours": 55.82,
+    "total_verified_seizures": 14,
+    "target_fa_budget_24h": 24.0,
+    "preictal_tolerance_sec": 30.0,
+    "evaluation_type": "Retrospective Offline Evaluation with Strict LOPO Cross-Validation"
+  },
+  "factorial_arms": [
+    {
+      "config_name": "P2_clamped_no_freeze",
+      "estimator": "P2",
+      "clamp": true,
+      "freeze_mode": "none",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "pooled_hits": 5,
+      "pooled_seizures": 14,
+      "pooled_sensitivity": 35.7,
+      "pooled_sensitivity_95ci": [
+        0.0,
+        60.0
+      ],
+      "pooled_fa": 24,
+      "pooled_hours": 55.82,
+      "pooled_fa_24h": 10.32,
+      "pooled_fa_24h_95ci": [
+        5.92,
+        17.4
+      ],
+      "empirical_p_value_vs_circular_null": 0.0,
+      "chance_null_hits_mean": 0.31,
+      "unreachable_folds_count": 0,
+      "unreachable_folds": [],
+      "seizure_hit_map": {
+        "1": false,
+        "2": false,
+        "3": true,
+        "4": false,
+        "5": true,
+        "6": true,
+        "7": true,
+        "8": false,
+        "9": true,
+        "10": false,
+        "11": false,
+        "12": false,
+        "13": false,
+        "14": false
+      },
+      "per_patient_results": {
+        "sub-001": {
+          "selected_threshold": 56.007910088034706,
+          "budget_met_on_training": true,
+          "test_hits": 0,
+          "test_sz": 1,
+          "test_sensitivity": 0.0,
+          "test_fa": 11,
+          "test_hours": 13.7,
+          "test_fa_24h": 19.26
+        },
+        "sub-002": {
+          "selected_threshold": 56.42742937334849,
+          "budget_met_on_training": true,
+          "test_hits": 5,
+          "test_sz": 8,
+          "test_sensitivity": 62.5,
+          "test_fa": 7,
+          "test_hours": 17.81,
+          "test_fa_24h": 9.43
+        },
+        "sub-004": {
+          "selected_threshold": 82.9888888888889,
+          "budget_met_on_training": true,
+          "test_hits": 0,
+          "test_sz": 4,
+          "test_sensitivity": 0.0,
+          "test_fa": 5,
+          "test_hours": 18.5,
+          "test_fa_24h": 6.49
+        },
+        "sub-011": {
+          "selected_threshold": 59.891138596478726,
+          "budget_met_on_training": true,
+          "test_hits": 0,
+          "test_sz": 1,
+          "test_sensitivity": 0.0,
+          "test_fa": 1,
+          "test_hours": 5.81,
+          "test_fa_24h": 4.13
+        }
+      }
+    },
+    {
+      "config_name": "P2_clamped_outlier_k3",
+      "estimator": "P2",
+      "clamp": true,
+      "freeze_mode": "outlier",
+      "outlier_k": 3.0,
+      "max_freeze_sec": null,
+      "pooled_hits": 5,
+      "pooled_seizures": 14,
+      "pooled_sensitivity": 35.7,
+      "pooled_sensitivity_95ci": [
+        0.0,
+        60.0
+      ],
+      "pooled_fa": 22,
+      "pooled_hours": 55.82,
+      "pooled_fa_24h": 9.46,
+      "pooled_fa_24h_95ci": [
+        3.95,
+        13.71
+      ],
+      "empirical_p_value_vs_circular_null": 0.0,
+      "chance_null_hits_mean": 0.35,
+      "unreachable_folds_count": 0,
+      "unreachable_folds": [],
+      "seizure_hit_map": {
+        "1": false,
+        "2": false,
+        "3": true,
+        "4": true,
+        "5": false,
+        "6": true,
+        "7": true,
+        "8": false,
+        "9": true,
+        "10": false,
+        "11": false,
+        "12": false,
+        "13": false,
+        "14": false
+      },
+      "per_patient_results": {
+        "sub-001": {
+          "selected_threshold": 88.37679070366755,
+          "budget_met_on_training": true,
+          "test_hits": 0,
+          "test_sz": 1,
+          "test_sensitivity": 0.0,
+          "test_fa": 8,
+          "test_hours": 13.7,
+          "test_fa_24h": 14.01
+        },
+        "sub-002": {
+          "selected_threshold": 69.58989840339217,
+          "budget_met_on_training": true,
+          "test_hits": 5,
+          "test_sz": 8,
+          "test_sensitivity": 62.5,
+          "test_fa": 10,
+          "test_hours": 17.81,
+          "test_fa_24h": 13.48
+        },
+        "sub-004": {
+          "selected_threshold": 90.00385615404916,
+          "budget_met_on_training": true,
+          "test_hits": 0,
+          "test_sz": 4,
+          "test_sensitivity": 0.0,
+          "test_fa": 4,
+          "test_hours": 18.5,
+          "test_fa_24h": 5.19
+        },
+        "sub-011": {
+          "selected_threshold": 89.38592469035895,
+          "budget_met_on_training": true,
+          "test_hits": 0,
+          "test_sz": 1,
+          "test_sensitivity": 0.0,
+          "test_fa": 0,
+          "test_hours": 5.81,
+          "test_fa_24h": 0.0
+        }
+      }
+    },
+    {
+      "config_name": "P2_clamped_outlier_k5",
+      "estimator": "P2",
+      "clamp": true,
+      "freeze_mode": "outlier",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "pooled_hits": 5,
+      "pooled_seizures": 14,
+      "pooled_sensitivity": 35.7,
+      "pooled_sensitivity_95ci": [
+        0.0,
+        60.0
+      ],
+      "pooled_fa": 21,
+      "pooled_hours": 55.82,
+      "pooled_fa_24h": 9.03,
+      "pooled_fa_24h_95ci": [
+        4.94,
+        12.19
+      ],
+      "empirical_p_value_vs_circular_null": 0.0,
+      "chance_null_hits_mean": 0.34,
+      "unreachable_folds_count": 0,
+      "unreachable_folds": [],
+      "seizure_hit_map": {
+        "1": false,
+        "2": false,
+        "3": true,
+        "4": true,
+        "5": false,
+        "6": true,
+        "7": true,
+        "8": false,
+        "9": true,
+        "10": false,
+        "11": false,
+        "12": false,
+        "13": false,
+        "14": false
+      },
+      "per_patient_results": {
+        "sub-001": {
+          "selected_threshold": 88.37615119086371,
+          "budget_met_on_training": true,
+          "test_hits": 0,
+          "test_sz": 1,
+          "test_sensitivity": 0.0,
+          "test_fa": 7,
+          "test_hours": 13.7,
+          "test_fa_24h": 12.26
+        },
+        "sub-002": {
+          "selected_threshold": 66.26834687715419,
+          "budget_met_on_training": true,
+          "test_hits": 5,
+          "test_sz": 8,
+          "test_sensitivity": 62.5,
+          "test_fa": 9,
+          "test_hours": 17.81,
+          "test_fa_24h": 12.13
+        },
+        "sub-004": {
+          "selected_threshold": 88.3777777777778,
+          "budget_met_on_training": true,
+          "test_hits": 0,
+          "test_sz": 4,
+          "test_sensitivity": 0.0,
+          "test_fa": 5,
+          "test_hours": 18.5,
+          "test_fa_24h": 6.49
+        },
+        "sub-011": {
+          "selected_threshold": 89.85341769454061,
+          "budget_met_on_training": true,
+          "test_hits": 0,
+          "test_sz": 1,
+          "test_sensitivity": 0.0,
+          "test_fa": 0,
+          "test_hours": 5.81,
+          "test_fa_24h": 0.0
+        }
+      }
+    },
+    {
+      "config_name": "P2_clamped_outlier_k8",
+      "estimator": "P2",
+      "clamp": true,
+      "freeze_mode": "outlier",
+      "outlier_k": 8.0,
+      "max_freeze_sec": null,
+      "pooled_hits": 5,
+      "pooled_seizures": 14,
+      "pooled_sensitivity": 35.7,
+      "pooled_sensitivity_95ci": [
+        0.0,
+        60.0
+      ],
+      "pooled_fa": 18,
+      "pooled_hours": 55.82,
+      "pooled_fa_24h": 7.74,
+      "pooled_fa_24h_95ci": [
+        4.06,
+        10.74
+      ],
+      "empirical_p_value_vs_circular_null": 0.0,
+      "chance_null_hits_mean": 0.26,
+      "unreachable_folds_count": 0,
+      "unreachable_folds": [],
+      "seizure_hit_map": {
+        "1": false,
+        "2": false,
+        "3": true,
+        "4": false,
+        "5": true,
+        "6": true,
+        "7": true,
+        "8": false,
+        "9": true,
+        "10": false,
+        "11": false,
+        "12": false,
+        "13": false,
+        "14": false
+      },
+      "per_patient_results": {
+        "sub-001": {
+          "selected_threshold": 88.37232801649306,
+          "budget_met_on_training": true,
+          "test_hits": 0,
+          "test_sz": 1,
+          "test_sensitivity": 0.0,
+          "test_fa": 7,
+          "test_hours": 13.7,
+          "test_fa_24h": 12.26
+        },
+        "sub-002": {
+          "selected_threshold": 69.5864506961598,
+          "budget_met_on_training": true,
+          "test_hits": 5,
+          "test_sz": 8,
+          "test_sensitivity": 62.5,
+          "test_fa": 4,
+          "test_hours": 17.81,
+          "test_fa_24h": 5.39
+        },
+        "sub-004": {
+          "selected_threshold": 82.9888888888889,
+          "budget_met_on_training": true,
+          "test_hits": 0,
+          "test_sz": 4,
+          "test_sensitivity": 0.0,
+          "test_fa": 7,
+          "test_hours": 18.5,
+          "test_fa_24h": 9.08
+        },
+        "sub-011": {
+          "selected_threshold": 85.79941819808064,
+          "budget_met_on_training": true,
+          "test_hits": 0,
+          "test_sz": 1,
+          "test_sensitivity": 0.0,
+          "test_fa": 0,
+          "test_hours": 5.81,
+          "test_fa_24h": 0.0
+        }
+      }
+    },
+    {
+      "config_name": "P2_clamped_contact_freeze",
+      "estimator": "P2",
+      "clamp": true,
+      "freeze_mode": "contact",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "pooled_hits": 5,
+      "pooled_seizures": 14,
+      "pooled_sensitivity": 35.7,
+      "pooled_sensitivity_95ci": [
+        0.0,
+        60.0
+      ],
+      "pooled_fa": 17,
+      "pooled_hours": 55.82,
+      "pooled_fa_24h": 7.31,
+      "pooled_fa_24h_95ci": [
+        2.31,
+        10.73
+      ],
+      "empirical_p_value_vs_circular_null": 0.0,
+      "chance_null_hits_mean": 0.31,
+      "unreachable_folds_count": 0,
+      "unreachable_folds": [],
+      "seizure_hit_map": {
+        "1": false,
+        "2": false,
+        "3": true,
+        "4": false,
+        "5": true,
+        "6": true,
+        "7": true,
+        "8": false,
+        "9": true,
+        "10": false,
+        "11": false,
+        "12": false,
+        "13": false,
+        "14": false
+      },
+      "per_patient_results": {
+        "sub-001": {
+          "selected_threshold": 88.37230021158855,
+          "budget_met_on_training": true,
+          "test_hits": 0,
+          "test_sz": 1,
+          "test_sensitivity": 0.0,
+          "test_fa": 3,
+          "test_hours": 13.7,
+          "test_fa_24h": 5.25
+        },
+        "sub-002": {
+          "selected_threshold": 56.4344807416132,
+          "budget_met_on_training": true,
+          "test_hits": 5,
+          "test_sz": 8,
+          "test_sensitivity": 62.5,
+          "test_fa": 9,
+          "test_hours": 17.81,
+          "test_fa_24h": 12.13
+        },
+        "sub-004": {
+          "selected_threshold": 82.9888888888889,
+          "budget_met_on_training": true,
+          "test_hits": 0,
+          "test_sz": 4,
+          "test_sensitivity": 0.0,
+          "test_fa": 5,
+          "test_hours": 18.5,
+          "test_fa_24h": 6.49
+        },
+        "sub-011": {
+          "selected_threshold": 88.3777777777778,
+          "budget_met_on_training": true,
+          "test_hits": 0,
+          "test_sz": 1,
+          "test_sensitivity": 0.0,
+          "test_fa": 0,
+          "test_hours": 5.81,
+          "test_fa_24h": 0.0
+        }
+      }
+    },
+    {
+      "config_name": "P2_clamped_both_k5_notimeout",
+      "estimator": "P2",
+      "clamp": true,
+      "freeze_mode": "both",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "pooled_hits": 5,
+      "pooled_seizures": 14,
+      "pooled_sensitivity": 35.7,
+      "pooled_sensitivity_95ci": [
+        0.0,
+        60.0
+      ],
+      "pooled_fa": 22,
+      "pooled_hours": 55.82,
+      "pooled_fa_24h": 9.46,
+      "pooled_fa_24h_95ci": [
+        4.94,
+        12.95
+      ],
+      "empirical_p_value_vs_circular_null": 0.0,
+      "chance_null_hits_mean": 0.36,
+      "unreachable_folds_count": 0,
+      "unreachable_folds": [],
+      "seizure_hit_map": {
+        "1": false,
+        "2": false,
+        "3": true,
+        "4": true,
+        "5": false,
+        "6": true,
+        "7": true,
+        "8": false,
+        "9": true,
+        "10": false,
+        "11": false,
+        "12": false,
+        "13": false,
+        "14": false
+      },
+      "per_patient_results": {
+        "sub-001": {
+          "selected_threshold": 88.37615119086371,
+          "budget_met_on_training": true,
+          "test_hits": 0,
+          "test_sz": 1,
+          "test_sensitivity": 0.0,
+          "test_fa": 7,
+          "test_hours": 13.7,
+          "test_fa_24h": 12.26
+        },
+        "sub-002": {
+          "selected_threshold": 66.26834687715419,
+          "budget_met_on_training": true,
+          "test_hits": 5,
+          "test_sz": 8,
+          "test_sensitivity": 62.5,
+          "test_fa": 10,
+          "test_hours": 17.81,
+          "test_fa_24h": 13.48
+        },
+        "sub-004": {
+          "selected_threshold": 88.3777777777778,
+          "budget_met_on_training": true,
+          "test_hits": 0,
+          "test_sz": 4,
+          "test_sensitivity": 0.0,
+          "test_fa": 5,
+          "test_hours": 18.5,
+          "test_fa_24h": 6.49
+        },
+        "sub-011": {
+          "selected_threshold": 90.13347708758188,
+          "budget_met_on_training": true,
+          "test_hits": 0,
+          "test_sz": 1,
+          "test_sensitivity": 0.0,
+          "test_fa": 0,
+          "test_hours": 5.81,
+          "test_fa_24h": 0.0
+        }
+      }
+    },
+    {
+      "config_name": "P2_clamped_both_k5_timeout30s",
+      "estimator": "P2",
+      "clamp": true,
+      "freeze_mode": "both",
+      "outlier_k": 5.0,
+      "max_freeze_sec": 30,
+      "pooled_hits": 5,
+      "pooled_seizures": 14,
+      "pooled_sensitivity": 35.7,
+      "pooled_sensitivity_95ci": [
+        0.0,
+        60.0
+      ],
+      "pooled_fa": 20,
+      "pooled_hours": 55.82,
+      "pooled_fa_24h": 8.6,
+      "pooled_fa_24h_95ci": [
+        4.06,
+        12.28
+      ],
+      "empirical_p_value_vs_circular_null": 0.0,
+      "chance_null_hits_mean": 0.27,
+      "unreachable_folds_count": 0,
+      "unreachable_folds": [],
+      "seizure_hit_map": {
+        "1": false,
+        "2": false,
+        "3": true,
+        "4": false,
+        "5": true,
+        "6": true,
+        "7": true,
+        "8": true,
+        "9": false,
+        "10": false,
+        "11": false,
+        "12": false,
+        "13": false,
+        "14": false
+      },
+      "per_patient_results": {
+        "sub-001": {
+          "selected_threshold": 88.3723627726237,
+          "budget_met_on_training": true,
+          "test_hits": 0,
+          "test_sz": 1,
+          "test_sensitivity": 0.0,
+          "test_fa": 8,
+          "test_hours": 13.7,
+          "test_fa_24h": 14.01
+        },
+        "sub-002": {
+          "selected_threshold": 79.43231082691865,
+          "budget_met_on_training": true,
+          "test_hits": 5,
+          "test_sz": 8,
+          "test_sensitivity": 62.5,
+          "test_fa": 4,
+          "test_hours": 17.81,
+          "test_fa_24h": 5.39
+        },
+        "sub-004": {
+          "selected_threshold": 88.3777777777778,
+          "budget_met_on_training": true,
+          "test_hits": 0,
+          "test_sz": 4,
+          "test_sensitivity": 0.0,
+          "test_fa": 8,
+          "test_hours": 18.5,
+          "test_fa_24h": 10.38
+        },
+        "sub-011": {
+          "selected_threshold": 88.3777777777778,
+          "budget_met_on_training": true,
+          "test_hits": 0,
+          "test_sz": 1,
+          "test_sensitivity": 0.0,
+          "test_fa": 0,
+          "test_hours": 5.81,
+          "test_fa_24h": 0.0
+        }
+      }
+    },
+    {
+      "config_name": "P2_unclamped_both_k5_timeout30s",
+      "estimator": "P2",
+      "clamp": false,
+      "freeze_mode": "both",
+      "outlier_k": 5.0,
+      "max_freeze_sec": 30,
+      "pooled_hits": 7,
+      "pooled_seizures": 14,
+      "pooled_sensitivity": 50.0,
+      "pooled_sensitivity_95ci": [
+        20.0,
+        75.0
+      ],
+      "pooled_fa": 32,
+      "pooled_hours": 55.82,
+      "pooled_fa_24h": 13.76,
+      "pooled_fa_24h_95ci": [
+        8.13,
+        17.89
+      ],
+      "empirical_p_value_vs_circular_null": 0.0,
+      "chance_null_hits_mean": 0.34,
+      "unreachable_folds_count": 0,
+      "unreachable_folds": [],
+      "seizure_hit_map": {
+        "1": false,
+        "2": false,
+        "3": true,
+        "4": false,
+        "5": true,
+        "6": true,
+        "7": true,
+        "8": true,
+        "9": false,
+        "10": false,
+        "11": true,
+        "12": false,
+        "13": false,
+        "14": true
+      },
+      "per_patient_results": {
+        "sub-001": {
+          "selected_threshold": 117.32284717873992,
+          "budget_met_on_training": true,
+          "test_hits": 0,
+          "test_sz": 1,
+          "test_sensitivity": 0.0,
+          "test_fa": 11,
+          "test_hours": 13.7,
+          "test_fa_24h": 19.26
+        },
+        "sub-002": {
+          "selected_threshold": 151.05027843160903,
+          "budget_met_on_training": true,
+          "test_hits": 5,
+          "test_sz": 8,
+          "test_sensitivity": 62.5,
+          "test_fa": 8,
+          "test_hours": 17.81,
+          "test_fa_24h": 10.78
+        },
+        "sub-004": {
+          "selected_threshold": 131.52475696429113,
+          "budget_met_on_training": true,
+          "test_hits": 1,
+          "test_sz": 4,
+          "test_sensitivity": 25.0,
+          "test_fa": 13,
+          "test_hours": 18.5,
+          "test_fa_24h": 16.86
+        },
+        "sub-011": {
+          "selected_threshold": 145.82612042281207,
+          "budget_met_on_training": true,
+          "test_hits": 1,
+          "test_sz": 1,
+          "test_sensitivity": 100.0,
+          "test_fa": 0,
+          "test_hours": 5.81,
+          "test_fa_24h": 0.0
+        }
+      }
+    },
+    {
+      "config_name": "FIFO_unclamped_no_freeze",
+      "estimator": "FIFO",
+      "clamp": false,
+      "freeze_mode": "none",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "pooled_hits": 6,
+      "pooled_seizures": 14,
+      "pooled_sensitivity": 42.9,
+      "pooled_sensitivity_95ci": [
+        20.0,
+        75.0
+      ],
+      "pooled_fa": 29,
+      "pooled_hours": 55.82,
+      "pooled_fa_24h": 12.47,
+      "pooled_fa_24h_95ci": [
+        8.13,
+        18.38
+      ],
+      "empirical_p_value_vs_circular_null": 0.0,
+      "chance_null_hits_mean": 0.29,
+      "unreachable_folds_count": 0,
+      "unreachable_folds": [],
+      "seizure_hit_map": {
+        "1": false,
+        "2": false,
+        "3": true,
+        "4": false,
+        "5": false,
+        "6": true,
+        "7": true,
+        "8": true,
+        "9": false,
+        "10": false,
+        "11": true,
+        "12": false,
+        "13": false,
+        "14": true
+      },
+      "per_patient_results": {
+        "sub-001": {
+          "selected_threshold": 518.6710389583862,
+          "budget_met_on_training": true,
+          "test_hits": 0,
+          "test_sz": 1,
+          "test_sensitivity": 0.0,
+          "test_fa": 5,
+          "test_hours": 13.7,
+          "test_fa_24h": 8.76
+        },
+        "sub-002": {
+          "selected_threshold": 503.45332899385437,
+          "budget_met_on_training": true,
+          "test_hits": 4,
+          "test_sz": 8,
+          "test_sensitivity": 50.0,
+          "test_fa": 6,
+          "test_hours": 17.81,
+          "test_fa_24h": 8.09
+        },
+        "sub-004": {
+          "selected_threshold": 379.49854555735897,
+          "budget_met_on_training": true,
+          "test_hits": 1,
+          "test_sz": 4,
+          "test_sensitivity": 25.0,
+          "test_fa": 16,
+          "test_hours": 18.5,
+          "test_fa_24h": 20.76
+        },
+        "sub-011": {
+          "selected_threshold": 464.0736480044248,
+          "budget_met_on_training": true,
+          "test_hits": 1,
+          "test_sz": 1,
+          "test_sensitivity": 100.0,
+          "test_fa": 2,
+          "test_hours": 5.81,
+          "test_fa_24h": 8.26
+        }
+      }
+    },
+    {
+      "config_name": "FIFO_clamped_no_freeze",
+      "estimator": "FIFO",
+      "clamp": true,
+      "freeze_mode": "none",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "pooled_hits": 5,
+      "pooled_seizures": 14,
+      "pooled_sensitivity": 35.7,
+      "pooled_sensitivity_95ci": [
+        0.0,
+        60.0
+      ],
+      "pooled_fa": 33,
+      "pooled_hours": 55.82,
+      "pooled_fa_24h": 14.19,
+      "pooled_fa_24h_95ci": [
+        13.11,
+        15.26
+      ],
+      "empirical_p_value_vs_circular_null": 0.0,
+      "chance_null_hits_mean": 0.41,
+      "unreachable_folds_count": 0,
+      "unreachable_folds": [],
+      "seizure_hit_map": {
+        "1": false,
+        "2": false,
+        "3": true,
+        "4": false,
+        "5": true,
+        "6": true,
+        "7": true,
+        "8": true,
+        "9": false,
+        "10": false,
+        "11": false,
+        "12": false,
+        "13": false,
+        "14": false
+      },
+      "per_patient_results": {
+        "sub-001": {
+          "selected_threshold": 88.92368249511725,
+          "budget_met_on_training": true,
+          "test_hits": 0,
+          "test_sz": 1,
+          "test_sensitivity": 0.0,
+          "test_fa": 8,
+          "test_hours": 13.7,
+          "test_fa_24h": 14.01
+        },
+        "sub-002": {
+          "selected_threshold": 89.27810032025535,
+          "budget_met_on_training": true,
+          "test_hits": 5,
+          "test_sz": 8,
+          "test_sensitivity": 62.5,
+          "test_fa": 10,
+          "test_hours": 17.81,
+          "test_fa_24h": 13.48
+        },
+        "sub-004": {
+          "selected_threshold": 95.3013005290313,
+          "budget_met_on_training": true,
+          "test_hits": 0,
+          "test_sz": 4,
+          "test_sensitivity": 0.0,
+          "test_fa": 12,
+          "test_hours": 18.5,
+          "test_fa_24h": 15.57
+        },
+        "sub-011": {
+          "selected_threshold": 88.3777777777778,
+          "budget_met_on_training": true,
+          "test_hits": 0,
+          "test_sz": 1,
+          "test_sensitivity": 0.0,
+          "test_fa": 3,
+          "test_hours": 5.81,
+          "test_fa_24h": 12.39
+        }
+      }
+    },
+    {
+      "config_name": "FIFO_clamped_outlier_k5",
+      "estimator": "FIFO",
+      "clamp": true,
+      "freeze_mode": "outlier",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "pooled_hits": 2,
+      "pooled_seizures": 14,
+      "pooled_sensitivity": 14.3,
+      "pooled_sensitivity_95ci": [
+        0.0,
+        24.0
+      ],
+      "pooled_fa": 32,
+      "pooled_hours": 55.82,
+      "pooled_fa_24h": 13.76,
+      "pooled_fa_24h_95ci": [
+        4.94,
+        22.52
+      ],
+      "empirical_p_value_vs_circular_null": 0.064,
+      "chance_null_hits_mean": 0.47,
+      "unreachable_folds_count": 0,
+      "unreachable_folds": [],
+      "seizure_hit_map": {
+        "1": false,
+        "2": true,
+        "3": false,
+        "4": false,
+        "5": false,
+        "6": false,
+        "7": true,
+        "8": false,
+        "9": false,
+        "10": false,
+        "11": false,
+        "12": false,
+        "13": false,
+        "14": false
+      },
+      "per_patient_results": {
+        "sub-001": {
+          "selected_threshold": 93.76660766601563,
+          "budget_met_on_training": true,
+          "test_hits": 0,
+          "test_sz": 1,
+          "test_sensitivity": 0.0,
+          "test_fa": 9,
+          "test_hours": 13.7,
+          "test_fa_24h": 15.76
+        },
+        "sub-002": {
+          "selected_threshold": 68.97585163789635,
+          "budget_met_on_training": true,
+          "test_hits": 2,
+          "test_sz": 8,
+          "test_sensitivity": 25.0,
+          "test_fa": 18,
+          "test_hours": 17.81,
+          "test_fa_24h": 24.26
+        },
+        "sub-004": {
+          "selected_threshold": 94.72826965062758,
+          "budget_met_on_training": true,
+          "test_hits": 0,
+          "test_sz": 4,
+          "test_sensitivity": 0.0,
+          "test_fa": 3,
+          "test_hours": 18.5,
+          "test_fa_24h": 3.89
+        },
+        "sub-011": {
+          "selected_threshold": 94.67270005573945,
+          "budget_met_on_training": true,
+          "test_hits": 0,
+          "test_sz": 1,
+          "test_sensitivity": 0.0,
+          "test_fa": 2,
+          "test_hours": 5.81,
+          "test_fa_24h": 8.26
+        }
+      }
+    },
+    {
+      "config_name": "FIFO_clamped_contact_freeze",
+      "estimator": "FIFO",
+      "clamp": true,
+      "freeze_mode": "contact",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "pooled_hits": 5,
+      "pooled_seizures": 14,
+      "pooled_sensitivity": 35.7,
+      "pooled_sensitivity_95ci": [
+        0.0,
+        60.0
+      ],
+      "pooled_fa": 36,
+      "pooled_hours": 55.82,
+      "pooled_fa_24h": 15.48,
+      "pooled_fa_24h_95ci": [
+        13.21,
+        17.62
+      ],
+      "empirical_p_value_vs_circular_null": 0.0,
+      "chance_null_hits_mean": 0.42,
+      "unreachable_folds_count": 0,
+      "unreachable_folds": [],
+      "seizure_hit_map": {
+        "1": false,
+        "2": true,
+        "3": false,
+        "4": false,
+        "5": true,
+        "6": true,
+        "7": true,
+        "8": true,
+        "9": false,
+        "10": false,
+        "11": false,
+        "12": false,
+        "13": false,
+        "14": false
+      },
+      "per_patient_results": {
+        "sub-001": {
+          "selected_threshold": 88.3777777777778,
+          "budget_met_on_training": true,
+          "test_hits": 0,
+          "test_sz": 1,
+          "test_sensitivity": 0.0,
+          "test_fa": 9,
+          "test_hours": 13.7,
+          "test_fa_24h": 15.76
+        },
+        "sub-002": {
+          "selected_threshold": 89.27810032025535,
+          "budget_met_on_training": true,
+          "test_hits": 5,
+          "test_sz": 8,
+          "test_sensitivity": 62.5,
+          "test_fa": 10,
+          "test_hours": 17.81,
+          "test_fa_24h": 13.48
+        },
+        "sub-004": {
+          "selected_threshold": 92.54660425522748,
+          "budget_met_on_training": true,
+          "test_hits": 0,
+          "test_sz": 4,
+          "test_sensitivity": 0.0,
+          "test_fa": 14,
+          "test_hours": 18.5,
+          "test_fa_24h": 18.16
+        },
+        "sub-011": {
+          "selected_threshold": 88.3777777777778,
+          "budget_met_on_training": true,
+          "test_hits": 0,
+          "test_sz": 1,
+          "test_sensitivity": 0.0,
+          "test_fa": 3,
+          "test_hours": 5.81,
+          "test_fa_24h": 12.39
+        }
+      }
+    },
+    {
+      "config_name": "FIFO_clamped_both_k5_notimeout",
+      "estimator": "FIFO",
+      "clamp": true,
+      "freeze_mode": "both",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "pooled_hits": 2,
+      "pooled_seizures": 14,
+      "pooled_sensitivity": 14.3,
+      "pooled_sensitivity_95ci": [
+        0.0,
+        24.0
+      ],
+      "pooled_fa": 32,
+      "pooled_hours": 55.82,
+      "pooled_fa_24h": 13.76,
+      "pooled_fa_24h_95ci": [
+        4.94,
+        22.52
+      ],
+      "empirical_p_value_vs_circular_null": 0.063,
+      "chance_null_hits_mean": 0.46,
+      "unreachable_folds_count": 0,
+      "unreachable_folds": [],
+      "seizure_hit_map": {
+        "1": false,
+        "2": true,
+        "3": false,
+        "4": false,
+        "5": false,
+        "6": false,
+        "7": true,
+        "8": false,
+        "9": false,
+        "10": false,
+        "11": false,
+        "12": false,
+        "13": false,
+        "14": false
+      },
+      "per_patient_results": {
+        "sub-001": {
+          "selected_threshold": 93.76660766601563,
+          "budget_met_on_training": true,
+          "test_hits": 0,
+          "test_sz": 1,
+          "test_sensitivity": 0.0,
+          "test_fa": 9,
+          "test_hours": 13.7,
+          "test_fa_24h": 15.76
+        },
+        "sub-002": {
+          "selected_threshold": 69.16723239674286,
+          "budget_met_on_training": true,
+          "test_hits": 2,
+          "test_sz": 8,
+          "test_sensitivity": 25.0,
+          "test_fa": 18,
+          "test_hours": 17.81,
+          "test_fa_24h": 24.26
+        },
+        "sub-004": {
+          "selected_threshold": 93.76666666666668,
+          "budget_met_on_training": true,
+          "test_hits": 0,
+          "test_sz": 4,
+          "test_sensitivity": 0.0,
+          "test_fa": 3,
+          "test_hours": 18.5,
+          "test_fa_24h": 3.89
+        },
+        "sub-011": {
+          "selected_threshold": 93.76666666666668,
+          "budget_met_on_training": true,
+          "test_hits": 0,
+          "test_sz": 1,
+          "test_sensitivity": 0.0,
+          "test_fa": 2,
+          "test_hours": 5.81,
+          "test_fa_24h": 8.26
+        }
+      }
+    },
+    {
+      "config_name": "FIFO_clamped_both_k5_timeout30s",
+      "estimator": "FIFO",
+      "clamp": true,
+      "freeze_mode": "both",
+      "outlier_k": 5.0,
+      "max_freeze_sec": 30,
+      "pooled_hits": 7,
+      "pooled_seizures": 14,
+      "pooled_sensitivity": 50.0,
+      "pooled_sensitivity_95ci": [
+        0.0,
+        60.7
+      ],
+      "pooled_fa": 35,
+      "pooled_hours": 55.82,
+      "pooled_fa_24h": 15.05,
+      "pooled_fa_24h_95ci": [
+        12.19,
+        18.42
+      ],
+      "empirical_p_value_vs_circular_null": 0.0,
+      "chance_null_hits_mean": 0.44,
+      "unreachable_folds_count": 0,
+      "unreachable_folds": [],
+      "seizure_hit_map": {
+        "1": false,
+        "2": true,
+        "3": false,
+        "4": false,
+        "5": true,
+        "6": true,
+        "7": true,
+        "8": true,
+        "9": false,
+        "10": false,
+        "11": true,
+        "12": true,
+        "13": false,
+        "14": false
+      },
+      "per_patient_results": {
+        "sub-001": {
+          "selected_threshold": 90.77115801485851,
+          "budget_met_on_training": true,
+          "test_hits": 0,
+          "test_sz": 1,
+          "test_sensitivity": 0.0,
+          "test_fa": 11,
+          "test_hours": 13.7,
+          "test_fa_24h": 19.26
+        },
+        "sub-002": {
+          "selected_threshold": 92.14713963587144,
+          "budget_met_on_training": true,
+          "test_hits": 5,
+          "test_sz": 8,
+          "test_sensitivity": 62.5,
+          "test_fa": 9,
+          "test_hours": 17.81,
+          "test_fa_24h": 12.13
+        },
+        "sub-004": {
+          "selected_threshold": 91.37232152153466,
+          "budget_met_on_training": true,
+          "test_hits": 2,
+          "test_sz": 4,
+          "test_sensitivity": 50.0,
+          "test_fa": 12,
+          "test_hours": 18.5,
+          "test_fa_24h": 15.57
+        },
+        "sub-011": {
+          "selected_threshold": 91.28193844312776,
+          "budget_met_on_training": true,
+          "test_hits": 0,
+          "test_sz": 1,
+          "test_sensitivity": 0.0,
+          "test_fa": 3,
+          "test_hours": 5.81,
+          "test_fa_24h": 12.39
+        }
+      }
+    }
+  ],
+  "semisynthetic_artifact_injection_test": {
+    "benchmark_type": "SEMI-SYNTHETIC_ARTIFACT_INJECTION",
+    "description": "Synthetic electrode pops, rail drops, and lead-off epochs injected into real clinical recordings.",
+    "injected_events_per_run": {
+      "electrode_pops": 10,
+      "rail_drops": 5,
+      "lead_off_epochs": 3
+    },
+    "arms": {
+      "unfrozen": {
+        "total_induced_false_alarms": 2,
+        "mean_post_artifact_median_displacement_pct": 0.0,
+        "max_post_artifact_median_displacement_pct": 0.06
+      },
+      "freeze_outlier_k5": {
+        "total_induced_false_alarms": 2,
+        "mean_post_artifact_median_displacement_pct": 0.0,
+        "max_post_artifact_median_displacement_pct": 0.06
+      },
+      "freeze_contact": {
+        "total_induced_false_alarms": 4,
+        "mean_post_artifact_median_displacement_pct": 0.01,
+        "max_post_artifact_median_displacement_pct": 0.27
+      },
+      "freeze_both": {
+        "total_induced_false_alarms": 0,
+        "mean_post_artifact_median_displacement_pct": 0.01,
+        "max_post_artifact_median_displacement_pct": 0.07
+      }
+    }
+  },
+  "hardware_sram_and_cycle_audit": {
+    "status": "ANALYTICAL_AND_STRUCT_MEMORY_AUDIT",
+    "notice": "Struct memory sizes derived from C types in firmware/aura_ad8232_firmware/aura_ad8232_pipeline.h. Cycle traces from analytical Cortex-M4F pipeline simulation.",
+    "p2_streaming_normalizer_ram_bytes": 352,
+    "fifo_buffer_normalizer_ram_bytes": 7200,
+    "sram_reduction_factor": 20.45,
+    "measured_ops_per_step": {
+      "p2_update_cycles_dual_ch": 168,
+      "fifo_median_cycles_dual_ch": 1820
+    }
+  },
+  "all_seizures_reference": [
+    {
+      "sz_global_id": 1,
+      "rec_id": "sub-001_ses-01_task-szMonitoring_run-07_eeg",
+      "patient_id": "sub-001",
+      "start_sec": 16300.0,
+      "end_sec": 16443.0,
+      "duration_sec": 143.0
+    },
+    {
+      "sz_global_id": 2,
+      "rec_id": "sub-002_ses-01_task-szMonitoring_run-01_eeg",
+      "patient_id": "sub-002",
+      "start_sec": 4046.0,
+      "end_sec": 4066.0,
+      "duration_sec": 20.0
+    },
+    {
+      "sz_global_id": 3,
+      "rec_id": "sub-002_ses-01_task-szMonitoring_run-01_eeg",
+      "patient_id": "sub-002",
+      "start_sec": 10629.0,
+      "end_sec": 10810.0,
+      "duration_sec": 181.0
+    },
+    {
+      "sz_global_id": 4,
+      "rec_id": "sub-002_ses-01_task-szMonitoring_run-02_eeg",
+      "patient_id": "sub-002",
+      "start_sec": 5224.0,
+      "end_sec": 5336.0,
+      "duration_sec": 112.0
+    },
+    {
+      "sz_global_id": 5,
+      "rec_id": "sub-002_ses-01_task-szMonitoring_run-02_eeg",
+      "patient_id": "sub-002",
+      "start_sec": 13745.0,
+      "end_sec": 13925.0,
+      "duration_sec": 180.0
+    },
+    {
+      "sz_global_id": 6,
+      "rec_id": "sub-002_ses-01_task-szMonitoring_run-09_eeg",
+      "patient_id": "sub-002",
+      "start_sec": 16790.0,
+      "end_sec": 16849.0,
+      "duration_sec": 59.0
+    },
+    {
+      "sz_global_id": 7,
+      "rec_id": "sub-002_ses-01_task-szMonitoring_run-09_eeg",
+      "patient_id": "sub-002",
+      "start_sec": 22216.0,
+      "end_sec": 22334.0,
+      "duration_sec": 118.0
+    },
+    {
+      "sz_global_id": 8,
+      "rec_id": "sub-002_ses-01_task-szMonitoring_run-09_eeg",
+      "patient_id": "sub-002",
+      "start_sec": 27736.0,
+      "end_sec": 27836.0,
+      "duration_sec": 100.0
+    },
+    {
+      "sz_global_id": 9,
+      "rec_id": "sub-002_ses-01_task-szMonitoring_run-09_eeg",
+      "patient_id": "sub-002",
+      "start_sec": 28456.0,
+      "end_sec": 28617.0,
+      "duration_sec": 161.0
+    },
+    {
+      "sz_global_id": 10,
+      "rec_id": "sub-004_ses-01_task-szMonitoring_run-01_eeg",
+      "patient_id": "sub-004",
+      "start_sec": 1359.0,
+      "end_sec": 1401.0,
+      "duration_sec": 42.0
+    },
+    {
+      "sz_global_id": 11,
+      "rec_id": "sub-004_ses-01_task-szMonitoring_run-01_eeg",
+      "patient_id": "sub-004",
+      "start_sec": 8300.0,
+      "end_sec": 8381.0,
+      "duration_sec": 81.0
+    },
+    {
+      "sz_global_id": 12,
+      "rec_id": "sub-004_ses-01_task-szMonitoring_run-01_eeg",
+      "patient_id": "sub-004",
+      "start_sec": 19956.0,
+      "end_sec": 20062.0,
+      "duration_sec": 106.0
+    },
+    {
+      "sz_global_id": 13,
+      "rec_id": "sub-004_ses-01_task-szMonitoring_run-01_eeg",
+      "patient_id": "sub-004",
+      "start_sec": 26559.0,
+      "end_sec": 26644.0,
+      "duration_sec": 85.0
+    },
+    {
+      "sz_global_id": 14,
+      "rec_id": "sub-011_ses-01_task-szMonitoring_run-02_eeg",
+      "patient_id": "sub-011",
+      "start_sec": 33.0,
+      "end_sec": 85.0,
+      "duration_sec": 52.0
+    }
+  ]
+}

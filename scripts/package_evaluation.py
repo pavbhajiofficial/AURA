@@ -35,7 +35,6 @@ EXCLUDE_PATTERNS = [
 ]
 
 CRITICAL_FILES = [
-    "run_ablation_matrix.py",
     "README.md",
     "classifier/temporal_model.py",
     "classifier/fastgrnn_model.py",
@@ -47,8 +46,6 @@ CRITICAL_FILES = [
     "data_pipeline/features_out/groups.npy",
     "data_pipeline/features_out/norm_stats.npz",
     "data_pipeline/features_out/multi_patient_data.npy",
-    "firmware/aura_edge_inference/aura_pipeline.h",
-    "firmware/aura_edge_inference/fastgrnn_weights.h",
     "optimization/evidence_accumulator.py",
     "optimization/train_temporal_ad8232_model.py",
     "optimization/benchmark_alternatives.py",
@@ -58,7 +55,6 @@ CRITICAL_FILES = [
     "tests/test_temporal_model_and_evidence.py",
     "tests/test_compressed_fastgrnn.py",
     "data_pipeline/ad8232_emulation.py",
-    "firmware/aura_ad8232_firmware/aura_ad8232_pipeline.h",
     "optimization/calibration_comparison.py",
     "optimization/cfar_online_threshold.py",
     "optimization/sweep_ad8232_parameters.py",
@@ -75,7 +71,6 @@ CRITICAL_FILES = [
     "optimization/ad8232_parameter_sweep_results.json",
     "optimization/cfar_online_threshold_results.json",
     "tests/golden_vectors_ad8232.json",
-    "tests/test_c_firmware_harness.c",
     "tests/test_ad8232_firmware_parity.py"
 ]
 
