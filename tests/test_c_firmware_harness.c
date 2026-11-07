@@ -348,14 +348,18 @@ static bool test_evidence_accumulator_c(void) {
     HARNESS_ASSERT(!emit, "No alert on baseline score");
     HARNESS_ASSERT(acc.evidence == 0.0f, "Evidence clamped to >= 0");
 
-    // Surge score: 5.0 for 5 consecutive steps
+    // Surge score: 5.0 for 5 consecutive steps: record whether ANY step emitted an alert
+    bool any_alert_emitted = false;
     for (int t = 2; t <= 6; t++) {
         emit = evidence_accumulator_update(&acc, 5.0f, (float)t, &is_esc);
+        if (emit) {
+            any_alert_emitted = true;
+        }
     }
     // After 5 steps of +4.7 with decay 0.9: evidence should exceed 15.0
     HARNESS_ASSERT(acc.evidence >= 15.0f, "Evidence must accumulate above threshold");
     HARNESS_ASSERT(acc.in_detection, "Must enter internal detection state");
-    HARNESS_ASSERT(emit, "Must emit alert upon crossing threshold");
+    HARNESS_ASSERT(any_alert_emitted, "Must emit alert upon crossing threshold");
 
     // Immediate redundant step (t=7s): within 60s refractory, score=5.0 -> no redundant alert
     emit = evidence_accumulator_update(&acc, 5.0f, 7.0f, &is_esc);
@@ -370,6 +374,51 @@ static bool test_evidence_accumulator_c(void) {
     HARNESS_ASSERT(is_esc, "Escalation flag must be true");
 
     printf("  -> [PASSED] CUSUM Evidence Accumulator and Refractory Escalation verified.\n\n");
+    return true;
+}
+
+
+// ==============================================================================
+// Test 8: Streaming Normalizer with Outlier Gate and Freeze Timeout
+// ==============================================================================
+static bool test_streaming_normalizer_c(void) {
+    printf("--- Running Test 8: Streaming Normalizer with Outlier Gate and Timeout ---\n");
+
+    StreamingNormalizer norm;
+    normalizer_init_streaming(&norm, 5); // Warmup=5 windows, outlier_k=5.0, timeout=30
+
+    HARNESS_ASSERT(norm.window_count == 0, "Initial window count must be 0");
+    HARNESS_ASSERT(norm.frozen_windows == 0, "Initial frozen windows must be 0");
+
+    float z0 = 0.0f, z1 = 0.0f;
+
+    // Warmup: feed 10 baseline samples (100.0f)
+    for (int i = 0; i < 10; i++) {
+        normalizer_step_streaming(&norm, 100.0f, 100.0f, &z0, &z1, false);
+    }
+    HARNESS_ASSERT(norm.window_count == 10, "All 10 warmup/baseline windows must be ingested");
+    float med0 = p2_get_estimate(&norm.med_est[0]);
+    HARNESS_ASSERT_NEAR(med0, 100.0f, 5.0f, "Median estimate must track baseline 100.0");
+
+    // Outlier burst: feed large spike (1000.0f), z should be high and freeze updates
+    normalizer_step_streaming(&norm, 1000.0f, 1000.0f, &z0, &z1, false);
+    HARNESS_ASSERT(z0 > 5.0f, "Spike z0 must exceed outlier threshold 5.0");
+    HARNESS_ASSERT(norm.frozen_windows == 1, "Frozen windows must increment on outlier");
+    HARNESS_ASSERT(norm.window_count == 10, "Window count must not increment when frozen");
+
+    // Feed 29 more outlier windows (total 30 frozen windows)
+    for (int i = 0; i < 29; i++) {
+        normalizer_step_streaming(&norm, 1000.0f, 1000.0f, &z0, &z1, false);
+    }
+    HARNESS_ASSERT(norm.frozen_windows == 30, "Must reach 30 consecutive frozen windows");
+    HARNESS_ASSERT(norm.window_count == 10, "Normalizer must remain frozen up to timeout");
+
+    // 31st outlier window: timeout triggers (> 30), forcing adaptation
+    normalizer_step_streaming(&norm, 1000.0f, 1000.0f, &z0, &z1, false);
+    HARNESS_ASSERT(norm.frozen_windows == 0, "Timeout must reset frozen counter to 0");
+    HARNESS_ASSERT(norm.window_count == 11, "Window count must increment as update is forced");
+
+    printf("  -> [PASSED] Streaming Normalizer Outlier Gating and 30s Timeout verified.\n\n");
     return true;
 }
 
@@ -389,6 +438,7 @@ int main(void) {
     ok = ok && test_dynamic_midscale_calibration();
     ok = ok && test_biquad_notch_filter();
     ok = ok && test_evidence_accumulator_c();
+    ok = ok && test_streaming_normalizer_c();
 
     printf("================================================================================\n");
     if (ok) {

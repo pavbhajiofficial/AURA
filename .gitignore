@@ -8,3 +8,6 @@ __pycache__/
 EdgeML/
 # Generated evaluation packages
 dist/
+scratch/
+AURA_condensed_evaluation.zip
+AURA_condensed_evaluation.zip.sha256

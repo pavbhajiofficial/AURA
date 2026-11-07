@@ -1,0 +1,155 @@
+{
+  "pre_registration_metadata": {
+    "title": "AURA Tier 0 Factorial Pre-Registration Protocol (v9)",
+    "date_utc": "2026-11-07",
+    "evaluation_cohort": "SeizeIT2 BTE Wearable (OpenNeuro ds005873)",
+    "evaluation_protocol": "Leave-One-Patient-Out (4 Folds, sub-001, sub-002, sub-004, sub-011)",
+    "designated_baseline_arm": "FIFO_unclamped_no_freeze",
+    "designated_proposed_arm": "P2_unclamped_both_k5_timeout30s",
+    "target_fixed_fa_budgets_24h": [5.0, 10.0, 24.0],
+    "pre_ictal_tolerance_sec": 30.0,
+    "governor_burst_capacity": 2.0,
+    "accumulator_params": {
+      "decay": 0.90,
+      "drift": 0.30,
+      "notification_refractory_sec": 60.0
+    }
+  },
+  "decision_rules": {
+    "threshold_selection": "Threshold selected strictly on training patients only (such that training FAR <= budget). Test patient is evaluated with that frozen threshold and matching governor refill rate.",
+    "statistical_tests": [
+      "Exact McNemar test (paired 2x2 contingency table across 14 seizures)",
+      "Exact two-tailed Sign test on discordant seizure pairs",
+      "Patient-clustered bootstrap 95% confidence interval (1,000 resamples) of paired sensitivity difference (Sens_proposed - Sens_baseline)"
+    ],
+    "reporting_commitment": "If the paired difference between proposed and baseline is not statistically significant (95% CI spans zero or p >= 0.05), state plainly in README and provisional patent specification that detection sensitivity is comparable, with the technical effect being a 20.45x SRAM reduction (352 bytes vs 7,200 bytes)."
+  },
+  "factorial_arms": [
+    {
+      "arm_id": "FIFO_unclamped_no_freeze",
+      "estimator": "FIFO",
+      "clamp": false,
+      "freeze_mode": "none",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "role": "BASELINE_REPRODUCTION"
+    },
+    {
+      "arm_id": "FIFO_clamped_no_freeze",
+      "estimator": "FIFO",
+      "clamp": true,
+      "freeze_mode": "none",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "role": "ABLATION_CLAMP"
+    },
+    {
+      "arm_id": "FIFO_clamped_outlier_k5",
+      "estimator": "FIFO",
+      "clamp": true,
+      "freeze_mode": "outlier",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "role": "ABLATION_OUTLIER_NO_TIMEOUT"
+    },
+    {
+      "arm_id": "FIFO_clamped_contact_freeze",
+      "estimator": "FIFO",
+      "clamp": true,
+      "freeze_mode": "contact",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "role": "ABLATION_CONTACT_ONLY"
+    },
+    {
+      "arm_id": "FIFO_clamped_both_k5_notimeout",
+      "estimator": "FIFO",
+      "clamp": true,
+      "freeze_mode": "both",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "role": "ABLATION_BOTH_NO_TIMEOUT"
+    },
+    {
+      "arm_id": "FIFO_clamped_both_k5_timeout30s",
+      "estimator": "FIFO",
+      "clamp": true,
+      "freeze_mode": "both",
+      "outlier_k": 5.0,
+      "max_freeze_sec": 30,
+      "role": "ABLATION_BOTH_TIMEOUT_RESCUE"
+    },
+    {
+      "arm_id": "P2_clamped_no_freeze",
+      "estimator": "P2",
+      "clamp": true,
+      "freeze_mode": "none",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "role": "ABLATION_P2_CLAMP_NO_FREEZE"
+    },
+    {
+      "arm_id": "P2_clamped_outlier_k3",
+      "estimator": "P2",
+      "clamp": true,
+      "freeze_mode": "outlier",
+      "outlier_k": 3.0,
+      "max_freeze_sec": null,
+      "role": "ABLATION_P2_OUTLIER_K3"
+    },
+    {
+      "arm_id": "P2_clamped_outlier_k5",
+      "estimator": "P2",
+      "clamp": true,
+      "freeze_mode": "outlier",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "role": "ABLATION_P2_OUTLIER_K5"
+    },
+    {
+      "arm_id": "P2_clamped_outlier_k8",
+      "estimator": "P2",
+      "clamp": true,
+      "freeze_mode": "outlier",
+      "outlier_k": 8.0,
+      "max_freeze_sec": null,
+      "role": "ABLATION_P2_OUTLIER_K8"
+    },
+    {
+      "arm_id": "P2_clamped_contact_freeze",
+      "estimator": "P2",
+      "clamp": true,
+      "freeze_mode": "contact",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "role": "ABLATION_P2_CONTACT_ONLY"
+    },
+    {
+      "arm_id": "P2_clamped_both_k5_notimeout",
+      "estimator": "P2",
+      "clamp": true,
+      "freeze_mode": "both",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "role": "ABLATION_P2_BOTH_NO_TIMEOUT"
+    },
+    {
+      "arm_id": "P2_clamped_both_k5_timeout30s",
+      "estimator": "P2",
+      "clamp": true,
+      "freeze_mode": "both",
+      "outlier_k": 5.0,
+      "max_freeze_sec": 30,
+      "role": "ABLATION_P2_CLAMPED_TIMEOUT"
+    },
+    {
+      "arm_id": "P2_unclamped_both_k5_timeout30s",
+      "estimator": "P2",
+      "clamp": false,
+      "freeze_mode": "both",
+      "outlier_k": 5.0,
+      "max_freeze_sec": 30,
+      "role": "PROPOSED_AURA"
+    }
+  ]
+}
