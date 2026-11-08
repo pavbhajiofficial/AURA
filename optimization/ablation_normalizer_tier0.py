@@ -270,6 +270,39 @@ def precompute_stream_scores(recs, cfg):
     return stream_scores
 
 
+def fast_notifs_from_trace(trace, window_times, threshold):
+    n = len(trace)
+    notifications = []
+    in_detection = False
+    last_alert = -1e9
+    escalate_threshold = float(threshold) * 1.8
+    clear_threshold = 0.5
+    refractory_sec = 60.0
+
+    for i in range(n):
+        ev = float(trace[i])
+        t_causal = float(window_times[i]) + 4.0
+
+        if not in_detection:
+            if ev >= threshold:
+                in_detection = True
+                if (t_causal - last_alert) >= refractory_sec:
+                    notifications.append(t_causal)
+                    last_alert = t_causal
+                else:
+                    if ev >= escalate_threshold:
+                        notifications.append(t_causal)
+                        last_alert = t_causal
+        else:
+            if ev >= escalate_threshold and (t_causal - last_alert) >= 15.0:
+                notifications.append(t_causal)
+                last_alert = t_causal
+            if ev < clear_threshold:
+                in_detection = False
+
+    return notifications
+
+
 # ==============================================================================
 # LOPO Factorial Evaluator for a Given FA Budget
 # ==============================================================================
@@ -291,12 +324,14 @@ def evaluate_lopo_arm_at_budget(recs, scores, cfg, all_seizures, target_budget):
 
         # 1. Build training quantile evidence distribution
         all_train_evidence = []
+        train_rec_traces = []
         for r in train_recs:
             rid = r["rec_id"]
             s = scores[rid]
             acc = EvidenceAccumulator(threshold=5.0, decay=0.90, drift=0.30)
             _, _, trace = acc.process_stream(s, r["w_times"])
             all_train_evidence.append(trace)
+            train_rec_traces.append((r, trace))
 
         concat_evidence = np.concatenate(all_train_evidence)
         q_grid = np.linspace(0.80, 0.9995, 35)
@@ -310,11 +345,8 @@ def evaluate_lopo_arm_at_budget(recs, scores, cfg, all_seizures, target_budget):
         all_candidates = []
         for th in th_candidates:
             tr_hits, tr_sz, tr_fa, tr_h = 0, 0, 0, 0.0
-            for r in train_recs:
-                rid = r["rec_id"]
-                s = scores[rid]
-                acc = EvidenceAccumulator(threshold=float(th), decay=0.90, drift=0.30)
-                raw_notifs, _, _ = acc.process_stream(s, r["w_times"])
+            for r, trace in train_rec_traces:
+                raw_notifs = fast_notifs_from_trace(trace, r["w_times"], float(th))
                 gov_notifs = apply_governor_to_notifications(raw_notifs, target_budget)
                 ev = evaluate_events(gov_notifs, r["seizure_intervals"], total_duration_sec=r["dur_sec"], preictal_tolerance_sec=PREICTAL_TOLERANCE_SEC)
                 h = 0
@@ -480,7 +512,7 @@ def compute_paired_tests(arm_hit_map, baseline_hit_map, all_seizures):
 
     delta_mean = float(np.mean(deltas))
     ci_low, ci_high = np.percentile(deltas, [2.5, 97.5])
-    is_significant = (ci_low > 0.0 or ci_high < 0.0) and (p_mcnemar < 0.05)
+    is_significant = bool((ci_low > 0.0 or ci_high < 0.0) and (p_mcnemar < 0.05))
 
     return {
         "contingency_2x2": {
@@ -723,8 +755,19 @@ def main():
     }
 
     out_file = "optimization/tier0_factorial_ablation_results.json"
+    def json_serialize(obj):
+        if isinstance(obj, (np.bool_, bool)):
+            return bool(obj)
+        if isinstance(obj, (np.integer, int)):
+            return int(obj)
+        if isinstance(obj, (np.floating, float)):
+            return float(obj)
+        if isinstance(obj, np.ndarray):
+            return obj.tolist()
+        return str(obj)
+
     with open(out_file, "w") as f:
-        json.dump(output_report, f, indent=2)
+        json.dump(output_report, f, indent=2, default=json_serialize)
 
     print(f"\nSaved complete multi-budget factorial results to '{out_file}'.")
 
