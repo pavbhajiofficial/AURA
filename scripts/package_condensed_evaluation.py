@@ -133,6 +133,8 @@ CRITICAL_VERIFICATION_FILES = [
     "optimization/aura2_cascaded_benchmark_report.json",
     "docs/provisional_patent_draft_outline.md",
     "tests/test_dilated_model_and_72d_features.py",
+    "tests/test_c_harness_and_normalizer_parity.py",
+    "configs/pre_registered_factorial_config.json",
     "data_pipeline/features_out/seizeit2_72d_bilateral.npz"
 ]
 
@@ -254,10 +256,6 @@ def main():
     print("\n" + "=" * 80)
     print("  CONDENSED PACKAGE READY: Directly in project directory for evaluation.")
     print("=" * 80 + "\n")
-
-
-if __name__ == "__main__":
-    main()
 
 
 if __name__ == "__main__":

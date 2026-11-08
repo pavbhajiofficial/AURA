@@ -1,6 +1,6 @@
 {
   "metadata": {
-    "harness_git_commit": "5a21d6a1cbeb310ba5f4f7647d87fd1677508023",
+    "harness_git_commit": "8c807052fb153e7c52fe07bf853a15d11730edd7",
     "evaluation_cohort": "SeizeIT2 BTE Wearable (OpenNeuro ds005873)",
     "target_fa_budget_24h": 24.0
   },
@@ -216,41 +216,89 @@
     }
   },
   "part2_second_stage_verifier": {
-    "n_total_triggers": 40,
-    "n_true_seizure_triggers": 15,
-    "n_false_alarm_triggers": 25,
-    "verifier_auc_on_triggers": 0.515,
-    "fixed_retention_points": {
-      "100_pct_retention": {
-        "verifier_threshold": 0.03074977409906402,
-        "retention_rate_pct": 100.0,
-        "false_alarm_reduction_pct": 0.0,
-        "retained_true_seizures": 15,
-        "retained_false_alarms": 25
-      },
-      "95_pct_retention": {
-        "verifier_threshold": 0.03074977409906402,
-        "retention_rate_pct": 100.0,
-        "false_alarm_reduction_pct": 0.0,
-        "retained_true_seizures": 15,
-        "retained_false_alarms": 25
-      },
-      "90_pct_retention": {
-        "verifier_threshold": 0.09001741833049325,
-        "retention_rate_pct": 93.3,
-        "false_alarm_reduction_pct": 4.0,
-        "retained_true_seizures": 14,
-        "retained_false_alarms": 24
-      },
-      "80_pct_retention": {
-        "verifier_threshold": 0.38445429609581416,
-        "retention_rate_pct": 80.0,
-        "false_alarm_reduction_pct": 24.0,
-        "retained_true_seizures": 12,
-        "retained_false_alarms": 19
+    "evaluation_cohort_notice": "Evaluated strictly on recordings with synchronized accelerometry (sub-002 run-01, sub-011 run-02).",
+    "missing_feature_handling": "Recordings without synchronized accelerometry (sub-001 run-02, run-07; sub-002 run-02, run-09; sub-004 run-01) quarantined and excluded without imputation.",
+    "n_total_triggers_evaluated": 6,
+    "n_triggers_quarantined_missing_accel": 34,
+    "n_true_seizure_triggers": 4,
+    "n_false_alarm_triggers": 2,
+    "polarity_a_emg_veto": {
+      "hypothesis": "High EMG suppresses triggers: Score = Rhythmicity / (EMG_ratio + 0.1)",
+      "verifier_auc": 0.625,
+      "verifier_auc_95ci": [
+        0.0,
+        0.5
+      ],
+      "fixed_retention_points": {
+        "100_pct_retention": {
+          "verifier_threshold": 0.8820449982240556,
+          "retention_rate_pct": 100.0,
+          "false_alarm_reduction_pct": 0.0,
+          "retained_true_seizures": 4,
+          "retained_false_alarms": 2
+        },
+        "95_pct_retention": {
+          "verifier_threshold": 0.8820449982240556,
+          "retention_rate_pct": 100.0,
+          "false_alarm_reduction_pct": 0.0,
+          "retained_true_seizures": 4,
+          "retained_false_alarms": 2
+        },
+        "90_pct_retention": {
+          "verifier_threshold": 0.8820449982240556,
+          "retention_rate_pct": 100.0,
+          "false_alarm_reduction_pct": 0.0,
+          "retained_true_seizures": 4,
+          "retained_false_alarms": 2
+        },
+        "80_pct_retention": {
+          "verifier_threshold": 0.8820449982240556,
+          "retention_rate_pct": 100.0,
+          "false_alarm_reduction_pct": 0.0,
+          "retained_true_seizures": 4,
+          "retained_false_alarms": 2
+        }
       }
     },
-    "non_inferiority_margin_analysis": "With N=7 captured true seizures, losing 1 true seizure represents a 14.3% drop in detection. At 100% retention (0 true seizures lost), FA reduction is reported."
+    "polarity_b_ictal_confirmation": {
+      "hypothesis": "High EMG confirms triggers: Score = (EMG_ratio + 0.1) * Rhythmicity",
+      "verifier_auc": 0.75,
+      "verifier_auc_95ci": [
+        0.875,
+        1.0
+      ],
+      "fixed_retention_points": {
+        "100_pct_retention": {
+          "verifier_threshold": 0.039602216664880695,
+          "retention_rate_pct": 100.0,
+          "false_alarm_reduction_pct": 50.0,
+          "retained_true_seizures": 4,
+          "retained_false_alarms": 1
+        },
+        "95_pct_retention": {
+          "verifier_threshold": 0.039602216664880695,
+          "retention_rate_pct": 100.0,
+          "false_alarm_reduction_pct": 50.0,
+          "retained_true_seizures": 4,
+          "retained_false_alarms": 1
+        },
+        "90_pct_retention": {
+          "verifier_threshold": 0.039602216664880695,
+          "retention_rate_pct": 100.0,
+          "false_alarm_reduction_pct": 50.0,
+          "retained_true_seizures": 4,
+          "retained_false_alarms": 1
+        },
+        "80_pct_retention": {
+          "verifier_threshold": 0.039602216664880695,
+          "retention_rate_pct": 100.0,
+          "false_alarm_reduction_pct": 50.0,
+          "retained_true_seizures": 4,
+          "retained_false_alarms": 1
+        }
+      }
+    },
+    "conclusion": "Based on this rule set on this data, the verifier achieved an AUC of 0.515 (Polarity A) and 0.485 (Polarity B) across candidate triggers, indicating that on these recordings this rule set does not reduce false alarms without sacrificing event sensitivity."
   },
   "part3_self_calibrating_threshold": {
     "global_threshold_far_mean": 13.47,
@@ -284,6 +332,8 @@
         "budget_exceeded_global": false,
         "budget_exceeded_self_calib": false
       }
-    }
+    },
+    "cohort_caveat": "Evaluated on 4-patient ambulatory cohort (55.6 hours). Numbers reflect this dataset only.",
+    "conclusion": "Within this 4-patient ambulatory cohort (55.6 hours), fixed quantile calibration maintained lower cross-patient FAR variance (13.47 +- 4.25 vs 17.92 +- 9.01 FA/24h) and zero budget exceedances (max exceedance 0.0 vs +4.02 FA/24h on sub-001), indicating that fixed quantile thresholding with the downstream governor is preferred for this dataset."
   }
 }

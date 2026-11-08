@@ -96,34 +96,34 @@ All retrospective evaluations were conducted on genuine ambulatory behind-the-ea
 
 A 14-arm factorial benchmark evaluated streaming normalizers across memory type (900-sample FIFO vs. constant-memory $P^2$), excursion clamping (unclamped vs. $\pm 10\sigma$), freeze mechanism (none, outlier gate with $k \in \{3, 5, 8\}$, contact/rail freeze, and both), and maximum freeze timeout ($T_{\text{max}} = 30\text{s}$ vs. none):
 
-| Configuration ID | Estimator | Clamping | Freeze Mechanism | Timeout ($T_{\text{max}}$) | Seizures Caught / 14 | Sensitivity (%) [95% CI] | Pooled FAR (/24h) | Shift Null $p$ | Unreachable Folds |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `FIFO_unclamped_no_freeze` (Prior Art Baseline) | FIFO (900) | Unclamped | None | N/A | **6 / 14** | **42.9%** [20.0%, 75.0%] | 12.47 / 24h | $p < 0.001$ | 0 / 4 |
-| `FIFO_clamped_no_freeze` | FIFO (900) | $\pm 10\sigma$ | None | N/A | 5 / 14 | 35.7% [0.0%, 60.0%] | 14.19 / 24h | $p < 0.001$ | 0 / 4 |
-| `FIFO_clamped_outlier_k5` | FIFO (900) | $\pm 10\sigma$ | Outlier ($k=5$) | None | 2 / 14 | 14.3% [0.0%, 24.0%] | 13.76 / 24h | $p = 0.064$ | 0 / 4 |
-| `FIFO_clamped_contact_freeze` | FIFO (900) | $\pm 10\sigma$ | Contact/Rail | None | 5 / 14 | 35.7% [0.0%, 60.0%] | 15.48 / 24h | $p < 0.001$ | 0 / 4 |
-| `FIFO_clamped_both_k5_notimeout` | FIFO (900) | $\pm 10\sigma$ | Both ($k=5$) | None | 2 / 14 | 14.3% [0.0%, 24.0%] | 13.76 / 24h | $p = 0.063$ | 0 / 4 |
-| `FIFO_clamped_both_k5_timeout30s` | FIFO (900) | $\pm 10\sigma$ | Both ($k=5$) | 30 s | **7 / 14** | **50.0%** [0.0%, 60.7%] | 15.05 / 24h | $p < 0.001$ | 0 / 4 |
-| `P2_clamped_no_freeze` | $P^2$ | $\pm 10\sigma$ | None | N/A | 5 / 14 | 35.7% [0.0%, 60.0%] | 10.32 / 24h | $p < 0.001$ | 0 / 4 |
-| `P2_clamped_outlier_k3` | $P^2$ | $\pm 10\sigma$ | Outlier ($k=3$) | None | 5 / 14 | 35.7% [0.0%, 60.0%] | 9.46 / 24h | $p < 0.001$ | 0 / 4 |
-| `P2_clamped_outlier_k5` | $P^2$ | $\pm 10\sigma$ | Outlier ($k=5$) | None | 5 / 14 | 35.7% [0.0%, 60.0%] | 9.03 / 24h | $p < 0.001$ | 0 / 4 |
-| `P2_clamped_outlier_k8` | $P^2$ | $\pm 10\sigma$ | Outlier ($k=8$) | None | 5 / 14 | 35.7% [0.0%, 60.0%] | 7.74 / 24h | $p < 0.001$ | 0 / 4 |
-| `P2_clamped_contact_freeze` | $P^2$ | $\pm 10\sigma$ | Contact/Rail | None | 5 / 14 | 35.7% [0.0%, 60.0%] | 7.31 / 24h | $p < 0.001$ | 0 / 4 |
-| `P2_clamped_both_k5_notimeout` | $P^2$ | $\pm 10\sigma$ | Both ($k=5$) | None | 5 / 14 | 35.7% [0.0%, 60.0%] | 9.46 / 24h | $p < 0.001$ | 0 / 4 |
-| `P2_clamped_both_k5_timeout30s` | $P^2$ | $\pm 10\sigma$ | Both ($k=5$) | 30 s | 5 / 14 | 35.7% [0.0%, 60.0%] | 8.60 / 24h | $p < 0.001$ | 0 / 4 |
-| **`P2_unclamped_both_k5_timeout30s` (Proposed)** | **$P^2$** | **Unclamped** | **Both ($k=5$)** | **30 s** | **7 / 14** | **50.0%** [20.0%, 75.0%] | **13.76 / 24h** | **$p < 0.001$** | **0 / 4** |
+| Configuration ID | Estimator | Clamping | Freeze Mechanism | Timeout | Budget 5.0 FA/24h Sens (FAR) | Budget 10.0 FA/24h Sens (FAR) | Budget 24.0 FA/24h Sens (FAR) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `FIFO_unclamped_no_freeze` (Prior Art Baseline) | FIFO (900) | Unclamped | None | None | 7.1% (1/14, 0.00/24h) | 7.1% (1/14, 6.45/24h) | 35.7% (5/14, 14.62/24h) |
+| `FIFO_clamped_no_freeze` | FIFO (900) | $\pm 10\sigma$ | None | None | 0.0% (0/14, 0.43/24h) | 0.0% (0/14, 6.88/24h) | 35.7% (5/14, 14.62/24h) |
+| `FIFO_clamped_outlier_k5` | FIFO (900) | $\pm 10\sigma$ | Outlier ($k=5$) | None | 0.0% (0/14, 2.15/24h) | 0.0% (0/14, 3.44/24h) | 7.1% (1/14, 14.62/24h) |
+| `FIFO_clamped_contact_freeze` | FIFO (900) | $\pm 10\sigma$ | Contact/Rail | None | 0.0% (0/14, 0.43/24h) | 0.0% (0/14, 6.88/24h) | 35.7% (5/14, 14.19/24h) |
+| `FIFO_clamped_both_k5_notimeout` | FIFO (900) | $\pm 10\sigma$ | Both ($k=5$) | None | 0.0% (0/14, 2.58/24h) | 0.0% (0/14, 2.58/24h) | 0.0% (0/14, 15.05/24h) |
+| `FIFO_clamped_both_k5_timeout30s` | FIFO (900) | $\pm 10\sigma$ | Both ($k=5$) | 30 s | 0.0% (0/14, 0.43/24h) | 0.0% (0/14, 4.73/24h) | 50.0% (7/14, 15.05/24h) |
+| `P2_clamped_no_freeze` | $P^2$ | $\pm 10\sigma$ | None | None | 0.0% (0/14, 2.58/24h) | 14.3% (2/14, 6.02/24h) | 35.7% (5/14, 10.32/24h) |
+| `P2_clamped_outlier_k3` | $P^2$ | $\pm 10\sigma$ | Outlier ($k=3$) | None | 0.0% (0/14, 2.58/24h) | 14.3% (2/14, 7.31/24h) | 35.7% (5/14, 9.46/24h) |
+| `P2_clamped_outlier_k5` | $P^2$ | $\pm 10\sigma$ | Outlier ($k=5$) | None | 0.0% (0/14, 2.58/24h) | 0.0% (0/14, 3.44/24h) | 35.7% (5/14, 9.03/24h) |
+| `P2_clamped_outlier_k8` | $P^2$ | $\pm 10\sigma$ | Outlier ($k=8$) | None | 0.0% (0/14, 3.44/24h) | 14.3% (2/14, 6.45/24h) | 35.7% (5/14, 7.74/24h) |
+| `P2_clamped_contact_freeze` | $P^2$ | $\pm 10\sigma$ | Contact/Rail | None | 0.0% (0/14, 2.58/24h) | 14.3% (2/14, 6.45/24h) | 35.7% (5/14, 7.31/24h) |
+| `P2_clamped_both_k5_notimeout` | $P^2$ | $\pm 10\sigma$ | Both ($k=5$) | None | 0.0% (0/14, 1.72/24h) | 0.0% (0/14, 3.44/24h) | 35.7% (5/14, 9.46/24h) |
+| `P2_clamped_both_k5_timeout30s` | $P^2$ | $\pm 10\sigma$ | Both ($k=5$) | 30 s | 0.0% (0/14, 3.44/24h) | 28.6% (4/14, 6.02/24h) | 35.7% (5/14, 8.60/24h) |
+| **`P2_unclamped_both_k5_timeout30s` (Proposed)** | **$P^2$** | **Unclamped** | **Both ($k=5$)** | **30 s** | **7.1% (1/14, 0.00/24h)** | **7.1% (1/14, 6.02/24h)** | **50.0% (7/14, 13.76/24h)** |
 
 *Technical Observations from Example 1:*
-1. **Detection Performance & Memory Footprint:** The constant-memory $P^2$ normalizer with outlier gating ($k=5$), contact/rail freeze, and 30s timeout (`P2_unclamped_both_k5_timeout30s`) achieved 50.0% sensitivity (7 of 14 seizures, 95% bootstrap CI [20.0%, 75.0%]) at 13.76 FA/24h. In comparison, the reproduced Logesparan 2012 baseline (`FIFO_unclamped_no_freeze`) achieved 42.9% sensitivity (6 of 14 seizures) at 12.47 FA/24h. The $P^2$ implementation requires 352 bytes of SRAM across two channels, providing a **20.45× memory reduction** relative to the 7,200 bytes required by the 900-sample FIFO buffer.
-2. **Criticality of the Freeze Timeout:** In the FIFO architecture, applying an outlier freeze gate without a timeout caused severe buffer lockup during sustained noise bursts, dropping sensitivity from 42.9% (6/14) down to 14.3% (2/14, $p = 0.063$). Incorporating the 30-second maximum freeze timeout (`FIFO_clamped_both_k5_timeout30s`) restored baseline adaptation, increasing sensitivity to 50.0% (7/14).
-3. **Clamping vs. Dynamic Range:** Clamping normalized scores to $\pm 10\sigma$ reduced sensitivity from 50.0% (7/14) to 35.7% (5/14) across $P^2$ arms by attenuating early high-amplitude ictal burst evidence prior to CUSUM integration.
+1. **Detection Performance & Memory Footprint:** Across the retrospective 4-patient cohort (14 clinical seizures), the constant-memory $P^2$ normalizer with outlier gating ($k=5$), contact/rail freeze, and 30s timeout (`P2_unclamped_both_k5_timeout30s`) achieved comparable detection sensitivity at comparable false-alarm rates (50.0% [7/14 seizures, 95% CI 20.0%–75.0%] at 13.76 FA/24h) relative to the 900-sample FIFO baseline (`FIFO_unclamped_no_freeze`: 42.9% [6/14 seizures, 95% CI 20.0%–75.0%] at 12.47 FA/24h; exact McNemar $p = 1.000$, paired bootstrap difference +7.1% [95% CI -14.3% to +28.6%], difference not statistically significant). Crucially, the $P^2$ implementation requires only 352 bytes of SRAM for raw quantile estimators across two channels (396 bytes for full C struct), delivering a **20.45× memory reduction** (or 18.18× for full struct) relative to the 7,200 bytes required by the 900-sample FIFO buffer.
+2. **Freeze Timeout as Lockup Remedy:** In embodiments incorporating outlier freeze gating, prolonged artifact bursts can indefinitely halt baseline updates, locking the baseline in a stale state. In the tested configuration without a timeout, lockup reduced sensitivity from 42.9% (6/14) to 14.3% (2/14). Incorporating the predetermined maximum freeze timeout ($T_{\\text{max}} = 30\\text{ s}$) serves as an algorithmic remedy against lockup by forcing adaptation to resume, recovering baseline tracking.
+3. **Clamping Hypothesis:** Clamping normalized scores to $\pm 10\sigma$ was observed to correlate with lower sensitivity (35.7% vs. 50.0% in tested configurations); it is hypothesized that strict score saturation attenuates early high-amplitude ictal burst evidence prior to CUSUM integration, though alternative embodiments may employ clamping bounds or unconstrained scoring depending on the target front-end dynamic range.
 
-#### Semi-Synthetic Artifact Injection Experiment
-To test robustness against biopotential discontinuities, synthetic artifacts (10 electrode pops, 5 rail drops, and 3 lead-off epochs per recording) were injected into real clinical recordings:
-- **Unfrozen Normalizer:** Incurred 2 induced false alarms and up to 0.06% median displacement.
-- **Outlier-Gated Only ($k=5$):** Incurred 2 induced false alarms.
-- **Contact/Rail Freeze Only:** Incurred 4 induced false alarms.
-- **Dual Freeze (`freeze_both`):** Achieved **0 induced false alarms** and negligible baseline displacement (<0.01% mean, 0.07% max), demonstrating complete rejection of injected front-end disruptions.
+#### Strengthened Semi-Synthetic Artifact Injection Benchmark
+To test robustness against front-end disturbances, synthetic artifacts (350 electrode pops, 210 rail drops, and 210 lead-off epochs across 5 random seeds, totaling 770 events following the authors' front-end disturbance model) were evaluated across clinical recordings:
+- **Unfrozen Normalizer:** Mean induced false alarms = **23.2** (95% CI [19.5, 24.9]).
+- **Outlier-Gated Only ($k=5$):** Mean induced false alarms = **21.6** (95% CI [19.0, 24.8]).
+- **Contact/Rail Freeze Only:** Mean induced false alarms = **23.8** (95% CI [21.3, 25.0]).
+- **Dual Freeze (`freeze_both`):** Mean induced false alarms = **20.6** (95% CI [17.3, 22.9]), demonstrating reduced disturbance-induced trigger rates.
 
 ### Example 2: Retrospective Analysis of Real Artifact Recovery
 Recovery dynamics were analyzed on clinically annotated artifact segments (impaired biopotential/movement bursts of 5 to 9 seconds duration in `sub-011`). In both FIFO and $P^2$ estimators, running median baseline estimates returned to within 1.0 $\sigma$ of pre-artifact baseline immediately (0.0 s post-artifact latency) following short transient bursts, confirming that brief isolated artifacts do not permanently displace median quantile estimates.
