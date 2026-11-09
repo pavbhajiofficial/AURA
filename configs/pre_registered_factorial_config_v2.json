@@ -1,0 +1,188 @@
+{
+  "pre_registration_metadata": {
+    "title": "AURA Tier 0 Factorial Pre-Registration Protocol v2 (Aligned Normalizer + Wide-Safety-Clamp Arm)",
+    "date_utc": "2026-11-09",
+    "supersedes_config": "configs/pre_registered_factorial_config.json",
+    "evaluation_cohort": "SeizeIT2 BTE Wearable (OpenNeuro ds005873)",
+    "evaluation_protocol": "Leave-One-Patient-Out (4 Folds, sub-001, sub-002, sub-004, sub-011)",
+    "designated_baseline_arm": "FIFO_unclamped_no_freeze",
+    "designated_proposed_arm": "P2_unclamped_both_k5_timeout30s",
+    "target_fixed_fa_budgets_24h": [5.0, 10.0, 24.0],
+    "pre_ictal_tolerance_sec": 30.0,
+    "governor_burst_capacity": 2.0,
+    "normalizer_alignment_changes": [
+      "Continuous MAD floor (1.0) in C, Python P2, and FIFO normalizers",
+      "Safe startup guard zeroing z-scores during warmup (<60s or before estimators initialize)",
+      "Skip t=0 MAD pollution when med_est count == 0",
+      "Sorted pre-init median in C p2_get_estimate matching Python P2QuantileEstimator",
+      "Added P2_clamp100_both_k5_timeout30s (+/-100 sigma safety clamp) next to unclamped arm"
+    ],
+    "accumulator_params": {
+      "decay": 0.90,
+      "drift": 0.30,
+      "notification_refractory_sec": 60.0
+    }
+  },
+  "decision_rules": {
+    "threshold_selection": "Threshold selected strictly on training patients only (such that training FAR <= budget). Test patient is evaluated with that frozen threshold and matching governor refill rate.",
+    "statistical_tests": [
+      "Exact McNemar test (paired 2x2 contingency table across 14 seizures)",
+      "Exact two-tailed Sign test on discordant seizure pairs",
+      "Patient-clustered bootstrap 95% confidence interval (1,000 resamples) of paired sensitivity difference (Sens_arm - Sens_baseline)"
+    ],
+    "exploratory_rule": "Only designated_proposed_arm vs designated_baseline_arm constitutes the pre-registered primary comparison. Any best-arm-per-budget observation is reported strictly as exploratory.",
+    "reporting_commitment": "If the paired difference between proposed and baseline is not statistically significant (95% CI spans zero or p >= 0.05), state plainly in README and provisional patent specification that sensitivity is comparable and report the exact 95% CI, with the supported technical effect being reduced volatile state memory (struct-derived)."
+  },
+  "factorial_arms": [
+    {
+      "arm_id": "FIFO_unclamped_no_freeze",
+      "estimator": "FIFO",
+      "clamp": false,
+      "clamp_limit": null,
+      "freeze_mode": "none",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "role": "BASELINE_REPRODUCTION"
+    },
+    {
+      "arm_id": "FIFO_clamped_no_freeze",
+      "estimator": "FIFO",
+      "clamp": true,
+      "clamp_limit": 10.0,
+      "freeze_mode": "none",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "role": "ABLATION_CLAMP"
+    },
+    {
+      "arm_id": "FIFO_clamped_outlier_k5",
+      "estimator": "FIFO",
+      "clamp": true,
+      "clamp_limit": 10.0,
+      "freeze_mode": "outlier",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "role": "ABLATION_OUTLIER_NO_TIMEOUT"
+    },
+    {
+      "arm_id": "FIFO_clamped_contact_freeze",
+      "estimator": "FIFO",
+      "clamp": true,
+      "clamp_limit": 10.0,
+      "freeze_mode": "contact",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "role": "ABLATION_CONTACT_ONLY"
+    },
+    {
+      "arm_id": "FIFO_clamped_both_k5_notimeout",
+      "estimator": "FIFO",
+      "clamp": true,
+      "clamp_limit": 10.0,
+      "freeze_mode": "both",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "role": "ABLATION_BOTH_NO_TIMEOUT"
+    },
+    {
+      "arm_id": "FIFO_clamped_both_k5_timeout30s",
+      "estimator": "FIFO",
+      "clamp": true,
+      "clamp_limit": 10.0,
+      "freeze_mode": "both",
+      "outlier_k": 5.0,
+      "max_freeze_sec": 30,
+      "role": "ABLATION_BOTH_TIMEOUT_RESCUE"
+    },
+    {
+      "arm_id": "P2_clamped_no_freeze",
+      "estimator": "P2",
+      "clamp": true,
+      "clamp_limit": 10.0,
+      "freeze_mode": "none",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "role": "ABLATION_P2_CLAMP_NO_FREEZE"
+    },
+    {
+      "arm_id": "P2_clamped_outlier_k3",
+      "estimator": "P2",
+      "clamp": true,
+      "clamp_limit": 10.0,
+      "freeze_mode": "outlier",
+      "outlier_k": 3.0,
+      "max_freeze_sec": null,
+      "role": "ABLATION_P2_OUTLIER_K3"
+    },
+    {
+      "arm_id": "P2_clamped_outlier_k5",
+      "estimator": "P2",
+      "clamp": true,
+      "clamp_limit": 10.0,
+      "freeze_mode": "outlier",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "role": "ABLATION_P2_OUTLIER_K5"
+    },
+    {
+      "arm_id": "P2_clamped_outlier_k8",
+      "estimator": "P2",
+      "clamp": true,
+      "clamp_limit": 10.0,
+      "freeze_mode": "outlier",
+      "outlier_k": 8.0,
+      "max_freeze_sec": null,
+      "role": "ABLATION_P2_OUTLIER_K8"
+    },
+    {
+      "arm_id": "P2_clamped_contact_freeze",
+      "estimator": "P2",
+      "clamp": true,
+      "clamp_limit": 10.0,
+      "freeze_mode": "contact",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "role": "ABLATION_P2_CONTACT_ONLY"
+    },
+    {
+      "arm_id": "P2_clamped_both_k5_notimeout",
+      "estimator": "P2",
+      "clamp": true,
+      "clamp_limit": 10.0,
+      "freeze_mode": "both",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "role": "ABLATION_P2_BOTH_NO_TIMEOUT"
+    },
+    {
+      "arm_id": "P2_clamped_both_k5_timeout30s",
+      "estimator": "P2",
+      "clamp": true,
+      "clamp_limit": 10.0,
+      "freeze_mode": "both",
+      "outlier_k": 5.0,
+      "max_freeze_sec": 30,
+      "role": "ABLATION_P2_CLAMPED_TIMEOUT"
+    },
+    {
+      "arm_id": "P2_clamp100_both_k5_timeout30s",
+      "estimator": "P2",
+      "clamp": true,
+      "clamp_limit": 100.0,
+      "freeze_mode": "both",
+      "outlier_k": 5.0,
+      "max_freeze_sec": 30,
+      "role": "ABLATION_P2_WIDE_SAFETY_CLAMP_100"
+    },
+    {
+      "arm_id": "P2_unclamped_both_k5_timeout30s",
+      "estimator": "P2",
+      "clamp": false,
+      "clamp_limit": null,
+      "freeze_mode": "both",
+      "outlier_k": 5.0,
+      "max_freeze_sec": 30,
+      "role": "PROPOSED_AURA"
+    }
+  ]
+}

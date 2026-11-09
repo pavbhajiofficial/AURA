@@ -127,6 +127,7 @@ CRITICAL_VERIFICATION_FILES = [
     "optimization/prior_art_comparison_report.json",
     "optimization/ablation_normalizer_tier0.py",
     "optimization/tier0_factorial_ablation_results.json",
+    "optimization/archive/tier0_factorial_ablation_results_b350d74.json",
     "optimization/improve_detector_tier1_tier2.py",
     "optimization/task3_detector_improvements.json",
     "optimization/run_aura2_cascaded_benchmark.py",
@@ -135,6 +136,7 @@ CRITICAL_VERIFICATION_FILES = [
     "tests/test_dilated_model_and_72d_features.py",
     "tests/test_c_harness_and_normalizer_parity.py",
     "configs/pre_registered_factorial_config.json",
+    "configs/pre_registered_factorial_config_v2.json",
     "data_pipeline/features_out/seizeit2_72d_bilateral.npz"
 ]
 

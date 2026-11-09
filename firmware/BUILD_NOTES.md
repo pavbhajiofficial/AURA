@@ -20,7 +20,7 @@
 - `firmware/aura_edge_inference/benchmark_windows.h`: `acf6bd1b3ccb7e882431e4fdec1308619aec9d66fa9b5798bbd576fa537414e7`
 - `firmware/aura_edge_inference/fastgrnn_weights.h`: `7a678b5378adda72b5f8108ad2e601ffbb3f417bf717177522f6b04b8c301a16`
 - `firmware/aura_ad8232_firmware/aura_ad8232_firmware.ino`: `e06215ba2be05b970fd2981221fbf9959d97b9bae210f4a7c324609ce41df8be`
-- `firmware/aura_ad8232_firmware/aura_ad8232_pipeline.h`: `ac3b667da546f3f06e133cc262724f04bcef85182b5d424e7687eaf49e6c70f2`
+- `firmware/aura_ad8232_firmware/aura_ad8232_pipeline.h`: `ee37dc6575fb987759ef2c810408fa9fe6fccf1f37df2054c9d16a7b2547dc38`
 - `firmware/aura_ad8232_firmware/aura_ad8232_saadc.h`: `9422249ab0dde0af5c20cdca21b7bf96173e2e773a4c44b8baebcf4af05832c4`
 
 ---

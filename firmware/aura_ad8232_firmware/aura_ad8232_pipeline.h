@@ -450,7 +450,22 @@ static inline float p2_update(P2Estimator* est, float x) {
 static inline float p2_get_estimate(const P2Estimator* est) {
     if (!est->initialized) {
         if (est->count == 0) return 0.0f;
-        return est->q[est->count / 2];
+        float tmp[5];
+        int n = est->count;
+        if (n > 5) n = 5;
+        for (int i = 0; i < n; i++) {
+            tmp[i] = est->q[i];
+        }
+        for (int i = 0; i < n - 1; i++) {
+            for (int j = i + 1; j < n; j++) {
+                if (tmp[i] > tmp[j]) {
+                    float sw = tmp[i];
+                    tmp[i] = tmp[j];
+                    tmp[j] = sw;
+                }
+            }
+        }
+        return tmp[n / 2];
     }
     return est->q[2];
 }
@@ -458,6 +473,8 @@ static inline float p2_get_estimate(const P2Estimator* est) {
 // ==============================================================================
 // 4. Dual-Channel Streaming Robust Normalizer
 // ==============================================================================
+#define AURA_NORMALIZER_MAD_FLOOR 1.0f
+
 typedef struct {
     P2Estimator med_est[2];
     P2Estimator mad_est[2];
@@ -469,6 +486,15 @@ typedef struct {
     int max_freeze_windows; // e.g. 30 windows (30s @ 1.0s stride)
     int frozen_windows;     // Consecutive frozen windows counter
 } StreamingNormalizer;
+
+typedef struct {
+    float med[2];
+    float mad[2];
+    float z[2];
+    bool frozen;
+    int frozen_windows;
+    int window_count;
+} StreamingNormalizerDebug;
 
 static inline void normalizer_init_streaming(StreamingNormalizer* norm, int warmup) {
     p2_init(&norm->med_est[0], 0.5f);
@@ -499,36 +525,47 @@ static inline void normalizer_init_streaming_ext(
     norm->max_freeze_windows = max_freeze_windows;
 }
 
-static inline void normalizer_step_streaming(
+static inline void normalizer_step_streaming_debug(
     StreamingNormalizer* norm,
     float raw_ll_ch0,
     float raw_ll_ch1,
     float* z_ch0,
     float* z_ch1,
-    bool freeze_updates
+    bool freeze_updates,
+    StreamingNormalizerDebug* dbg
 ) {
     float raw_vals[2] = {raw_ll_ch0, raw_ll_ch1};
-    float z_raw[2];
-    float z_out[2];
-    float med[2];
+    float z_raw[2] = {0.0f, 0.0f};
+    float z_out[2] = {0.0f, 0.0f};
+    float med[2] = {0.0f, 0.0f};
+    float mad[2] = {AURA_NORMALIZER_MAD_FLOOR, AURA_NORMALIZER_MAD_FLOOR};
+
+    bool estimators_ready = (norm->med_est[0].initialized && norm->mad_est[0].initialized &&
+                             norm->med_est[1].initialized && norm->mad_est[1].initialized);
+    bool in_warmup = (norm->window_count < norm->warmup_windows) || !estimators_ready;
 
     for (int ch = 0; ch < 2; ch++) {
         med[ch] = p2_get_estimate(&norm->med_est[ch]);
         float raw_mad = p2_get_estimate(&norm->mad_est[ch]);
-        float mad = (raw_mad * 1.4826f);
-        if (mad < 1e-4f) mad = 1.0f;
+        float scaled_mad = raw_mad * 1.4826f;
+        mad[ch] = (scaled_mad < AURA_NORMALIZER_MAD_FLOOR) ? AURA_NORMALIZER_MAD_FLOOR : scaled_mad;
 
-        float z = (raw_vals[ch] - med[ch]) / mad;
-        z_raw[ch] = z;
+        if (in_warmup) {
+            // Safe startup guard: zero z-score until warm-up and initial P^2 markers complete
+            z_raw[ch] = 0.0f;
+            z_out[ch] = 0.0f;
+        } else {
+            float z = (raw_vals[ch] - med[ch]) / mad[ch];
+            z_raw[ch] = z;
 
-        if (norm->clamp) {
-            if (z > norm->clamp_limit) z = norm->clamp_limit;
-            if (z < -norm->clamp_limit) z = -norm->clamp_limit;
+            if (norm->clamp) {
+                if (z > norm->clamp_limit) z = norm->clamp_limit;
+                if (z < -norm->clamp_limit) z = -norm->clamp_limit;
+            }
+            z_out[ch] = z;
         }
-        z_out[ch] = z;
     }
 
-    bool in_warmup = (norm->window_count < norm->warmup_windows);
     bool should_freeze = false;
 
     if (!in_warmup) {
@@ -551,14 +588,39 @@ static inline void normalizer_step_streaming(
 
     if (!should_freeze) {
         for (int ch = 0; ch < 2; ch++) {
+            bool med_had_samples = (norm->med_est[ch].count > 0);
             p2_update(&norm->med_est[ch], raw_vals[ch]);
-            p2_update(&norm->mad_est[ch], fabsf(raw_vals[ch] - med[ch]));
+            if (med_had_samples) {
+                p2_update(&norm->mad_est[ch], fabsf(raw_vals[ch] - med[ch]));
+            }
         }
         norm->window_count++;
     }
 
+    if (dbg != NULL) {
+        for (int ch = 0; ch < 2; ch++) {
+            dbg->med[ch] = med[ch];
+            dbg->mad[ch] = mad[ch];
+            dbg->z[ch] = z_out[ch];
+        }
+        dbg->frozen = should_freeze;
+        dbg->frozen_windows = norm->frozen_windows;
+        dbg->window_count = norm->window_count;
+    }
+
     *z_ch0 = z_out[0];
     *z_ch1 = z_out[1];
+}
+
+static inline void normalizer_step_streaming(
+    StreamingNormalizer* norm,
+    float raw_ll_ch0,
+    float raw_ll_ch1,
+    float* z_ch0,
+    float* z_ch1,
+    bool freeze_updates
+) {
+    normalizer_step_streaming_debug(norm, raw_ll_ch0, raw_ll_ch1, z_ch0, z_ch1, freeze_updates, NULL);
 }
 
 // ==============================================================================

@@ -128,10 +128,11 @@ class StreamingRobustNormalizer:
     Total RAM footprint per feature: ~80 bytes.
     Replaces 900-window (3.6 KB per feature) historical buffer with 0(1) storage.
     """
-    def __init__(self, num_features=1, warmup_windows=60, mad_multiplier=1.4826):
+    def __init__(self, num_features=1, warmup_windows=60, mad_multiplier=1.4826, mad_floor=1.0):
         self.num_features = num_features
         self.warmup_windows = warmup_windows
         self.mad_multiplier = mad_multiplier
+        self.mad_floor = float(mad_floor)
         self.med_estimators = [P2QuantileEstimator(p=0.5) for _ in range(num_features)]
         self.mad_estimators = [P2QuantileEstimator(p=0.5) for _ in range(num_features)]
         self.window_count = 0
@@ -139,38 +140,55 @@ class StreamingRobustNormalizer:
     def update_and_transform(self, x_vec, freeze_update=False):
         """
         Processes a vector of features x_vec:
+        - Safe startup guard: outputs z=0.0 until warmup_windows and all P^2 estimators initialize.
         - If freeze_update is True, normalizes using current baseline without state update.
         - Robust outlier rejection: observations exceeding 5.0 * MAD are excluded from updates.
         """
         x_arr = np.atleast_1d(x_vec).astype(np.float32)
         z_norm = np.zeros_like(x_arr)
+        z_raw = np.zeros(self.num_features, dtype=np.float32)
+
+        estimators_ready = all(
+            self.med_estimators[i].initialized and self.mad_estimators[i].initialized
+            for i in range(self.num_features)
+        )
+        in_warmup = (self.window_count < self.warmup_windows) or (not estimators_ready)
+
+        pre_meds = [self.med_estimators[i].get_estimate() for i in range(self.num_features)]
 
         for i in range(self.num_features):
             val = float(x_arr[i])
-            curr_med = self.med_estimators[i].get_estimate()
+            curr_med = pre_meds[i]
             curr_raw_mad = self.mad_estimators[i].get_estimate()
-            curr_mad = max(1e-4, curr_raw_mad * self.mad_multiplier)
+            curr_mad = max(self.mad_floor, curr_raw_mad * self.mad_multiplier)
 
-            # Compute normalized z-score
-            z = (val - curr_med) / curr_mad
-            z_clipped = np.clip(z, -10.0, 10.0)
+            if in_warmup:
+                z = 0.0
+                z_clipped = 0.0
+            else:
+                z = (val - curr_med) / curr_mad
+                z_clipped = np.clip(z, -10.0, 10.0)
+
+            z_raw[i] = z
             z_norm[i] = z_clipped
 
-            # Robust adaptation: update baseline only if within 5.0 sigma or during initial warmup
-            if not freeze_update:
-                if self.window_count < self.warmup_windows or abs(z) <= 5.0:
-                    self.med_estimators[i].update(val)
-                    abs_dev = abs(val - curr_med)
-                    self.mad_estimators[i].update(abs_dev)
-
+        # Robust adaptation: update baseline only if within 5.0 sigma or during initial warmup
         if not freeze_update:
-            self.window_count += 1
+            outlier_exceeded = (not in_warmup) and any(abs(float(z_raw[i])) > 5.0 for i in range(self.num_features))
+            if in_warmup or not outlier_exceeded:
+                for i in range(self.num_features):
+                    val = float(x_arr[i])
+                    med_had_samples = (self.med_estimators[i].count > 0)
+                    self.med_estimators[i].update(val)
+                    if med_had_samples:
+                        self.mad_estimators[i].update(abs(val - pre_meds[i]))
+                self.window_count += 1
 
         return z_norm
 
     def get_baseline(self):
         meds = np.array([self.med_estimators[i].get_estimate() for i in range(self.num_features)])
-        mads = np.array([max(1e-4, self.mad_estimators[i].get_estimate() * self.mad_multiplier) for i in range(self.num_features)])
+        mads = np.array([max(self.mad_floor, self.mad_estimators[i].get_estimate() * self.mad_multiplier) for i in range(self.num_features)])
         return meds, mads
 
 

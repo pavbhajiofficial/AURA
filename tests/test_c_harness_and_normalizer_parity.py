@@ -4,8 +4,11 @@ tests/test_c_harness_and_normalizer_parity.py
 Verifies:
 1. Compilation and execution of the C firmware test harness using host GCC (-Wall -Wextra).
 2. Compilation and execution with sanitizers (-fsanitize=address,undefined).
-3. Parity between the Python P2 normalizer and the C StreamingNormalizer (outlier gate, freeze timeout, unclamped).
-4. Compilation and size verification with the ARM Cortex-M4F embedded toolchain (arm-none-eabi-gcc).
+3. Compilation and ELF/map size verification with the ARM Cortex-M4F embedded toolchain
+   (arm-none-eabi-gcc read from ARM_GCC_PATH / AURA_ARM_GCC environment variable or PATH).
+4. Per-step debug parity between Python P2Normalizer and C StreamingNormalizer
+   (med, mad, z, frozen, frozen_windows, window_count), validating warm-up and
+   post-warm-up alignment within < 1e-3.
 """
 
 import unittest
@@ -15,6 +18,7 @@ import tempfile
 import os
 import sys
 import json
+import re
 import numpy as np
 
 # Path definitions
@@ -22,82 +26,204 @@ ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 C_HARNESS_PATH = os.path.join(ROOT_DIR, "tests", "test_c_firmware_harness.c")
 PIPELINE_H_DIR = os.path.join(ROOT_DIR, "firmware", "aura_ad8232_firmware")
 
-# Check for ARM GCC in PATH or local Arduino packages
-ARM_GCC_CANDIDATES = [
-    shutil.which("arm-none-eabi-gcc"),
-    r"C:\Users\kurap\AppData\Local\Arduino15\packages\Seeeduino\tools\arm-none-eabi-gcc\9-2019q4\bin\arm-none-eabi-gcc.exe"
-]
-ARM_GCC_PATH = next((p for p in ARM_GCC_CANDIDATES if p and os.path.exists(p)), None)
+
+def resolve_arm_gcc_path():
+    """Resolve arm-none-eabi-gcc from environment variable or system PATH (no hard-coded paths)."""
+    for env_key in ("ARM_GCC_PATH", "AURA_ARM_GCC", "ARM_NONE_EABI_GCC"):
+        env_val = os.environ.get(env_key, "").strip()
+        if env_val:
+            if os.path.isdir(env_val):
+                cand = os.path.join(
+                    env_val,
+                    "arm-none-eabi-gcc.exe" if os.name == "nt" else "arm-none-eabi-gcc",
+                )
+                if os.path.exists(cand):
+                    return cand
+            if os.path.exists(env_val):
+                return env_val
+    return shutil.which("arm-none-eabi-gcc")
+
+
+def resolve_arm_size_path(arm_gcc_path):
+    """Resolve arm-none-eabi-size next to arm-none-eabi-gcc or on PATH."""
+    if arm_gcc_path:
+        gcc_dir = os.path.dirname(os.path.abspath(arm_gcc_path))
+        size_name = "arm-none-eabi-size.exe" if os.name == "nt" else "arm-none-eabi-size"
+        cand = os.path.join(gcc_dir, size_name)
+        if os.path.exists(cand):
+            return cand
+    return shutil.which("arm-none-eabi-size")
+
+
+def detect_host_gcc():
+    """Return ('native', gcc_path) or ('wsl', 'gcc') or (None, reason)."""
+    gcc_path = shutil.which("gcc")
+    if gcc_path:
+        return ("native", gcc_path)
+    if os.name == "nt" and shutil.which("wsl"):
+        try:
+            probe = subprocess.run(
+                ["wsl", "gcc", "--version"],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            if probe.returncode == 0:
+                return ("wsl", "gcc")
+        except Exception as exc:
+            return (None, f"Host gcc not in PATH and WSL probe failed: {exc}")
+    return (None, "Host gcc is not available in PATH on this system")
+
+
+def to_wsl_path(win_path):
+    res = subprocess.run(
+        ["wsl", "wslpath", "-a", win_path.replace("\\", "/")],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return res.stdout.strip()
 
 
 class TestCFirmwareHarnessAndParity(unittest.TestCase):
 
+    def _compile_and_run_c(self, src_path, include_dir, cflags, tag):
+        mode, gcc_or_reason = detect_host_gcc()
+        if mode is None:
+            print(f"[SKIP] {tag}: {gcc_or_reason}")
+            self.skipTest(gcc_or_reason)
+
+        with tempfile.TemporaryDirectory(prefix=f"aura_{tag}_") as tmpdir:
+            if mode == "native":
+                exe_path = os.path.join(
+                    tmpdir, f"{tag}.exe" if os.name == "nt" else tag
+                )
+                cmd_compile = [
+                    gcc_or_reason,
+                    "-std=c99",
+                    *cflags,
+                    f"-I{include_dir}",
+                    src_path,
+                    "-lm",
+                    "-o",
+                    exe_path,
+                ]
+                res_compile = subprocess.run(cmd_compile, capture_output=True, text=True)
+                if (
+                    "-fsanitize=" in " ".join(cflags)
+                    and res_compile.returncode != 0
+                    and (
+                        "sanitize" in res_compile.stderr.lower()
+                        or "unrecognized" in res_compile.stderr.lower()
+                    )
+                ):
+                    reason = f"gcc does not support sanitizers here: {res_compile.stderr.strip()}"
+                    print(f"[SKIP] {tag}: {reason}")
+                    self.skipTest(reason)
+                self.assertEqual(
+                    res_compile.returncode,
+                    0,
+                    f"GCC compilation failed:\n{res_compile.stderr}",
+                )
+                self.assertEqual(
+                    res_compile.stderr.strip(),
+                    "",
+                    f"Unexpected compiler warnings:\n{res_compile.stderr}",
+                )
+                res_run = subprocess.run([exe_path], capture_output=True, text=True)
+                return res_run
+            else:
+                wsl_inc = to_wsl_path(include_dir)
+                wsl_src = to_wsl_path(src_path)
+                wsl_exe = f"/tmp/aura_{tag}_{os.getpid()}"
+                try:
+                    cmd_compile = [
+                        "wsl",
+                        "gcc",
+                        "-std=c99",
+                        *cflags,
+                        f"-I{wsl_inc}",
+                        wsl_src,
+                        "-lm",
+                        "-o",
+                        wsl_exe,
+                    ]
+                    res_compile = subprocess.run(cmd_compile, capture_output=True, text=True)
+                    if (
+                        "-fsanitize=" in " ".join(cflags)
+                        and res_compile.returncode != 0
+                        and (
+                            "sanitize" in res_compile.stderr.lower()
+                            or "unrecognized" in res_compile.stderr.lower()
+                        )
+                    ):
+                        reason = f"WSL gcc does not support sanitizers: {res_compile.stderr.strip()}"
+                        print(f"[SKIP] {tag}: {reason}")
+                        self.skipTest(reason)
+                    self.assertEqual(
+                        res_compile.returncode,
+                        0,
+                        f"WSL GCC compilation failed:\n{res_compile.stderr}",
+                    )
+                    self.assertEqual(
+                        res_compile.stderr.strip(),
+                        "",
+                        f"Unexpected compiler warnings:\n{res_compile.stderr}",
+                    )
+                    res_run = subprocess.run(
+                        ["wsl", wsl_exe], capture_output=True, text=True
+                    )
+                    return res_run
+                finally:
+                    subprocess.run(["wsl", "rm", "-f", wsl_exe], capture_output=True)
+
     def test_01_c_harness_compilation_and_execution_gcc(self):
         """Compile and run tests/test_c_firmware_harness.c with gcc -Wall -Wextra."""
-        gcc_path = shutil.which("gcc")
-        if not gcc_path:
-            self.skipTest("gcc is not available in PATH on this system")
-
-        with tempfile.TemporaryDirectory(prefix="aura_c_test_") as tmpdir:
-            exe_path = os.path.join(tmpdir, "test_harness.exe" if os.name == "nt" else "test_harness")
-            cmd_compile = [
-                gcc_path,
-                "-std=c99",
-                "-Wall",
-                "-Wextra",
-                "-O2",
-                f"-I{PIPELINE_H_DIR}",
-                C_HARNESS_PATH,
-                "-lm",
-                "-o",
-                exe_path
-            ]
-            res_compile = subprocess.run(cmd_compile, capture_output=True, text=True)
-            self.assertEqual(res_compile.returncode, 0, f"GCC compilation failed:\n{res_compile.stderr}")
-
-            res_run = subprocess.run([exe_path], capture_output=True, text=True)
-            self.assertEqual(res_run.returncode, 0, f"C Harness execution failed:\n{res_run.stdout}\n{res_run.stderr}")
-            self.assertIn("ALL", res_run.stdout)
-            self.assertIn("PASSED", res_run.stdout)
+        res_run = self._compile_and_run_c(
+            C_HARNESS_PATH,
+            PIPELINE_H_DIR,
+            ["-Wall", "-Wextra", "-O2"],
+            "c_harness",
+        )
+        self.assertEqual(
+            res_run.returncode,
+            0,
+            f"C Harness execution failed:\n{res_run.stdout}\n{res_run.stderr}",
+        )
+        self.assertIn("ALL", res_run.stdout)
+        self.assertIn("PASSED", res_run.stdout)
 
     def test_02_c_harness_compilation_with_sanitizers(self):
-        """Compile and run with -fsanitize=address,undefined."""
-        gcc_path = shutil.which("gcc")
-        if not gcc_path:
-            self.skipTest("gcc is not available in PATH on this system")
-
-        with tempfile.TemporaryDirectory(prefix="aura_c_san_") as tmpdir:
-            exe_path = os.path.join(tmpdir, "test_harness_san.exe" if os.name == "nt" else "test_harness_san")
-            cmd_compile = [
-                gcc_path,
-                "-std=c99",
-                "-Wall",
-                "-Wextra",
-                "-O1",
-                "-fsanitize=address,undefined",
-                f"-I{PIPELINE_H_DIR}",
-                C_HARNESS_PATH,
-                "-lm",
-                "-o",
-                exe_path
-            ]
-            res_compile = subprocess.run(cmd_compile, capture_output=True, text=True)
-            if res_compile.returncode != 0 and ("sanitize" in res_compile.stderr.lower() or "unrecognized" in res_compile.stderr.lower()):
-                self.skipTest(f"gcc does not support address/undefined sanitizers on this platform: {res_compile.stderr.strip()}")
-            self.assertEqual(res_compile.returncode, 0, f"Sanitizer build failed:\n{res_compile.stderr}")
-
-            res_run = subprocess.run([exe_path], capture_output=True, text=True)
-            self.assertEqual(res_run.returncode, 0, f"Sanitizer execution failed:\n{res_run.stdout}\n{res_run.stderr}")
+        """Compile and run with -Wall -Wextra -fsanitize=address,undefined."""
+        res_run = self._compile_and_run_c(
+            C_HARNESS_PATH,
+            PIPELINE_H_DIR,
+            ["-Wall", "-Wextra", "-O1", "-fsanitize=address,undefined"],
+            "c_harness_san",
+        )
+        self.assertEqual(
+            res_run.returncode,
+            0,
+            f"Sanitizer execution failed:\n{res_run.stdout}\n{res_run.stderr}",
+        )
+        self.assertIn("ALL", res_run.stdout)
+        self.assertIn("PASSED", res_run.stdout)
 
     def test_03_arm_toolchain_compilation_and_size(self):
-        """Compile firmware harness for ARM Cortex-M4F and verify struct size."""
-        if not ARM_GCC_PATH:
-            self.skipTest("arm-none-eabi-gcc toolchain is not available")
+        """Compile firmware harness for ARM Cortex-M4F and verify ELF/map size."""
+        arm_gcc_path = resolve_arm_gcc_path()
+        if not arm_gcc_path:
+            reason = (
+                "arm-none-eabi-gcc not configured; set ARM_GCC_PATH (or AURA_ARM_GCC) "
+                "environment variable or install arm-none-eabi-gcc on PATH."
+            )
+            print(f"[SKIP] test_03_arm_toolchain_compilation_and_size: {reason}")
+            self.skipTest(reason)
 
         with tempfile.TemporaryDirectory(prefix="aura_arm_test_") as tmpdir:
             obj_path = os.path.join(tmpdir, "test_harness_arm.o")
             cmd_compile = [
-                ARM_GCC_PATH,
+                arm_gcc_path,
                 "-std=c99",
                 "-Wall",
                 "-Wextra",
@@ -109,13 +235,17 @@ class TestCFirmwareHarnessAndParity(unittest.TestCase):
                 "-c",
                 C_HARNESS_PATH,
                 "-o",
-                obj_path
+                obj_path,
             ]
             res_compile = subprocess.run(cmd_compile, capture_output=True, text=True)
-            self.assertEqual(res_compile.returncode, 0, f"ARM GCC compilation failed:\n{res_compile.stderr}")
+            self.assertEqual(
+                res_compile.returncode,
+                0,
+                f"ARM GCC compilation failed:\n{res_compile.stderr}",
+            )
             self.assertTrue(os.path.exists(obj_path))
 
-            # Compile test_normalizer_size.c and verify linker map size
+            # Link minimal Cortex-M4F ELF declaring g_normalizer_state and verify .map + arm-none-eabi-size
             size_c_path = os.path.join(tmpdir, "size_test.c")
             with open(size_c_path, "w", encoding="utf-8") as f:
                 f.write("""
@@ -135,7 +265,7 @@ int main(void) {
             elf_path = os.path.join(tmpdir, "size_test.elf")
             map_path = os.path.join(tmpdir, "size_test.map")
             cmd_link = [
-                ARM_GCC_PATH,
+                arm_gcc_path,
                 "-std=c99",
                 "-O3",
                 "-mcpu=cortex-m4",
@@ -146,129 +276,182 @@ int main(void) {
                 size_c_path,
                 f"-Wl,-Map={map_path}",
                 "-o",
-                elf_path
+                elf_path,
             ]
             res_link = subprocess.run(cmd_link, capture_output=True, text=True)
-            self.assertEqual(res_link.returncode, 0, f"ARM ELF link failed:\n{res_link.stderr}")
+            self.assertEqual(
+                res_link.returncode, 0, f"ARM ELF link failed:\n{res_link.stderr}"
+            )
 
-            # Check symbol size in map
             with open(map_path, "r", encoding="utf-8", errors="ignore") as f:
                 map_content = f.read()
             self.assertIn("g_normalizer_state", map_content)
-            # Struct size must be <= 512 bytes
-            self.assertIn("0x18c", map_content)  # 396 bytes (including padding/timeout/outlier fields)
+            # Extract hex size of g_normalizer_state from COMMON or .bss section in GNU ld map
+            m = re.search(
+                r"(?:\.bss\.g_normalizer_state\s+0x[0-9a-fA-F]+\s+|g_normalizer_state\s+)(0x[0-9a-fA-F]+)",
+                map_content,
+            )
+            self.assertIsNotNone(
+                m, "Could not parse g_normalizer_state size from linker map"
+            )
+            struct_bytes = int(m.group(1), 16)
+            self.assertEqual(struct_bytes, 396)
+            self.assertLess(struct_bytes, 512)
+
+            arm_size_path = resolve_arm_size_path(arm_gcc_path)
+            if arm_size_path:
+                res_size = subprocess.run(
+                    [arm_size_path, elf_path], capture_output=True, text=True
+                )
+                self.assertEqual(
+                    res_size.returncode,
+                    0,
+                    f"arm-none-eabi-size failed:\n{res_size.stderr}",
+                )
+                self.assertIn("bss", res_size.stdout)
 
     def test_04_python_vs_c_normalizer_parity(self):
-        """Verify algorithmic parity between Python P2Normalizer and C StreamingNormalizer."""
-        gcc_path = shutil.which("gcc")
-        if not gcc_path:
-            self.skipTest("gcc is not available in PATH to compile C parity runner for host execution")
+        """Dump per-step debug states and verify warm-up and post-warm-up parity (< 1e-3)."""
+        mode, gcc_or_reason = detect_host_gcc()
+        if mode is None:
+            reason = f"Host gcc unavailable for parity runner: {gcc_or_reason}"
+            print(f"[SKIP] test_04_python_vs_c_normalizer_parity: {reason}")
+            self.skipTest(reason)
 
         sys.path.insert(0, os.path.join(ROOT_DIR, "optimization"))
         from ablation_normalizer_tier0 import P2Normalizer
 
-        # Generate deterministic synthetic stream
         np.random.seed(42)
         n_steps = 150
-        # Baseline around 50.0 + random noise
+        warmup_windows = 10
         stream_ch0 = 50.0 + np.random.randn(n_steps) * 5.0
         stream_ch1 = 50.0 + np.random.randn(n_steps) * 5.0
-        # Inject an outlier burst at t=40..75 to trigger outlier gate and freeze timeout
+        # Inject an outlier burst at t=40..75 to exercise outlier gate and 30s freeze timeout
         stream_ch0[40:75] += 200.0
         stream_ch1[40:75] += 200.0
 
-        # Run Python normalizer
-        py_norm = P2Normalizer(clamp=False, freeze_mode="both", outlier_k=5.0, max_freeze_sec=30, warmup_windows=10)
-        py_z0 = []
-        py_z1 = []
+        py_norm = P2Normalizer(
+            clamp=False,
+            freeze_mode="both",
+            outlier_k=5.0,
+            max_freeze_sec=30,
+            warmup_windows=warmup_windows,
+        )
+        py_logs = []
         for t in range(n_steps):
-            z = py_norm.update_and_transform([stream_ch0[t], stream_ch1[t]], contact_flag=False)
-            py_z0.append(float(z[0]))
-            py_z1.append(float(z[1]))
+            _, dbg = py_norm.update_and_transform_debug(
+                [stream_ch0[t], stream_ch1[t]], contact_flag=False
+            )
+            py_logs.append(dbg)
 
-        # Run C normalizer via compiled executable
         with tempfile.TemporaryDirectory(prefix="aura_parity_") as tmpdir:
             c_runner_src = os.path.join(tmpdir, "parity_runner.c")
-            data_json_path = os.path.join(tmpdir, "input_data.json")
-            out_json_path = os.path.join(tmpdir, "c_output.json")
+            out_json_path = os.path.join(tmpdir, "c_debug_output.json")
+            c_fopen_path = (
+                to_wsl_path(out_json_path)
+                if mode == "wsl"
+                else out_json_path.replace(os.sep, "/")
+            )
 
-            with open(data_json_path, "w") as f:
-                json.dump({"ch0": stream_ch0.tolist(), "ch1": stream_ch1.tolist()}, f)
-
-            with open(c_runner_src, "w", encoding="utf-8") as f:
+            with open(c_runner_src, "w", encoding="utf-8", newline="\n") as f:
                 f.write(f"""
 #include <stdio.h>
-#include <stdlib.h>
 #include <stdbool.h>
 #include "aura_ad8232_pipeline.h"
 
 int main(void) {{
     StreamingNormalizer norm;
-    normalizer_init_streaming(&norm, 10); // Warmup=10, outlier_k=5.0, timeout=30, unclamped
+    normalizer_init_streaming(&norm, {warmup_windows});
 
-    // Read input data
-    FILE* fp = fopen("{data_json_path.replace(os.sep, '/')}", "r");
-    if (!fp) return 1;
-    // Simple manual parser for n_steps
-    fclose(fp);
-
-    // Hardcoded feed matching stream
     static const float ch0[{n_steps}] = {{ {', '.join(f'{v:.6f}f' for v in stream_ch0)} }};
     static const float ch1[{n_steps}] = {{ {', '.join(f'{v:.6f}f' for v in stream_ch1)} }};
 
-    FILE* out = fopen("{out_json_path.replace(os.sep, '/')}", "w");
+    FILE* out = fopen("{c_fopen_path}", "w");
     if (!out) return 2;
-    fprintf(out, "{{\\"z0\\": [");
-
+    fprintf(out, "[");
     for (int t = 0; t < {n_steps}; t++) {{
         float z0, z1;
-        normalizer_step_streaming(&norm, ch0[t], ch1[t], &z0, &z1, false);
-        fprintf(out, "%.6f%s", z0, (t == {n_steps - 1}) ? "" : ", ");
+        StreamingNormalizerDebug dbg;
+        normalizer_step_streaming_debug(&norm, ch0[t], ch1[t], &z0, &z1, false, &dbg);
+        fprintf(out,
+                "{{\\"t\\": %d, \\"med\\": [%.6f, %.6f], \\"mad\\": [%.6f, %.6f], "
+                "\\"z\\": [%.6f, %.6f], \\"frozen\\": %s, \\"frozen_windows\\": %d, \\"window_count\\": %d}}%s",
+                t, dbg.med[0], dbg.med[1], dbg.mad[0], dbg.mad[1],
+                dbg.z[0], dbg.z[1], dbg.frozen ? "true" : "false",
+                dbg.frozen_windows, dbg.window_count,
+                (t == {n_steps - 1}) ? "" : ", ");
     }}
-    fprintf(out, "], \\"z1\\": [");
-    // Reset norm
-    normalizer_init_streaming(&norm, 10);
-    for (int t = 0; t < {n_steps}; t++) {{
-        float z0, z1;
-        normalizer_step_streaming(&norm, ch0[t], ch1[t], &z0, &z1, false);
-        fprintf(out, "%.6f%s", z1, (t == {n_steps - 1}) ? "" : ", ");
-    }}
-    fprintf(out, "]}}\\n");
+    fprintf(out, "]\\n");
     fclose(out);
     return 0;
 }}
 """)
-            exe_path = os.path.join(tmpdir, "parity_runner.exe" if os.name == "nt" else "parity_runner")
-            cmd_c = [gcc_path, "-std=c99", "-O2", f"-I{PIPELINE_H_DIR}", c_runner_src, "-lm", "-o", exe_path]
-            res_c = subprocess.run(cmd_c, capture_output=True, text=True)
-            self.assertEqual(res_c.returncode, 0, f"Compilation failed: {res_c.stderr}")
 
-            res_run = subprocess.run([exe_path], capture_output=True, text=True)
-            self.assertEqual(res_run.returncode, 0, f"Execution failed: {res_run.stderr}")
+            res_run = self._compile_and_run_c(
+                c_runner_src,
+                PIPELINE_H_DIR,
+                ["-Wall", "-Wextra", "-O2"],
+                "parity_dbg",
+            )
+            self.assertEqual(
+                res_run.returncode, 0, f"Parity runner execution failed:\n{res_run.stderr}"
+            )
 
-            with open(out_json_path, "r") as f:
-                c_out = json.load(f)
+            with open(out_json_path, "r", encoding="utf-8") as f:
+                c_logs = json.load(f)
 
-            c_z0 = np.array(c_out["z0"], dtype=np.float32)
-            c_z1 = np.array(c_out["z1"], dtype=np.float32)
+        self.assertEqual(len(c_logs), n_steps)
 
-            max_diff_z0 = float(np.max(np.abs(np.array(py_z0) - c_z0)))
-            max_diff_z1 = float(np.max(np.abs(np.array(py_z1) - c_z1)))
+        # 1. Verify warm-up phase separately (safe startup guard + synchronized P^2 evolution)
+        for t in range(warmup_windows):
+            p, c = py_logs[t], c_logs[t]
+            self.assertEqual(p["z"], [0.0, 0.0], f"Python warm-up z non-zero at t={t}")
+            self.assertEqual(c["z"], [0.0, 0.0], f"C warm-up z non-zero at t={t}")
+            self.assertFalse(p["frozen"], f"Unexpected freeze during warm-up at t={t}")
+            self.assertEqual(p["frozen"], c["frozen"], f"Frozen mismatch at t={t}")
+            self.assertEqual(p["window_count"], c["window_count"], f"WC mismatch at t={t}")
+            for ch in range(2):
+                self.assertLess(abs(p["med"][ch] - c["med"][ch]), 1e-3, f"Warmup med ch{ch} t={t}")
+                self.assertLess(abs(p["mad"][ch] - c["mad"][ch]), 1e-3, f"Warmup mad ch{ch} t={t}")
 
-            # State tolerance: max z-score difference must be < 1e-3 across entire 150-step stream
-            self.assertLess(max_diff_z0, 1e-3, f"Z0 disparity {max_diff_z0} exceeds tolerance 1e-3")
-            self.assertLess(max_diff_z1, 1e-3, f"Z1 disparity {max_diff_z1} exceeds tolerance 1e-3")
+        # 2. Verify post-warm-up phase (t >= warmup_windows) across baseline, freeze, timeout, recovery
+        max_post_z_diff = 0.0
+        for t in range(warmup_windows, n_steps):
+            p, c = py_logs[t], c_logs[t]
+            self.assertEqual(p["frozen"], c["frozen"], f"Frozen mismatch at t={t}")
+            self.assertEqual(
+                p["frozen_windows"], c["frozen_windows"], f"frozen_windows mismatch at t={t}"
+            )
+            self.assertEqual(
+                p["window_count"], c["window_count"], f"window_count mismatch at t={t}"
+            )
+            for ch in range(2):
+                dm = abs(p["med"][ch] - c["med"][ch])
+                ds = abs(p["mad"][ch] - c["mad"][ch])
+                dz = abs(p["z"][ch] - c["z"][ch])
+                max_post_z_diff = max(max_post_z_diff, dz)
+                self.assertLess(dm, 1e-3, f"Post-warmup med disparity ch{ch} t={t}: {dm}")
+                self.assertLess(ds, 1e-3, f"Post-warmup mad disparity ch{ch} t={t}: {ds}")
+                self.assertLess(dz, 1e-3, f"Post-warmup z disparity ch{ch} t={t}: {dz}")
+
+        self.assertLess(max_post_z_diff, 1e-3)
 
     def test_05_python_normalizer_timeout_and_outlier_invariants(self):
         """Verify normalizer outlier gate and 30s timeout invariants in Python."""
         sys.path.insert(0, os.path.join(ROOT_DIR, "optimization"))
         from ablation_normalizer_tier0 import P2Normalizer
 
-        norm = P2Normalizer(clamp=False, freeze_mode="both", outlier_k=5.0, max_freeze_sec=30, warmup_windows=10)
+        norm = P2Normalizer(
+            clamp=False,
+            freeze_mode="both",
+            outlier_k=5.0,
+            max_freeze_sec=30,
+            warmup_windows=10,
+        )
 
         # Warmup with 15 steps
         for _ in range(15):
-            z = norm.update_and_transform([100.0, 100.0], contact_flag=False)
+            norm.update_and_transform([100.0, 100.0], contact_flag=False)
         self.assertEqual(norm.window_count, 15)
         self.assertEqual(norm.frozen_seconds, 0)
 
@@ -288,6 +471,29 @@ int main(void) {{
         norm.update_and_transform([1000.0, 1000.0], contact_flag=False)
         self.assertEqual(norm.frozen_seconds, 0)
         self.assertEqual(norm.window_count, 16)
+
+    def test_06_mad_floor_and_zero_variance_stability(self):
+        """Verify continuous MAD_FLOOR=1.0 prevents divide-by-1e-4 blowups on constant streams."""
+        sys.path.insert(0, os.path.join(ROOT_DIR, "optimization"))
+        from ablation_normalizer_tier0 import P2Normalizer, FIFONormalizer
+
+        p2 = P2Normalizer(clamp=False, freeze_mode="both", warmup_windows=10)
+        fifo = FIFONormalizer(clamp=False, freeze_mode="none", warmup_windows=10)
+
+        for t in range(25):
+            zp, dbg_p = p2.update_and_transform_debug([42.0, 42.0], contact_flag=False)
+            zf = fifo.update_and_transform([42.0, 42.0], contact_flag=False)
+            self.assertTrue(np.all(np.isfinite(zp)))
+            self.assertTrue(np.all(np.isfinite(zf)))
+            self.assertEqual(dbg_p["mad"], [1.0, 1.0])
+            self.assertLess(abs(float(zp[0])), 1e-6)
+            self.assertLess(abs(float(zf[0])), 1e-6)
+
+        # Single step jump of +5.0 should yield exactly z = +5.0 (not +50,000.0)
+        zp_step = p2.update_and_transform([47.0, 47.0], contact_flag=False)
+        zf_step = fifo.update_and_transform([47.0, 47.0], contact_flag=False)
+        self.assertAlmostEqual(float(zp_step[0]), 5.0, places=4)
+        self.assertAlmostEqual(float(zf_step[0]), 5.0, places=4)
 
 
 if __name__ == "__main__":

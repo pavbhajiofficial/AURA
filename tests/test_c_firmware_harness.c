@@ -350,28 +350,43 @@ static bool test_evidence_accumulator_c(void) {
 
     // Surge score: 5.0 for 5 consecutive steps: record whether ANY step emitted an alert
     bool any_alert_emitted = false;
+    float first_alert_time = -1.0f;
     for (int t = 2; t <= 6; t++) {
         emit = evidence_accumulator_update(&acc, 5.0f, (float)t, &is_esc);
         if (emit) {
             any_alert_emitted = true;
+            if (first_alert_time < 0.0f) first_alert_time = (float)t;
         }
     }
     // After 5 steps of +4.7 with decay 0.9: evidence should exceed 15.0
     HARNESS_ASSERT(acc.evidence >= 15.0f, "Evidence must accumulate above threshold");
     HARNESS_ASSERT(acc.in_detection, "Must enter internal detection state");
     HARNESS_ASSERT(any_alert_emitted, "Must emit alert upon crossing threshold");
+    HARNESS_ASSERT(first_alert_time >= 2.0f, "First alert timestamp must be recorded");
 
-    // Immediate redundant step (t=7s): within 60s refractory, score=5.0 -> no redundant alert
+    // Immediate redundant step (t=7s): within 60s refractory & <15s escalation spacing -> no redundant alert
     emit = evidence_accumulator_update(&acc, 5.0f, 7.0f, &is_esc);
     HARNESS_ASSERT(!emit, "Must suppress redundant alert inside refractory");
 
-    // Severe escalation step (score=20.0, evidence surges >= 15.0 * 1.8 = 27.0): override refractory!
-    for (int t = 8; t <= 10; t++) {
+    // Advance time inside 60s normal refractory up to +14s while sustaining internal detection
+    for (int t = 8; t < (int)first_alert_time + 15; t++) {
+        emit = evidence_accumulator_update(&acc, 2.0f, (float)t, &is_esc);
+        HARNESS_ASSERT(!emit, "Must suppress alerts before 15s escalation spacing");
+    }
+
+    // Severe escalation step starting at >= 15s after first alert (still inside 60s normal refractory):
+    // Evidence surges >= 15.0 * 1.8 = 27.0 and emits an escalation on ANY step of the loop.
+    bool any_esc_emitted = false;
+    bool any_esc_flag = false;
+    int t_esc_start = (int)first_alert_time + 15;
+    for (int t = t_esc_start; t <= t_esc_start + 2; t++) {
         emit = evidence_accumulator_update(&acc, 20.0f, (float)t, &is_esc);
+        if (emit) any_esc_emitted = true;
+        if (is_esc) any_esc_flag = true;
     }
     HARNESS_ASSERT(acc.evidence >= 27.0f, "Evidence must cross escalation threshold");
-    HARNESS_ASSERT(emit, "Must emit escalation alert even inside refractory window");
-    HARNESS_ASSERT(is_esc, "Escalation flag must be true");
+    HARNESS_ASSERT(any_esc_emitted, "Must emit escalation alert once >=15s elapsed inside 60s refractory window");
+    HARNESS_ASSERT(any_esc_flag, "Escalation flag must be true");
 
     printf("  -> [PASSED] CUSUM Evidence Accumulator and Refractory Escalation verified.\n\n");
     return true;
