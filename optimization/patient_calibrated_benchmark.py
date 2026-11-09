@@ -32,6 +32,7 @@ import os
 import sys
 import json
 import time
+import subprocess
 import numpy as np
 import torch
 from scipy.stats import poisson
@@ -51,6 +52,14 @@ from ad8232_emulation import AD8232FrontEndModel
 BUDGETS_PER_24H = [1.0, 5.0, 10.0, 24.0]
 MATCHED_FAR_TARGETS = [10.0, 24.0, 48.0, 72.0]
 PREICTAL_TOLERANCE_SEC = 30.0
+WARMUP_EXCLUSION_SEC = 60.0
+
+
+def get_git_commit():
+    try:
+        return subprocess.check_output(["git", "rev-parse", "HEAD"]).decode().strip()
+    except Exception:
+        return "unknown"
 
 
 def extract_augmented_features(X_rec):
@@ -205,17 +214,12 @@ def evaluate_stream_causal(scores, intervals, dur_sec, threshold, veto=None, rai
         total_duration_sec=dur_sec,
         window_times=w_times,
         window_sec=4.0,
-        preictal_tolerance_sec=PREICTAL_TOLERANCE_SEC
+        preictal_tolerance_sec=PREICTAL_TOLERANCE_SEC,
+        warmup_sec=WARMUP_EXCLUSION_SEC
     )
 
-    outcomes = []
-    latencies = []
-    for (s_st, s_en) in intervals:
-        caught = any((at >= s_st - PREICTAL_TOLERANCE_SEC and at <= s_en) for at in alarm_times)
-        outcomes.append(1 if caught else 0)
-        if caught:
-            first_alarm = min(at for at in alarm_times if (at >= s_st - PREICTAL_TOLERANCE_SEC and at <= s_en))
-            latencies.append(float(first_alarm - s_st))
+    outcomes = [1 if d is not None else 0 for d in ev["delays"]]
+    latencies = list(ev["valid_delays"])
 
     return ev, outcomes, latencies, alarm_times
 
@@ -226,7 +230,7 @@ def circular_time_shift_significance(recording_alarms_map, recording_intervals_m
     for rec_id, intervals in recording_intervals_map.items():
         alarms = recording_alarms_map.get(rec_id, [])
         for (s_st, s_en) in intervals:
-            if any((at >= s_st - PREICTAL_TOLERANCE_SEC and at <= s_en) for at in alarms):
+            if any((at >= WARMUP_EXCLUSION_SEC and at >= s_st - PREICTAL_TOLERANCE_SEC and at <= s_en) for at in alarms):
                 actual_hits += 1
 
     if actual_hits == 0:
@@ -243,7 +247,7 @@ def circular_time_shift_significance(recording_alarms_map, recording_intervals_m
             tau = rng.uniform(120.0, max(121.0, dur - 120.0))
             shifted_alarms = (np.array(alarms) + tau) % dur
             for (s_st, s_en) in intervals:
-                if any((at >= s_st - PREICTAL_TOLERANCE_SEC and at <= s_en) for at in shifted_alarms):
+                if any((at >= WARMUP_EXCLUSION_SEC and at >= s_st - PREICTAL_TOLERANCE_SEC and at <= s_en) for at in shifted_alarms):
                     shift_hits += 1
         null_hits_distribution.append(shift_hits)
 
@@ -486,7 +490,7 @@ def run_patient_calibrated_benchmark():
             s_ll_ad8232 = np.maximum(np.max(rec_data["X_cal_ad8232"][:, :, 0], axis=1), np.max(rec_data["X_cal_ad8232"][:, :, 4], axis=1))
 
             # Constant-Memory Streaming P^2 Quantile Line-Length (40 bytes RAM/channel)
-            norm_p2 = StreamingRobustNormalizer(num_features=2, warmup_windows=60)
+            norm_p2 = StreamingRobustNormalizer(num_features=2, warmup_windows=60, mad_floor=1e-4)
             raw_ll0 = np.max(X_test_raw[:, :, 0], axis=1)
             raw_ll1 = np.max(X_test_raw[:, :, 4], axis=1)
             s_p2 = []
@@ -709,10 +713,10 @@ def run_patient_calibrated_benchmark():
         pid = s["patient_id"]
         cat = "Short (<60s)" if dur < 60.0 else "Long (>=60s)"
 
-        ll_hit = any((at >= s_st - PREICTAL_TOLERANCE_SEC and at <= s_en) for at in ll_pt_48["alarms_map"].get(rec, []))
-        cas_hit = any((at >= s_st - PREICTAL_TOLERANCE_SEC and at <= s_en) for at in cas_pt_48["alarms_map"].get(rec, []))
-        en_hit = any((at >= s_st - PREICTAL_TOLERANCE_SEC and at <= s_en) for at in en_pt_48["alarms_map"].get(rec, []))
-        grnn_hit = any((at >= s_st - PREICTAL_TOLERANCE_SEC and at <= s_en) for at in grnn_pt_48["alarms_map"].get(rec, []))
+        ll_hit = any((at >= WARMUP_EXCLUSION_SEC and at >= s_st - PREICTAL_TOLERANCE_SEC and at <= s_en) for at in ll_pt_48["alarms_map"].get(rec, []))
+        cas_hit = any((at >= WARMUP_EXCLUSION_SEC and at >= s_st - PREICTAL_TOLERANCE_SEC and at <= s_en) for at in cas_pt_48["alarms_map"].get(rec, []))
+        en_hit = any((at >= WARMUP_EXCLUSION_SEC and at >= s_st - PREICTAL_TOLERANCE_SEC and at <= s_en) for at in en_pt_48["alarms_map"].get(rec, []))
+        grnn_hit = any((at >= WARMUP_EXCLUSION_SEC and at >= s_st - PREICTAL_TOLERANCE_SEC and at <= s_en) for at in grnn_pt_48["alarms_map"].get(rec, []))
 
         s["caught_by_linelength_48fa"] = bool(ll_hit)
         s["caught_by_twostage_48fa"] = bool(cas_hit)
@@ -761,10 +765,13 @@ def run_patient_calibrated_benchmark():
             p_outs = pt["seizures_by_patient"][p]
             p_hits = sum(p_outs)
             p_fa = sum(
-                len(pt["alarms_map"].get(rec, [])) - sum(
-                    1 for iv in calibrated_streams[p][rec]["intervals"]
-                    if any((at >= iv[0] - PREICTAL_TOLERANCE_SEC and at <= iv[1]) for at in pt["alarms_map"].get(rec, []))
-                )
+                evaluate_events(
+                    pt["alarms_map"].get(rec, []),
+                    calibrated_streams[p][rec]["intervals"],
+                    total_duration_sec=calibrated_streams[p][rec]["dur_sec"],
+                    preictal_tolerance_sec=PREICTAL_TOLERANCE_SEC,
+                    warmup_sec=WARMUP_EXCLUSION_SEC
+                )["false_alarm_events"]
                 for rec in calibrated_streams[p]
             )
             p_far24 = (p_fa / max(0.001, p_hrs)) * 24.0
@@ -786,6 +793,12 @@ def run_patient_calibrated_benchmark():
             cleaned_froc_summary[m][b] = c_dict
 
     results_out = {
+        "execution_metadata": {
+            "harness_git_commit": get_git_commit(),
+            "warmup_exclusion_sec": WARMUP_EXCLUSION_SEC,
+            "mad_floor_log10_ll": 1e-4,
+            "archived_prior_json": "optimization/archive/patient_calibrated_results_b481dcd.json"
+        },
         "benchmark_name": "patient_calibrated_froc_matched_benchmark",
         "dataset_summary": {
             "num_patients": len(patient_ids),

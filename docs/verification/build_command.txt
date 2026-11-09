@@ -1,0 +1,8 @@
+# Cortex-M4F Firmware Test Harness Compile Check:
+arm-none-eabi-gcc -std=c99 -Wall -Wextra -O3 -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -Ifirmware/aura_ad8232_firmware -c tests/test_c_firmware_harness.c -o test_c_firmware_harness.o
+
+# Cortex-M4F ELF & Linker Map Size Verification Build:
+arm-none-eabi-gcc -std=c99 -Wall -Wextra -O3 -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard --specs=nosys.specs -Ifirmware/aura_ad8232_firmware -c size_test.c -o size_test.o
+arm-none-eabi-gcc -std=c99 -Wall -Wextra -O3 -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard --specs=nosys.specs size_test.o -Wl,-Map=size_test.map -o size_test.elf
+arm-none-eabi-nm -S --size-sort size_test.elf
+arm-none-eabi-size size_test.elf

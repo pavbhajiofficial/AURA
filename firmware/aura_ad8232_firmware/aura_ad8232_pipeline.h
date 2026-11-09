@@ -229,6 +229,13 @@ static inline float compute_band_line_length(const float* band, int n) {
     return sum_diff;
 }
 
+// Scale Note:
+// - compute_window_dwt_line_length() produces sum_{i=1}^{N-1} |b[i] - b[i-1]| in linear uV
+//   units (~10^3 - 10^5 on SeizeIT2 BTE EEG), so MAD >> 1.0 and AURA_NORMALIZER_MAD_FLOOR = 1.0f
+//   matches firmware deployment scale without attenuating biological SNR.
+// - compute_window_line_length() outputs mean ADC count diff per sample (counts/sample).
+// - Python offline benchmarks operating on log10-compressed multi_patient_data.npy features
+//   (typical MAD ~0.05 - 0.15) explicitly override mad_floor=1e-4 to match their feature scale.
 static inline void compute_window_dwt_line_length(
     const float* sig_window_1024,
     float* out_subband_ll,
@@ -735,6 +742,66 @@ static inline bool leaky_bucket_check_alarm(LeakyBucketGovernor* gov, uint32_t c
 
     if (gov->tokens >= 1.0f) {
         gov->tokens -= 1.0f;
+        return true;  // Permit alarm
+    }
+    return false;     // Governed / Rate-limited
+}
+
+// Q16.16 Fixed-Point Integer Leaky-Bucket Governor (zero float ops / zero float division)
+typedef struct {
+    uint64_t refill_rem;        // Sub-LSB refill remainder modulo 86,400,000 ms (exact zero-drift 1s ticks)
+    uint32_t target_far_24h;    // Clinical false-alarm budget per 24h (e.g. 10, 24, 48)
+    uint32_t capacity_q16;      // Maximum burst capacity in Q16.16 tokens (capacity << 16)
+    uint32_t tokens_q16;        // Current balance in Q16.16 tokens
+    uint32_t last_timestamp_ms; // Last update timestamp in milliseconds
+    bool started;               // Distinguishes initial t=0 ms tick from subsequent ticks
+} LeakyBucketGovernorQ16;
+
+static inline void leaky_bucket_q16_init(
+    LeakyBucketGovernorQ16* gov,
+    uint32_t target_far_24h,
+    uint32_t capacity_tokens
+) {
+    gov->refill_rem = 0ULL;
+    gov->target_far_24h = target_far_24h;
+    gov->capacity_q16 = capacity_tokens << 16;
+    gov->tokens_q16 = gov->capacity_q16;
+    gov->last_timestamp_ms = 0U;
+    gov->started = false;
+}
+
+static inline bool leaky_bucket_q16_check_alarm(
+    LeakyBucketGovernorQ16* gov,
+    uint32_t current_time_ms
+) {
+    if (!gov->started) {
+        gov->last_timestamp_ms = current_time_ms;
+        gov->started = true;
+    }
+
+    uint32_t dt_ms = 0U;
+    if (current_time_ms > gov->last_timestamp_ms) {
+        dt_ms = current_time_ms - gov->last_timestamp_ms;
+    }
+    gov->last_timestamp_ms = current_time_ms;
+
+    if (gov->tokens_q16 < gov->capacity_q16 && dt_ms > 0U && gov->target_far_24h > 0U) {
+        uint64_t num = (uint64_t)dt_ms * (uint64_t)gov->target_far_24h * 65536ULL + gov->refill_rem;
+        uint64_t delta_q16 = num / 86400000ULL;
+        gov->refill_rem = num % 86400000ULL;
+        uint64_t updated = (uint64_t)gov->tokens_q16 + delta_q16;
+        if (updated >= (uint64_t)gov->capacity_q16) {
+            gov->tokens_q16 = gov->capacity_q16;
+            gov->refill_rem = 0ULL;
+        } else {
+            gov->tokens_q16 = (uint32_t)updated;
+        }
+    } else if (gov->tokens_q16 >= gov->capacity_q16) {
+        gov->refill_rem = 0ULL;
+    }
+
+    if (gov->tokens_q16 >= 65536U) {
+        gov->tokens_q16 -= 65536U;
         return true;  // Permit alarm
     }
     return false;     // Governed / Rate-limited

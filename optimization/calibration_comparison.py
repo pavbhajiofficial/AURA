@@ -24,6 +24,7 @@ Evaluated with Patient-Clustered Bootstrap 95% Confidence Intervals and Linker-L
 import os
 import sys
 import json
+import subprocess
 import numpy as np
 from scipy.stats import poisson
 
@@ -37,7 +38,9 @@ from patient_calibrated_benchmark import (
     robust_calibrate_patient_stream,
     get_unique_recording_intervals,
     evaluate_stream_causal,
-    patient_clustered_bootstrap
+    patient_clustered_bootstrap,
+    get_git_commit,
+    WARMUP_EXCLUSION_SEC
 )
 
 
@@ -217,7 +220,7 @@ def run_fair_calibration_comparison():
     # P^2 Streaming Quantiles
     all_methods_streams["P^2 Streaming Quantiles (40 B/ch)"] = {}
     for rec, (raw_ll0, raw_ll1, _) in raw_features_by_rec.items():
-        norm_p2 = StreamingRobustNormalizer(num_features=2, warmup_windows=60)
+        norm_p2 = StreamingRobustNormalizer(num_features=2, warmup_windows=60, mad_floor=1e-4)
         s_p2 = []
         for t in range(len(raw_ll0)):
             z = norm_p2.update_and_transform([raw_ll0[t], raw_ll1[t]])
@@ -397,6 +400,12 @@ def run_fair_calibration_comparison():
     print("=" * 105)
 
     final_payload = {
+        "execution_metadata": {
+            "harness_git_commit": get_git_commit(),
+            "warmup_exclusion_sec": WARMUP_EXCLUSION_SEC,
+            "mad_floor_log10_ll": 1e-4,
+            "archived_prior_json": "optimization/archive/calibration_comparison_results_b481dcd.json"
+        },
         "linker_sram_breakdown": LINKER_SRAM_BREAKDOWN,
         "main_comparison": main_comparison_results,
         "parameter_sweeps": {

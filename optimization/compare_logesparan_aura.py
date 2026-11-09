@@ -6,7 +6,17 @@ between AURA E0 CUSUM Accumulator and the Logesparan et al. (IEEE TBME 2012) Pri
 """
 
 import json
+import subprocess
 import numpy as np
+from scipy.stats import binomtest
+
+
+def get_git_commit():
+    try:
+        return subprocess.check_output(["git", "rev-parse", "HEAD"]).decode().strip()
+    except Exception:
+        return "unknown"
+
 
 def run_comparison():
     with open("optimization/logesparan_baseline_results.json") as f:
@@ -71,6 +81,12 @@ def run_comparison():
     ci_diff_high = float(np.percentile(delta_sens, 97.5))
     p_val_paired = float(np.mean(np.array(delta_sens) <= 0.0))
 
+    # Exact McNemar / binomial Sign test on discordant pairs across all seizures
+    b_aura_only = sum(1 for d in details if d["e0_cusum_caught"] and not log_caught.get(d["seizure_id"], False))
+    c_log_only = sum(1 for d in details if not d["e0_cusum_caught"] and log_caught.get(d["seizure_id"], False))
+    discordant = b_aura_only + c_log_only
+    exact_mcnemar_p = float(binomtest(b_aura_only, n=discordant, p=0.5, alternative="two-sided").pvalue) if discordant > 0 else 1.0
+
     print("\n" + "=" * 90)
     print("  STATISTICAL COMPARISON & PAIRED BOOTSTRAP ANALYSIS")
     print("=" * 90)
@@ -80,7 +96,7 @@ def run_comparison():
     print(f"AURA E0 CUSUM (Proposed): {aura_cusum['sensitivity']:.1f}% ({aura_cusum['caught_count']}/14) | FAR: {aura_cusum['fa_24h']:.2f}/24h | 95% CI: [{np.percentile(aura_sens_list, 2.5):.1f}%, {np.percentile(aura_sens_list, 97.5):.1f}%]")
     print("-" * 90)
     print(f"Paired Sensitivity Gain (AURA CUSUM - Logesparan): {np.mean(delta_sens):+.1f}% (95% Bootstrap CI: [{ci_diff_low:+.1f}%, {ci_diff_high:+.1f}%])")
-    print(f"Paired One-Tailed p-value (H0: AURA <= Logesparan): p = {p_val_paired:.4f}")
+    print(f"Paired Bootstrap p = {p_val_paired:.4f} | Exact McNemar/Sign p = {exact_mcnemar_p:.4f} (b={b_aura_only}, c={c_log_only})")
 
     # Semiology breakdown comparison
     print("\n[Semiology Detection Breakdown]:")
@@ -94,6 +110,11 @@ def run_comparison():
 
     # Save complete comparison JSON
     comparison_report = {
+        "execution_metadata": {
+            "harness_git_commit": get_git_commit(),
+            "warmup_exclusion_sec": aura_data.get("execution_metadata", {}).get("warmup_exclusion_sec", 60.0),
+            "archived_prior_json": "optimization/archive/prior_art_comparison_report_b6283de.json"
+        },
         "logesparan_or": log_or,
         "logesparan_and": log_and,
         "aura_cusum": aura_cusum,
@@ -102,6 +123,9 @@ def run_comparison():
             "mean_delta_sensitivity": float(np.mean(delta_sens)),
             "ci_95_delta_sensitivity": [ci_diff_low, ci_diff_high],
             "p_value_paired": p_val_paired,
+            "exact_mcnemar_p_value": round(exact_mcnemar_p, 4),
+            "exact_sign_test_p_value": round(exact_mcnemar_p, 4),
+            "discordant_pairs": {"aura_only_b": b_aura_only, "logesparan_only_c": c_log_only},
             "overlapping_intervals": not (ci_diff_low > 0.0)
         }
     }

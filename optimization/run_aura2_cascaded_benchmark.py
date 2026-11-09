@@ -33,6 +33,7 @@ import os
 import sys
 import json
 import time
+import subprocess
 import numpy as np
 import torch
 import torch.nn as nn
@@ -49,8 +50,16 @@ from eval_utils import evaluate_events
 
 MASTER_CACHE = "data_pipeline/features_out/seizeit2_72d_bilateral.npz"
 PREICTAL_TOLERANCE_SEC = 30.0
+WARMUP_EXCLUSION_SEC = 60.0
 TARGET_TRIGGER_FAR = 90.0  # Target ~50-100 triggers/24h for Tier 1 sensitive wake-gate
 EPISODE_STEPS = 8          # 8 seconds post-trigger window for verification
+
+
+def get_git_commit():
+    try:
+        return subprocess.check_output(["git", "rev-parse", "HEAD"]).decode().strip()
+    except Exception:
+        return "unknown"
 
 
 def load_dataset():
@@ -89,17 +98,15 @@ def compute_tier0_p2_scores(recs):
     return p2_scores
 
 
-def evaluate_recording(notifs, ivs, dur_sec, preictal_tol=PREICTAL_TOLERANCE_SEC):
+def evaluate_recording(notifs, ivs, dur_sec, preictal_tol=PREICTAL_TOLERANCE_SEC, warmup_sec=WARMUP_EXCLUSION_SEC):
     total_hours = dur_sec / 3600.0
     ev = evaluate_events(
         notifs, ivs,
         total_duration_sec=dur_sec,
-        preictal_tolerance_sec=preictal_tol
+        preictal_tolerance_sec=preictal_tol,
+        warmup_sec=warmup_sec
     )
-    hits = 0
-    for st, en in ivs:
-        if any(st - preictal_tol <= at <= en for at in notifs):
-            hits += 1
+    hits = ev["seizures_caught"]
     fa = ev["false_alarm_events"]
     return hits, len(ivs), fa, total_hours
 
@@ -210,8 +217,8 @@ def extract_trigger_episodes(recs, p2_scores, threshold, episode_steps=EPISODE_S
                 pad_len = episode_steps - len(ep_feat)
                 ep_feat = np.pad(ep_feat, ((0, pad_len), (0, 0)), mode="constant")
 
-            # Check if this trigger falls in a true seizure interval
-            is_sz = any(st - PREICTAL_TOLERANCE_SEC <= at <= en for st, en in ivs)
+            # Check if this trigger falls in a true seizure interval (post-warmup only)
+            is_sz = (at >= WARMUP_EXCLUSION_SEC) and any(st - PREICTAL_TOLERANCE_SEC <= at <= en for st, en in ivs)
             ep_list.append({
                 "t_trig": float(at),
                 "feats": ep_feat,
@@ -513,6 +520,11 @@ def evaluate_lopo_aura2():
 
     out_file = "optimization/aura2_cascaded_benchmark_report.json"
     full_report = {
+        "execution_metadata": {
+            "harness_git_commit": get_git_commit(),
+            "warmup_exclusion_sec": WARMUP_EXCLUSION_SEC,
+            "archived_prior_json": "optimization/archive/aura2_cascaded_benchmark_report_b6283de.json"
+        },
         "benchmark_name": "AURA-2 Cascaded LOPO Benchmark",
         "sensitive_tier1_threshold": SENSITIVE_TH,
         "pre_registered_acceptance_criteria": {

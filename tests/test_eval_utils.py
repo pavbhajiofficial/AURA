@@ -104,6 +104,39 @@ class TestEvalUtils(unittest.TestCase):
         self.assertEqual(res["false_alarm_events"], 1)
         self.assertAlmostEqual(res["fa_per_hour"], 1.0, places=2)
 
+    def test_warmup_exclusion_counts_early_alarms_as_fa_not_detection(self):
+        # Seizure at [33.0, 85.0] (matching sub-011 sz14).
+        # Alarm at t=9.0s and t=59.0s fall inside [onset - 30s, offset] = [3.0, 85.0],
+        # BEFORE warmup_sec=60.0 -> must NOT count as detections and MUST count as 2 FAs.
+        seizure_intervals = [(33.0, 85.0)]
+        res_early = evaluate_events(
+            alarm_times=[9.0, 59.0],
+            seizure_intervals=seizure_intervals,
+            total_duration_sec=3600.0,
+            preictal_tolerance_sec=30.0,
+            warmup_sec=60.0,
+        )
+        self.assertEqual(res_early["seizures_caught"], 0)
+        self.assertEqual(res_early["sensitivity"], 0.0)
+        self.assertEqual(res_early["sensitivity_pre0s"], 0.0)
+        self.assertEqual(res_early["sensitivity_pre30s"], 0.0)
+        self.assertIsNone(res_early["delays"][0])
+        self.assertEqual(res_early["false_alarm_events"], 2)
+
+        # Alarm at t=65.0s (>= warmup_sec=60.0 and <= 85.0s) DOES count as detection;
+        # t=9.0s still counts as 1 FA.
+        res_post = evaluate_events(
+            alarm_times=[9.0, 65.0],
+            seizure_intervals=seizure_intervals,
+            total_duration_sec=3600.0,
+            preictal_tolerance_sec=30.0,
+            warmup_sec=60.0,
+        )
+        self.assertEqual(res_post["seizures_caught"], 1)
+        self.assertEqual(res_post["sensitivity"], 1.0)
+        self.assertAlmostEqual(res_post["delays"][0], 32.0, places=2)
+        self.assertEqual(res_post["false_alarm_events"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

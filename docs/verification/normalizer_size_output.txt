@@ -1,0 +1,3 @@
+# arm-none-eabi-size size_test.elf
+text	   data	    bss	    dec	    hex	filename
+   5212	   1088	    624	   6924	   1b0c	size_test.elf

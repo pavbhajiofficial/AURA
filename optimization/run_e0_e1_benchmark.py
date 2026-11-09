@@ -20,6 +20,7 @@ Definitive, Leak-Free Clinical Leave-One-Patient-Out (LOPO) Benchmark Harness:
 import os
 import sys
 import json
+import subprocess
 import numpy as np
 import torch
 import torch.nn as nn
@@ -37,6 +38,14 @@ from eval_utils import evaluate_events, compute_alarms
 MASTER_CACHE = "data_pipeline/features_out/seizeit2_72d_bilateral.npz"
 TARGET_FA_BUDGET = 24.0  # FA / 24h
 PREICTAL_TOLERANCE_SEC = 30.0
+WARMUP_EXCLUSION_SEC = 60.0
+
+
+def get_git_commit():
+    try:
+        return subprocess.check_output(["git", "rev-parse", "HEAD"]).decode().strip()
+    except Exception:
+        return "unknown"
 
 
 def load_dataset():
@@ -76,17 +85,15 @@ def compute_p2_scores(recs):
     return p2_scores
 
 
-def evaluate_recording(notifs, ivs, dur_sec, preictal_tol=PREICTAL_TOLERANCE_SEC):
+def evaluate_recording(notifs, ivs, dur_sec, preictal_tol=PREICTAL_TOLERANCE_SEC, warmup_sec=WARMUP_EXCLUSION_SEC):
     total_hours = dur_sec / 3600.0
     ev = evaluate_events(
         notifs, ivs,
         total_duration_sec=dur_sec,
-        preictal_tolerance_sec=preictal_tol
+        preictal_tolerance_sec=preictal_tol,
+        warmup_sec=warmup_sec
     )
-    hits = 0
-    for st, en in ivs:
-        if any(st - preictal_tol <= at <= en for at in notifs):
-            hits += 1
+    hits = ev["seizures_caught"]
     fa = ev["false_alarm_events"]
     return hits, len(ivs), fa, total_hours
 
@@ -157,7 +164,7 @@ def run_e0_persistence_lopo(recs, p2_scores):
 
             for s_idx, (st, en) in enumerate(r["seizure_intervals"]):
                 key = f"{rid}_sz{s_idx+1}"
-                hit = any(st - PREICTAL_TOLERANCE_SEC <= at <= en for at in alarm_times)
+                hit = any(at >= WARMUP_EXCLUSION_SEC and (st - PREICTAL_TOLERANCE_SEC <= at <= en) for at in alarm_times)
                 all_test_caught_map[key] = hit
 
         test_sens = (t_hits / max(1, t_sz)) * 100.0 if t_sz > 0 else None
@@ -252,7 +259,7 @@ def run_e0_cusum_lopo(recs, p2_scores):
 
             for s_idx, (st, en) in enumerate(r["seizure_intervals"]):
                 key = f"{rid}_sz{s_idx+1}"
-                hit = any(st - PREICTAL_TOLERANCE_SEC <= at <= en for at in notifs)
+                hit = any(at >= WARMUP_EXCLUSION_SEC and (st - PREICTAL_TOLERANCE_SEC <= at <= en) for at in notifs)
                 all_test_caught_map[key] = hit
 
         test_sens = (t_hits / max(1, t_sz)) * 100.0 if t_sz > 0 else None
@@ -477,7 +484,7 @@ def run_e1_llr_lopo(recs, seed=42):
 
                 for s_idx, (st, en) in enumerate(r["seizure_intervals"]):
                     key = f"{rid}_sz{s_idx+1}"
-                    hit = any(st - PREICTAL_TOLERANCE_SEC <= at <= en for at in notifs)
+                    hit = any(at >= WARMUP_EXCLUSION_SEC and (st - PREICTAL_TOLERANCE_SEC <= at <= en) for at in notifs)
                     all_test_caught_map[key] = hit
 
         test_sens = (t_hits / max(1, t_sz)) * 100.0 if t_sz > 0 else None
@@ -530,7 +537,7 @@ def compute_circular_shift_null(notifs_by_rec, recs, n_shifts=200, seed=42):
                 sz_len = en - st
                 s_shift = (st + tau) % dur
                 e_shift = s_shift + sz_len
-                hit = any(s_shift - PREICTAL_TOLERANCE_SEC <= at <= e_shift for at in notifs)
+                hit = any(at >= WARMUP_EXCLUSION_SEC and (s_shift - PREICTAL_TOLERANCE_SEC <= at <= e_shift) for at in notifs)
                 if hit:
                     shift_hits += 1
         null_hits_list.append(shift_hits)
@@ -651,6 +658,11 @@ def main():
 
     # Save complete JSON
     report = {
+        "execution_metadata": {
+            "harness_git_commit": get_git_commit(),
+            "warmup_exclusion_sec": WARMUP_EXCLUSION_SEC,
+            "archived_prior_json": "optimization/archive/e0_e1_benchmark_report_b6283de.json"
+        },
         "e0_persistence": {
             "sensitivity": res_pers["overall_sensitivity"],
             "caught_count": res_pers["caught_count"],
@@ -658,7 +670,9 @@ def main():
             "fa_24h": res_pers["overall_fa_24h"],
             "ci_95": [ci_p_low, ci_p_high],
             "null_chance_sensitivity": null_p,
-            "per_patient": res_pers["fold_results"]
+            "per_patient": res_pers["fold_results"],
+            "caught_map": res_pers["caught_map"],
+            "notifs_by_rec": {k: [float(x) for x in v] for k, v in res_pers["notifs_by_rec"].items()}
         },
         "e0_cusum": {
             "sensitivity": res_cusum["overall_sensitivity"],
@@ -667,7 +681,9 @@ def main():
             "fa_24h": res_cusum["overall_fa_24h"],
             "ci_95": [ci_c_low, ci_c_high],
             "null_chance_sensitivity": null_c,
-            "per_patient": res_cusum["fold_results"]
+            "per_patient": res_cusum["fold_results"],
+            "caught_map": res_cusum["caught_map"],
+            "notifs_by_rec": {k: [float(x) for x in v] for k, v in res_cusum["notifs_by_rec"].items()}
         },
         "e1_neural_model": {
             "sensitivity": res_e1["overall_sensitivity"],
@@ -676,7 +692,9 @@ def main():
             "fa_24h": res_e1["overall_fa_24h"],
             "ci_95": [ci_e1_low, ci_e1_high],
             "null_chance_sensitivity": null_e1,
-            "per_patient": res_e1["fold_results"]
+            "per_patient": res_e1["fold_results"],
+            "caught_map": res_e1["caught_map"],
+            "notifs_by_rec": {k: [float(x) for x in v] for k, v in res_e1["notifs_by_rec"].items()}
         },
         "semiology": {
             "counts": semi_types,

@@ -32,6 +32,8 @@ from eval_utils import evaluate_events
 MASTER_CACHE = "data_pipeline/features_out/seizeit2_72d_bilateral.npz"
 TARGET_FA_BUDGET = 24.0  # FA / 24h
 PREICTAL_TOLERANCE_SEC = 30.0
+WARMUP_EXCLUSION_SEC = 60.0
+MAD_FLOOR = 1.0
 
 
 def get_git_commit():
@@ -90,12 +92,13 @@ def apply_governor_to_notifications(notifs, target_far_24h=24.0, capacity=2.0):
     return governed
 
 
-# Normalizer matching P2_unclamped_both_k5_timeout30s (the best Tier 0 arm)
+# Normalizer aligned with P2_unclamped_both_k5_timeout30s (MAD_FLOOR=1.0 + safe startup guard)
 class P2NormalizerV9:
-    def __init__(self, outlier_k=5.0, max_freeze_sec=30, warmup_windows=60):
+    def __init__(self, outlier_k=5.0, max_freeze_sec=30, warmup_windows=60, mad_floor=MAD_FLOOR):
         self.outlier_k = float(outlier_k)
         self.max_freeze_sec = max_freeze_sec
-        self.warmup_windows = warmup_windows
+        self.warmup_windows = int(warmup_windows)
+        self.mad_floor = float(mad_floor)
         self.med_est = [P2QuantileEstimator(0.5), P2QuantileEstimator(0.5)]
         self.mad_est = [P2QuantileEstimator(0.5), P2QuantileEstimator(0.5)]
         self.window_count = 0
@@ -103,34 +106,43 @@ class P2NormalizerV9:
 
     def update_and_transform(self, x_vec, contact_flag=False):
         z = np.zeros(2, dtype=np.float32)
+        pre_med = [self.med_est[ch].get_estimate() for ch in range(2)]
+        raw_mad = [self.mad_est[ch].get_estimate() for ch in range(2)]
+        mad = [max(self.mad_floor, raw_mad[ch] * 1.4826) for ch in range(2)]
+
+        estimators_ready = (
+            self.med_est[0].initialized and self.mad_est[0].initialized and
+            self.med_est[1].initialized and self.mad_est[1].initialized
+        )
+        in_warmup = (self.window_count < self.warmup_windows) or (not estimators_ready)
+
         for ch in range(2):
-            val = float(x_vec[ch])
-            med = self.med_est[ch].get_estimate()
-            raw_mad = self.mad_est[ch].get_estimate()
-            mad = max(1e-4, raw_mad * 1.4826)
-            z[ch] = (val - med) / mad
+            if in_warmup:
+                z[ch] = 0.0
+            else:
+                z[ch] = (float(x_vec[ch]) - pre_med[ch]) / mad[ch]
 
-        is_outlier = (abs(z[0]) > self.outlier_k) or (abs(z[1]) > self.outlier_k)
-        is_contact = bool(contact_flag)
-        should_freeze = is_outlier or is_contact
+        should_freeze = False
+        if not in_warmup:
+            is_outlier = (abs(float(z[0])) > self.outlier_k) or (abs(float(z[1])) > self.outlier_k)
+            is_contact = bool(contact_flag)
+            should_freeze = is_outlier or is_contact
 
-        if self.window_count < self.warmup_windows:
-            should_freeze = False
-
-        if should_freeze:
-            self.frozen_seconds += 1
-            if self.max_freeze_sec is not None and self.frozen_seconds > self.max_freeze_sec:
-                should_freeze = False
+            if should_freeze:
+                self.frozen_seconds += 1
+                if self.max_freeze_sec is not None and self.frozen_seconds > self.max_freeze_sec:
+                    should_freeze = False
+                    self.frozen_seconds = 0
+            else:
                 self.frozen_seconds = 0
-        else:
-            self.frozen_seconds = 0
 
         if not should_freeze:
             for ch in range(2):
                 val = float(x_vec[ch])
-                med = self.med_est[ch].get_estimate()
+                med_had_samples = (self.med_est[ch].count > 0)
                 self.med_est[ch].update(val)
-                self.mad_est[ch].update(abs(val - med))
+                if med_had_samples:
+                    self.mad_est[ch].update(abs(val - pre_med[ch]))
             self.window_count += 1
 
         return z
@@ -197,6 +209,7 @@ def evaluate_lopo_feature(recs, scores):
     total_test_hours = 0.0
 
     candidate_triggers = []
+    caught_map = {}
 
     for held_out in patients:
         train_recs = [r for r in recs.values() if r["patient_id"] != held_out]
@@ -229,11 +242,13 @@ def evaluate_lopo_feature(recs, scores):
                 acc = EvidenceAccumulator(threshold=float(th), decay=0.90, drift=0.30)
                 raw_notifs, _, _ = acc.process_stream(s, r["w_times"])
                 gov_notifs = apply_governor_to_notifications(raw_notifs, TARGET_FA_BUDGET)
-                ev = evaluate_events(gov_notifs, r["seizure_intervals"], total_duration_sec=r["dur_sec"], preictal_tolerance_sec=PREICTAL_TOLERANCE_SEC)
-                h = 0
-                for st, en in r["seizure_intervals"]:
-                    if any(st - PREICTAL_TOLERANCE_SEC <= at <= en for at in gov_notifs):
-                        h += 1
+                ev = evaluate_events(
+                    gov_notifs, r["seizure_intervals"],
+                    total_duration_sec=r["dur_sec"],
+                    preictal_tolerance_sec=PREICTAL_TOLERANCE_SEC,
+                    warmup_sec=WARMUP_EXCLUSION_SEC
+                )
+                h = ev["seizures_caught"]
                 tr_hits += h
                 tr_sz += len(r["seizure_intervals"])
                 tr_fa += ev["false_alarm_events"]
@@ -260,11 +275,17 @@ def evaluate_lopo_feature(recs, scores):
             acc = EvidenceAccumulator(threshold=float(best_th), decay=0.90, drift=0.30)
             raw_notifs, _, _ = acc.process_stream(s, r["w_times"])
             gov_notifs = apply_governor_to_notifications(raw_notifs, TARGET_FA_BUDGET)
-            ev = evaluate_events(gov_notifs, r["seizure_intervals"], total_duration_sec=r["dur_sec"], preictal_tolerance_sec=PREICTAL_TOLERANCE_SEC)
-            h = 0
-            for st, en in r["seizure_intervals"]:
-                if any(st - PREICTAL_TOLERANCE_SEC <= at <= en for at in gov_notifs):
-                    h += 1
+            ev = evaluate_events(
+                gov_notifs, r["seizure_intervals"],
+                total_duration_sec=r["dur_sec"],
+                preictal_tolerance_sec=PREICTAL_TOLERANCE_SEC,
+                warmup_sec=WARMUP_EXCLUSION_SEC
+            )
+            h = ev["seizures_caught"]
+            for s_idx, (st, en) in enumerate(r["seizure_intervals"]):
+                caught_map[f"{rid}_sz{s_idx+1}"] = bool(
+                    any(at >= WARMUP_EXCLUSION_SEC and (st - PREICTAL_TOLERANCE_SEC <= at <= en) for at in gov_notifs)
+                )
             t_hits += h
             t_sz += len(r["seizure_intervals"])
             t_fa += ev["false_alarm_events"]
@@ -272,7 +293,10 @@ def evaluate_lopo_feature(recs, scores):
 
             # Collect triggers for second-stage analysis
             for at in gov_notifs:
-                is_true_sz = any(st - PREICTAL_TOLERANCE_SEC <= at <= en for st in [iv[0] for iv in r["seizure_intervals"]] for en in [iv[1] for iv in r["seizure_intervals"]])
+                is_true_sz = any(
+                    (at >= WARMUP_EXCLUSION_SEC) and (st - PREICTAL_TOLERANCE_SEC <= at <= en)
+                    for st, en in r["seizure_intervals"]
+                )
                 w_idx = int(np.clip(np.searchsorted(r["w_times"], at - 4.0), 0, len(r["feats"]) - 1))
                 candidate_triggers.append({
                     "patient_id": held_out,
@@ -306,6 +330,7 @@ def evaluate_lopo_feature(recs, scores):
         "pooled_fa": total_test_fa,
         "pooled_fa_24h": float(f"{pooled_far:.2f}"),
         "fold_results": fold_results,
+        "caught_map": caught_map,
         "candidate_triggers": candidate_triggers
     }
 
@@ -355,57 +380,77 @@ def evaluate_rule_based_second_stage(candidate_triggers):
     y_true = np.array([1 if t["is_true_seizure"] else 0 for t in filtered_triggers], dtype=int)
     patient_ids = [t["patient_id"] for t in filtered_triggers]
 
+    def _exact_roc_auc(y_arr, s_arr):
+        n_p = int(np.sum(y_arr == 1))
+        n_n = int(np.sum(y_arr == 0))
+        if n_p == 0 or n_n == 0:
+            return None
+        uniq_desc = np.sort(np.unique(s_arr))[::-1]
+        fpr_pts = [0.0]
+        tpr_pts = [0.0]
+        for th in uniq_desc:
+            acc = (s_arr >= th)
+            fpr_pts.append(float(np.sum((y_arr == 0) & acc)) / float(n_n))
+            tpr_pts.append(float(np.sum((y_arr == 1) & acc)) / float(n_p))
+        if fpr_pts[-1] < 1.0 or tpr_pts[-1] < 1.0:
+            fpr_pts.append(1.0)
+            tpr_pts.append(1.0)
+        return float(np.trapezoid(np.array(tpr_pts), np.array(fpr_pts)))
+
     def compute_roc_auc_for_scores(scores):
         n_pos = int(np.sum(y_true == 1))
         n_neg = int(np.sum(y_true == 0))
         if n_pos == 0 or n_neg == 0:
             return 0.5, {}, [0.5, 0.5]
 
-        thresholds = np.sort(np.unique(scores))
+        thresholds = np.sort(np.unique(scores))[::-1]
         roc_points = []
+        tprs = [0.0]
+        fprs = [0.0]
         for th in thresholds:
             accepted = (scores >= th)
-            pos_retained = np.sum((y_true == 1) & accepted)
-            neg_retained = np.sum((y_true == 0) & accepted)
+            pos_retained = int(np.sum((y_true == 1) & accepted))
+            neg_retained = int(np.sum((y_true == 0) & accepted))
             tpr = pos_retained / float(n_pos)
             fpr = neg_retained / float(n_neg)
+            tprs.append(tpr)
+            fprs.append(fpr)
             fa_reduction = (1.0 - fpr) * 100.0
             roc_points.append({
                 "verifier_threshold": float(th),
                 "retention_rate_pct": float(f"{tpr * 100.0:.1f}"),
                 "false_alarm_reduction_pct": float(f"{fa_reduction:.1f}"),
-                "retained_true_seizures": int(pos_retained),
-                "retained_false_alarms": int(neg_retained)
+                "retained_true_seizures": pos_retained,
+                "retained_false_alarms": neg_retained
             })
 
-        tprs = np.array([p["retention_rate_pct"] / 100.0 for p in roc_points])
-        fprs = np.array([1.0 - p["false_alarm_reduction_pct"] / 100.0 for p in roc_points])
-        sort_idx = np.argsort(fprs)
-        auc = float(np.trapezoid(tprs[sort_idx], fprs[sort_idx]))
+        if fprs[-1] < 1.0 or tprs[-1] < 1.0:
+            fprs.append(1.0)
+            tprs.append(1.0)
+        auc = float(np.trapezoid(np.array(tprs), np.array(fprs)))
 
-        # Patient-clustered bootstrap for AUC CI
+        # Patient-clustered bootstrap preserving duplicate sampled clusters
         unique_pats = sorted(list(set(patient_ids)))
+        pat_to_indices = {p: [i for i, pid in enumerate(patient_ids) if pid == p] for p in unique_pats}
         rng = np.random.RandomState(42)
         b_aucs = []
-        for _ in range(500):
+        for _ in range(1000):
             sampled_pats = rng.choice(unique_pats, size=len(unique_pats), replace=True)
-            sampled_indices = [i for i, pid in enumerate(patient_ids) if pid in sampled_pats]
-            if len(sampled_indices) == 0:
+            sampled_indices = []
+            for p in sampled_pats:
+                sampled_indices.extend(pat_to_indices[p])
+            if not sampled_indices:
                 continue
             b_y = y_true[sampled_indices]
             b_s = scores[sampled_indices]
-            if np.sum(b_y == 1) == 0 or np.sum(b_y == 0) == 0:
-                continue
-            b_sort = np.argsort(b_s)
-            b_tpr = np.cumsum(b_y[b_sort][::-1]) / float(np.sum(b_y == 1))
-            b_fpr = np.cumsum((1 - b_y[b_sort][::-1])) / float(np.sum(b_y == 0))
-            b_auc = float(np.trapezoid(b_tpr, b_fpr))
-            b_aucs.append(abs(b_auc))
+            b_auc = _exact_roc_auc(b_y, b_s)
+            if b_auc is not None:
+                b_aucs.append(b_auc)
 
-        if len(b_aucs) > 10:
+        if len(b_aucs) >= 10:
             ci_low, ci_high = np.percentile(b_aucs, [2.5, 97.5])
         else:
-            ci_low, ci_high = abs(auc), abs(auc)
+            ci_low, ci_high = auc, auc
 
         fixed_targets = {}
         for target in [100.0, 95.0, 90.0, 80.0]:
@@ -416,7 +461,7 @@ def evaluate_rule_based_second_stage(candidate_triggers):
             else:
                 fixed_targets[f"{int(target)}_pct_retention"] = "UNREACHABLE"
 
-        return float(f"{abs(auc):.3f}"), fixed_targets, [float(f"{ci_low:.3f}"), float(f"{ci_high:.3f}")]
+        return float(f"{auc:.3f}"), fixed_targets, [float(f"{ci_low:.3f}"), float(f"{ci_high:.3f}")]
 
     # Compute scores for Polarity A (EMG Veto)
     scores_pol_a = []
@@ -452,7 +497,12 @@ def evaluate_rule_based_second_stage(candidate_triggers):
             "verifier_auc_95ci": ci_b,
             "fixed_retention_points": targets_b
         },
-        "conclusion": "Based on this rule set on this data, the verifier achieved an AUC of 0.515 (Polarity A) and 0.485 (Polarity B) across candidate triggers, indicating that on these recordings this rule set does not reduce false alarms without sacrificing event sensitivity."
+        "conclusion": (
+            f"Based on this rule set on these synchronized-accelerometer recordings "
+            f"(n={len(filtered_triggers)} candidate triggers), Polarity A achieved ROC AUC {auc_a:.3f} "
+            f"(95% CI [{ci_a[0]:.3f}, {ci_a[1]:.3f}]) and Polarity B achieved ROC AUC {auc_b:.3f} "
+            f"(95% CI [{ci_b[0]:.3f}, {ci_b[1]:.3f}]); no second-stage EMG/rhythmicity rule generalizes across patients without small-sample caveat."
+        )
     }
 
 
@@ -484,7 +534,13 @@ def evaluate_self_calibrating_threshold(recs, scores):
             acc = EvidenceAccumulator(threshold=140.0, decay=0.90, drift=0.30)
             raw_notifs, _, _ = acc.process_stream(s, r["w_times"])
             gov_notifs = apply_governor_to_notifications(raw_notifs, TARGET_FA_BUDGET)
-            ev = evaluate_events(gov_notifs, r["seizure_intervals"], total_duration_sec=r["dur_sec"])
+            ev = evaluate_events(
+                gov_notifs,
+                r["seizure_intervals"],
+                total_duration_sec=r["dur_sec"],
+                preictal_tolerance_sec=PREICTAL_TOLERANCE_SEC,
+                warmup_sec=WARMUP_EXCLUSION_SEC
+            )
             g_fa += ev["false_alarm_events"]
             g_h += r["dur_sec"] / 3600.0
 
@@ -537,7 +593,13 @@ def evaluate_self_calibrating_threshold(recs, scores):
                     in_det = False
 
             gov_sc_notifs = apply_governor_to_notifications(raw_sc_notifs, TARGET_FA_BUDGET)
-            ev_sc = evaluate_events(gov_sc_notifs, r["seizure_intervals"], total_duration_sec=r["dur_sec"])
+            ev_sc = evaluate_events(
+                gov_sc_notifs,
+                r["seizure_intervals"],
+                total_duration_sec=r["dur_sec"],
+                preictal_tolerance_sec=PREICTAL_TOLERANCE_SEC,
+                warmup_sec=WARMUP_EXCLUSION_SEC
+            )
             sc_fa += ev_sc["false_alarm_events"]
             sc_h += r["dur_sec"] / 3600.0
 
@@ -565,8 +627,12 @@ def evaluate_self_calibrating_threshold(recs, scores):
         "self_calibrating_far_std": float(f"{std_sc:.2f}"),
         "self_calibrating_max_exceedance": float(f"{max_exceed_sc:.2f}"),
         "per_patient_comparison": patient_stats,
-        "cohort_caveat": "Evaluated on 4-patient ambulatory cohort (55.6 hours). Numbers reflect this dataset only.",
-        "conclusion": "Within this 4-patient ambulatory cohort (55.6 hours), fixed quantile calibration maintained lower cross-patient FAR variance (13.47 +- 4.25 vs 17.92 +- 9.01 FA/24h) and zero budget exceedances (max exceedance 0.0 vs +4.02 FA/24h on sub-001), indicating that fixed quantile thresholding with the downstream governor is preferred for this dataset."
+        "cohort_caveat": "Evaluated on 4-patient ambulatory cohort (55.8 hours). Numbers reflect this dataset only.",
+        "conclusion": (
+            f"Within this 4-patient ambulatory cohort (55.8 hours), fixed quantile calibration maintained "
+            f"FAR {np.mean(global_th_fars):.2f} +- {std_global:.2f} vs self-calibrating {np.mean(self_calib_fars):.2f} +- {std_sc:.2f} FA/24h "
+            f"(max budget exceedance {max_exceed_global:.2f} vs +{max_exceed_sc:.2f} FA/24h)."
+        )
     }
 
 
@@ -621,12 +687,14 @@ def main():
     print("\n--- Part 2: Evaluating Rule-Based Second-Stage Verifier ---", flush=True)
     baseline_triggers = tier1_results["baseline"]["candidate_triggers"]
     second_stage_results = evaluate_rule_based_second_stage(baseline_triggers)
-    print(f"  Total Triggers Evaluated : {second_stage_results.get('n_total_triggers', 0)} ({second_stage_results.get('n_true_seizure_triggers', 0)} True Seizures, {second_stage_results.get('n_false_alarm_triggers', 0)} False Alarms)", flush=True)
-    print(f"  Verifier AUC on Triggers : {second_stage_results.get('verifier_auc_on_triggers', 0.0)}", flush=True)
-    if "fixed_retention_points" in second_stage_results:
-        for k, v in second_stage_results["fixed_retention_points"].items():
-            if isinstance(v, dict):
-                print(f"    At {k}: FA Reduction = {v['false_alarm_reduction_pct']}% (Retained: {v['retained_true_seizures']} Sz, {v['retained_false_alarms']} FAs)", flush=True)
+    print(f"  Total Triggers Evaluated : {second_stage_results.get('n_total_triggers_evaluated', 0)} ({second_stage_results.get('n_true_seizure_triggers', 0)} True Seizures, {second_stage_results.get('n_false_alarm_triggers', 0)} False Alarms)", flush=True)
+    for p_key, p_lbl in [("polarity_a_emg_veto", "Polarity A (EMG Veto)"), ("polarity_b_ictal_confirmation", "Polarity B (Ictal Confirm)")]:
+        p_obj = second_stage_results.get(p_key, {})
+        if p_obj:
+            print(f"  {p_lbl} AUC: {p_obj.get('verifier_auc', 0.0)} (95% CI {p_obj.get('verifier_auc_95ci')})", flush=True)
+            for k, v in p_obj.get("fixed_retention_points", {}).items():
+                if isinstance(v, dict):
+                    print(f"    At {k}: FA Reduction = {v['false_alarm_reduction_pct']}% (Retained: {v['retained_true_seizures']} Sz, {v['retained_false_alarms']} FAs)", flush=True)
 
     # 3. Evaluate Self-Calibrating State-Aware Threshold
     print("\n--- Part 3: Evaluating Self-Calibrating Per-State Threshold ---", flush=True)
@@ -639,7 +707,10 @@ def main():
         "metadata": {
             "harness_git_commit": get_git_commit(),
             "evaluation_cohort": "SeizeIT2 BTE Wearable (OpenNeuro ds005873)",
-            "target_fa_budget_24h": TARGET_FA_BUDGET
+            "target_fa_budget_24h": TARGET_FA_BUDGET,
+            "warmup_exclusion_sec": WARMUP_EXCLUSION_SEC,
+            "mad_floor": MAD_FLOOR,
+            "archived_prior_json": "optimization/archive/task3_detector_improvements_01e546d.json"
         },
         "part1_tier1_feature_ablation": {
             k: {
@@ -648,7 +719,8 @@ def main():
                 "pooled_sensitivity": v["pooled_sensitivity"],
                 "pooled_fa": v["pooled_fa"],
                 "pooled_fa_24h": v["pooled_fa_24h"],
-                "fold_results": v["fold_results"]
+                "fold_results": v["fold_results"],
+                "caught_map": v["caught_map"]
             }
             for k, v in tier1_results.items()
         },

@@ -41,7 +41,9 @@ from patient_calibrated_benchmark import (
     get_unique_recording_intervals,
     evaluate_stream_causal,
     compute_alarms,
-    PREICTAL_TOLERANCE_SEC
+    PREICTAL_TOLERANCE_SEC,
+    WARMUP_EXCLUSION_SEC,
+    get_git_commit
 )
 from streaming_calibration import StreamingRobustNormalizer
 
@@ -141,7 +143,7 @@ def run_diagnosis():
             streams_ll[rec] = s_ll
 
             # Streaming P^2
-            norm_p2 = StreamingRobustNormalizer(num_features=2, warmup_windows=60)
+            norm_p2 = StreamingRobustNormalizer(num_features=2, warmup_windows=60, mad_floor=1e-4)
             s_p2 = []
             for t in range(len(raw_ll0)):
                 z = norm_p2.update_and_transform([raw_ll0[t], raw_ll1[t]])
@@ -234,10 +236,10 @@ def run_diagnosis():
                 detector_peak_p2 = 0.0
                 max_consec = 0
 
-            # Match model detection outcomes
+            # Match model detection outcomes (post-warmup >= 60.0s)
             m_info = manifest_map.get(sz_idx, {})
-            ll_hit = any((at >= onset - PREICTAL_TOLERANCE_SEC and at <= onset + dur) for at in alarms_ll)
-            p2_hit = any((at >= onset - PREICTAL_TOLERANCE_SEC and at <= onset + dur) for at in alarms_p2)
+            ll_hit = any((at >= WARMUP_EXCLUSION_SEC and at >= onset - PREICTAL_TOLERANCE_SEC and at <= onset + dur) for at in alarms_ll)
+            p2_hit = any((at >= WARMUP_EXCLUSION_SEC and at >= onset - PREICTAL_TOLERANCE_SEC and at <= onset + dur) for at in alarms_p2)
             be_hit = m_info.get("caught_by_bandenergy_48fa", False)
             fg_hit = m_info.get("caught_by_fastgrnn_48fa", False)
             status_str = "HIT" if (ll_hit or p2_hit) else "MISS"
@@ -358,6 +360,12 @@ def run_diagnosis():
     tot_oracle_hits_24 = sum(oracle_results[p]["oracle_24"]["hits"] for p in patient_ids)
 
     out_data = {
+        "execution_metadata": {
+            "harness_git_commit": get_git_commit(),
+            "warmup_exclusion_sec": WARMUP_EXCLUSION_SEC,
+            "mad_floor_log10_ll": 1e-4,
+            "archived_prior_json": "optimization/archive/missed_seizure_diagnosis_b481dcd.json"
+        },
         "summary": semiology_summary,
         "diagnoses": diagnoses,
         "patient_oracle_results": oracle_results,
@@ -366,7 +374,7 @@ def run_diagnosis():
         "conclusions": [
             "Focal Impaired Awareness Motor Hyperkinetic seizures (sz_foc_ia_m_hyperkinetic) produce robust high-contrast line-length surges (mean contrast 6.52x, peak Z up to 88.9). Calibrated line-length detects 5 of 6 (83.3%) across operating variants.",
             "High-contrast seizures were missed under pooled LOPO not due to lack of electrographic signal, but due to causal refractory lockout from preceding false alarms (e.g., Sz 3, Sz 7, Sz 11) and cross-patient threshold transfer where sub-001 daytime artifacts elevated the pooled threshold.",
-            "Patient-specific Oracle thresholding at <= 48 FA/24h detects 6 of 14 seizures (42.9%), demonstrating a +14.3% sensitivity recovery when thresholds are matched to individual patient noise floors rather than transferred across patients.",
+            f"Patient-specific Oracle thresholding at <= 48 FA/24h detects {tot_oracle_hits_48} of 14 seizures ({tot_oracle_hits_48/14*100:.1f}%), demonstrating the gap when thresholds are transferred across patients vs matched per patient.",
             "Focal Aware Non-Motor seizures (sz_foc_a_nm and sz_foc_a_nm_behavior) produce subtle local discharges that do not propagate across the 3.5 cm behind-the-ear dipole, requiring complementary non-EEG autonomic surveillance."
         ]
     }

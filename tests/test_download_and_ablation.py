@@ -9,6 +9,9 @@ Test Suite 4: CHB-MIT Download Infrastructure & Ablation Stream Normalizer:
 """
 
 import unittest
+from unittest.mock import patch
+import io
+import urllib.parse
 import numpy as np
 import sys
 import os
@@ -17,8 +20,23 @@ sys.path.append("data_pipeline")
 sys.path.append("optimization")
 
 from download_chbmit import check_disk_space
+from download_seizeit2 import list_s3_files
 from features import OnlineNormalizer
 from eval_utils import evaluate_events
+
+
+class _DummyHTTPResponse:
+    def __init__(self, payload_bytes):
+        self._buf = io.BytesIO(payload_bytes)
+
+    def read(self):
+        return self._buf.read()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        return False
 
 
 class TestDownloadAndAblation(unittest.TestCase):
@@ -57,6 +75,52 @@ class TestDownloadAndAblation(unittest.TestCase):
         self.assertAlmostEqual(ev["delays"][0], 6.0, places=1)
         self.assertAlmostEqual(ev["median_delay"], 6.0, places=1)
         self.assertEqual(ev["false_alarm_events"], 0)
+
+    def test_list_s3_files_pagination_mocked(self):
+        # Build two paginated S3 XML responses totaling 1,205 keys (>1,000 limit)
+        page1_contents = "".join(
+            f"<Contents><Key>ds005873/sub-{i:04d}/ses-01/eeg/file+{i}.edf</Key><Size>{1000 + i}</Size></Contents>"
+            for i in range(1000)
+        )
+        next_marker_raw = "ds005873/sub-0999/ses-01/eeg/file+999.edf"
+        xml_page1 = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">'
+            "<IsTruncated>true</IsTruncated>"
+            f"<NextMarker>{next_marker_raw}</NextMarker>"
+            f"{page1_contents}"
+            "</ListBucketResult>"
+        ).encode("utf-8")
+
+        page2_contents = "".join(
+            f"<Contents><Key>ds005873/sub-{i:04d}/ses-01/eeg/file_{i}.edf</Key><Size>{1000 + i}</Size></Contents>"
+            for i in range(1000, 1205)
+        )
+        xml_page2 = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">'
+            "<IsTruncated>false</IsTruncated>"
+            f"{page2_contents}"
+            "</ListBucketResult>"
+        ).encode("utf-8")
+
+        requested_urls = []
+
+        def fake_urlopen(req, timeout=30):
+            url = req.full_url if hasattr(req, "full_url") else str(req)
+            requested_urls.append(url)
+            if len(requested_urls) == 1:
+                return _DummyHTTPResponse(xml_page1)
+            return _DummyHTTPResponse(xml_page2)
+
+        with patch("download_seizeit2.urllib.request.urlopen", side_effect=fake_urlopen):
+            res = list_s3_files("ds005873/")
+
+        self.assertEqual(len(res), 1205)
+        self.assertEqual(len(requested_urls), 2)
+        self.assertIn(f"marker={urllib.parse.quote(next_marker_raw, safe='')}", requested_urls[1])
+        self.assertEqual(res[0][0], "ds005873/sub-0000/ses-01/eeg/file+0.edf")
+        self.assertEqual(res[-1][0], "ds005873/sub-1204/ses-01/eeg/file_1204.edf")
 
 
 if __name__ == "__main__":

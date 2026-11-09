@@ -140,7 +140,8 @@ def evaluate_events(
     total_duration_sec=None,
     window_times=None,
     window_sec=4.0,
-    preictal_tolerance_sec=0.0
+    preictal_tolerance_sec=0.0,
+    warmup_sec=0.0
 ):
     """
     Matches alarm timestamps to ground-truth clinical seizure intervals [(onset, offset), ...].
@@ -153,6 +154,9 @@ def evaluate_events(
       window_sec: window duration used for duration inference.
       preictal_tolerance_sec: alarms up to this many seconds before annotated onset
                               are considered valid early detections (default 0.0s for strict onset).
+      warmup_sec: startup warm-up exclusion window in seconds (default 0.0s). Any alarm with
+                  timestamp < warmup_sec is never counted as a seizure detection and is always
+                  counted as a false alarm.
                               
     Returns dict containing clinical event sensitivity, false alarm rate, and delays.
     """
@@ -166,6 +170,7 @@ def evaluate_events(
     if total_duration_sec <= 0:
         raise ValueError(f"Recording duration must be positive, got {total_duration_sec}s.")
 
+    warmup_sec = float(warmup_sec)
     total_hours = total_duration_sec / 3600.0
     n_seizures = len(seizure_intervals)
 
@@ -176,6 +181,9 @@ def evaluate_events(
     for (onset, offset) in seizure_intervals:
         earliest_hit = None
         for a_idx, a_t in enumerate(alarm_times):
+            # Alarms before warm-up completion never count as detections (remain FAs)
+            if float(a_t) < warmup_sec:
+                continue
             # Alarm matches if causal alarm time occurs between (onset - tolerance) and offset
             if (onset - preictal_tolerance_sec) <= a_t <= offset:
                 if earliest_hit is None or a_t < earliest_hit:
@@ -190,7 +198,7 @@ def evaluate_events(
             # Missed seizure sentinel: strictly None (never -1.0)
             delays.append(None)
 
-    # Any alarm not matching a seizure is a false alarm
+    # Any alarm not matching a seizure (including < warmup_sec) is a false alarm
     n_fa = len(alarm_times) - len(matched_alarms)
     fa_per_hour = n_fa / max(0.001, total_hours)
 
@@ -209,7 +217,7 @@ def evaluate_events(
         else:
             caught = 0
             for (onset, offset) in seizure_intervals:
-                if any((onset - tol) <= a_t <= offset for a_t in alarm_times):
+                if any(float(a_t) >= warmup_sec and (onset - tol) <= a_t <= offset for a_t in alarm_times):
                     caught += 1
             sens_by_tol[f"sensitivity_pre{int(tol)}s"] = caught / n_seizures
 
@@ -225,6 +233,7 @@ def evaluate_events(
         "median_delay": median_delay,
         "mean_delay": mean_delay,
         "preictal_tolerance_sec": preictal_tolerance_sec,
+        "warmup_sec": warmup_sec,
     }
     res.update(sens_by_tol)
     return res
@@ -240,7 +249,8 @@ def evaluate_recording_stream(
     clear_persist_sec=20.0,
     refractory_sec=60.0,
     max_gap_sec=2.5,
-    preictal_tolerance_sec=0.0
+    preictal_tolerance_sec=0.0,
+    warmup_sec=0.0
 ):
     """
     Evaluates continuous window predictions from one recording with real timestamps.
@@ -261,6 +271,7 @@ def evaluate_recording_stream(
         window_times=window_times,
         window_sec=window_sec,
         preictal_tolerance_sec=preictal_tolerance_sec,
+        warmup_sec=warmup_sec,
     )
     res["alarm_times"] = alarm_times
     res["smoothed_binary"] = smoothed_binary

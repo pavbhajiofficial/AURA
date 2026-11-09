@@ -135,9 +135,28 @@ CRITICAL_VERIFICATION_FILES = [
     "docs/provisional_patent_draft_outline.md",
     "tests/test_dilated_model_and_72d_features.py",
     "tests/test_c_harness_and_normalizer_parity.py",
+    "tests/test_eval_utils.py",
+    "tests/test_download_and_ablation.py",
     "configs/pre_registered_factorial_config.json",
     "configs/pre_registered_factorial_config_v2.json",
-    "data_pipeline/features_out/seizeit2_72d_bilateral.npz"
+    "configs/pre_registered_factorial_config_v3.json",
+    "data_pipeline/features_out/seizeit2_72d_bilateral.npz",
+    "optimization/run_warmup_audit.py",
+    "optimization/warmup_exclusion_audit.json",
+    "optimization/chance_and_baselines_results.json",
+    "docs/verification/arm_toolchain_version.txt",
+    "docs/verification/build_command.txt",
+    "docs/verification/normalizer_nm_output.txt",
+    "docs/verification/normalizer_size_output.txt",
+    "docs/verification/normalizer_size_map_excerpt.txt",
+    "optimization/archive/tier0_factorial_ablation_results_35a0ffa.json",
+    "optimization/archive/task3_detector_improvements_01e546d.json",
+    "optimization/archive/e0_e1_benchmark_report_b6283de.json",
+    "optimization/archive/logesparan_baseline_results_b6283de.json",
+    "optimization/archive/prior_art_comparison_report_b6283de.json",
+    "optimization/archive/aura2_cascaded_benchmark_report_b6283de.json",
+    "optimization/archive/chance_and_baselines_results_b481dcd.json",
+    "optimization/archive/patient_calibrated_results_b481dcd.json"
 ]
 
 

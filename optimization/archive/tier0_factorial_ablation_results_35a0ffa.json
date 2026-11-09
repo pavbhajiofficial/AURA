@@ -1,0 +1,5631 @@
+{
+  "pre_registered_config": {
+    "pre_registration_metadata": {
+      "title": "AURA Tier 0 Factorial Pre-Registration Protocol v2 (Aligned Normalizer + Wide-Safety-Clamp Arm)",
+      "date_utc": "2026-11-09",
+      "supersedes_config": "configs/pre_registered_factorial_config.json",
+      "evaluation_cohort": "SeizeIT2 BTE Wearable (OpenNeuro ds005873)",
+      "evaluation_protocol": "Leave-One-Patient-Out (4 Folds, sub-001, sub-002, sub-004, sub-011)",
+      "designated_baseline_arm": "FIFO_unclamped_no_freeze",
+      "designated_proposed_arm": "P2_unclamped_both_k5_timeout30s",
+      "target_fixed_fa_budgets_24h": [
+        5.0,
+        10.0,
+        24.0
+      ],
+      "pre_ictal_tolerance_sec": 30.0,
+      "governor_burst_capacity": 2.0,
+      "normalizer_alignment_changes": [
+        "Continuous MAD floor (1.0) in C, Python P2, and FIFO normalizers",
+        "Safe startup guard zeroing z-scores during warmup (<60s or before estimators initialize)",
+        "Skip t=0 MAD pollution when med_est count == 0",
+        "Sorted pre-init median in C p2_get_estimate matching Python P2QuantileEstimator",
+        "Added P2_clamp100_both_k5_timeout30s (+/-100 sigma safety clamp) next to unclamped arm"
+      ],
+      "accumulator_params": {
+        "decay": 0.9,
+        "drift": 0.3,
+        "notification_refractory_sec": 60.0
+      }
+    },
+    "decision_rules": {
+      "threshold_selection": "Threshold selected strictly on training patients only (such that training FAR <= budget). Test patient is evaluated with that frozen threshold and matching governor refill rate.",
+      "statistical_tests": [
+        "Exact McNemar test (paired 2x2 contingency table across 14 seizures)",
+        "Exact two-tailed Sign test on discordant seizure pairs",
+        "Patient-clustered bootstrap 95% confidence interval (1,000 resamples) of paired sensitivity difference (Sens_arm - Sens_baseline)"
+      ],
+      "exploratory_rule": "Only designated_proposed_arm vs designated_baseline_arm constitutes the pre-registered primary comparison. Any best-arm-per-budget observation is reported strictly as exploratory.",
+      "reporting_commitment": "If the paired difference between proposed and baseline is not statistically significant (95% CI spans zero or p >= 0.05), state plainly in README and provisional patent specification that sensitivity is comparable and report the exact 95% CI, with the supported technical effect being reduced volatile state memory (struct-derived)."
+    },
+    "factorial_arms": [
+      {
+        "arm_id": "FIFO_unclamped_no_freeze",
+        "estimator": "FIFO",
+        "clamp": false,
+        "clamp_limit": null,
+        "freeze_mode": "none",
+        "outlier_k": 5.0,
+        "max_freeze_sec": null,
+        "role": "BASELINE_REPRODUCTION"
+      },
+      {
+        "arm_id": "FIFO_clamped_no_freeze",
+        "estimator": "FIFO",
+        "clamp": true,
+        "clamp_limit": 10.0,
+        "freeze_mode": "none",
+        "outlier_k": 5.0,
+        "max_freeze_sec": null,
+        "role": "ABLATION_CLAMP"
+      },
+      {
+        "arm_id": "FIFO_clamped_outlier_k5",
+        "estimator": "FIFO",
+        "clamp": true,
+        "clamp_limit": 10.0,
+        "freeze_mode": "outlier",
+        "outlier_k": 5.0,
+        "max_freeze_sec": null,
+        "role": "ABLATION_OUTLIER_NO_TIMEOUT"
+      },
+      {
+        "arm_id": "FIFO_clamped_contact_freeze",
+        "estimator": "FIFO",
+        "clamp": true,
+        "clamp_limit": 10.0,
+        "freeze_mode": "contact",
+        "outlier_k": 5.0,
+        "max_freeze_sec": null,
+        "role": "ABLATION_CONTACT_ONLY"
+      },
+      {
+        "arm_id": "FIFO_clamped_both_k5_notimeout",
+        "estimator": "FIFO",
+        "clamp": true,
+        "clamp_limit": 10.0,
+        "freeze_mode": "both",
+        "outlier_k": 5.0,
+        "max_freeze_sec": null,
+        "role": "ABLATION_BOTH_NO_TIMEOUT"
+      },
+      {
+        "arm_id": "FIFO_clamped_both_k5_timeout30s",
+        "estimator": "FIFO",
+        "clamp": true,
+        "clamp_limit": 10.0,
+        "freeze_mode": "both",
+        "outlier_k": 5.0,
+        "max_freeze_sec": 30,
+        "role": "ABLATION_BOTH_TIMEOUT_RESCUE"
+      },
+      {
+        "arm_id": "P2_clamped_no_freeze",
+        "estimator": "P2",
+        "clamp": true,
+        "clamp_limit": 10.0,
+        "freeze_mode": "none",
+        "outlier_k": 5.0,
+        "max_freeze_sec": null,
+        "role": "ABLATION_P2_CLAMP_NO_FREEZE"
+      },
+      {
+        "arm_id": "P2_clamped_outlier_k3",
+        "estimator": "P2",
+        "clamp": true,
+        "clamp_limit": 10.0,
+        "freeze_mode": "outlier",
+        "outlier_k": 3.0,
+        "max_freeze_sec": null,
+        "role": "ABLATION_P2_OUTLIER_K3"
+      },
+      {
+        "arm_id": "P2_clamped_outlier_k5",
+        "estimator": "P2",
+        "clamp": true,
+        "clamp_limit": 10.0,
+        "freeze_mode": "outlier",
+        "outlier_k": 5.0,
+        "max_freeze_sec": null,
+        "role": "ABLATION_P2_OUTLIER_K5"
+      },
+      {
+        "arm_id": "P2_clamped_outlier_k8",
+        "estimator": "P2",
+        "clamp": true,
+        "clamp_limit": 10.0,
+        "freeze_mode": "outlier",
+        "outlier_k": 8.0,
+        "max_freeze_sec": null,
+        "role": "ABLATION_P2_OUTLIER_K8"
+      },
+      {
+        "arm_id": "P2_clamped_contact_freeze",
+        "estimator": "P2",
+        "clamp": true,
+        "clamp_limit": 10.0,
+        "freeze_mode": "contact",
+        "outlier_k": 5.0,
+        "max_freeze_sec": null,
+        "role": "ABLATION_P2_CONTACT_ONLY"
+      },
+      {
+        "arm_id": "P2_clamped_both_k5_notimeout",
+        "estimator": "P2",
+        "clamp": true,
+        "clamp_limit": 10.0,
+        "freeze_mode": "both",
+        "outlier_k": 5.0,
+        "max_freeze_sec": null,
+        "role": "ABLATION_P2_BOTH_NO_TIMEOUT"
+      },
+      {
+        "arm_id": "P2_clamped_both_k5_timeout30s",
+        "estimator": "P2",
+        "clamp": true,
+        "clamp_limit": 10.0,
+        "freeze_mode": "both",
+        "outlier_k": 5.0,
+        "max_freeze_sec": 30,
+        "role": "ABLATION_P2_CLAMPED_TIMEOUT"
+      },
+      {
+        "arm_id": "P2_clamp100_both_k5_timeout30s",
+        "estimator": "P2",
+        "clamp": true,
+        "clamp_limit": 100.0,
+        "freeze_mode": "both",
+        "outlier_k": 5.0,
+        "max_freeze_sec": 30,
+        "role": "ABLATION_P2_WIDE_SAFETY_CLAMP_100"
+      },
+      {
+        "arm_id": "P2_unclamped_both_k5_timeout30s",
+        "estimator": "P2",
+        "clamp": false,
+        "clamp_limit": null,
+        "freeze_mode": "both",
+        "outlier_k": 5.0,
+        "max_freeze_sec": 30,
+        "role": "PROPOSED_AURA"
+      }
+    ]
+  },
+  "execution_metadata": {
+    "harness_git_commit": "35a0ffac1f9fb8c4322849318b7f86747bfaf46c",
+    "archived_prior_json": "optimization/archive/tier0_factorial_ablation_results_b350d74.json",
+    "status": "PRE-REGISTERED_MULTI-BUDGET_RUN_V2_COMPLETE"
+  },
+  "z_score_distributions": {
+    "FIFO_unclamped_no_freeze": {
+      "total_windows": 200946,
+      "min": -17.186,
+      "p5": -1.102,
+      "p50": 0.295,
+      "p95": 7.039,
+      "p99": 30.134,
+      "p99_9": 115.762,
+      "max": 394.016,
+      "mean": 1.692,
+      "std": 8.315,
+      "count_gt_10": 6612,
+      "count_gt_100": 306,
+      "count_gt_1000": 0,
+      "count_gt_1e4": 0
+    },
+    "FIFO_clamped_no_freeze": {
+      "total_windows": 200946,
+      "min": -10.0,
+      "p5": -1.102,
+      "p50": 0.295,
+      "p95": 7.039,
+      "p99": 10.0,
+      "p99_9": 10.0,
+      "max": 10.0,
+      "mean": 0.994,
+      "std": 2.441,
+      "count_gt_10": 0,
+      "count_gt_100": 0,
+      "count_gt_1000": 0,
+      "count_gt_1e4": 0
+    },
+    "FIFO_clamped_outlier_k5": {
+      "total_windows": 200946,
+      "min": -10.0,
+      "p5": -10.0,
+      "p50": -0.115,
+      "p95": 10.0,
+      "p99": 10.0,
+      "p99_9": 10.0,
+      "max": 10.0,
+      "mean": -1.568,
+      "std": 6.106,
+      "count_gt_10": 0,
+      "count_gt_100": 0,
+      "count_gt_1000": 0,
+      "count_gt_1e4": 0
+    },
+    "FIFO_clamped_contact_freeze": {
+      "total_windows": 200946,
+      "min": -10.0,
+      "p5": -1.103,
+      "p50": 0.315,
+      "p95": 7.84,
+      "p99": 10.0,
+      "p99_9": 10.0,
+      "max": 10.0,
+      "mean": 1.073,
+      "std": 2.548,
+      "count_gt_10": 0,
+      "count_gt_100": 0,
+      "count_gt_1000": 0,
+      "count_gt_1e4": 0
+    },
+    "FIFO_clamped_both_k5_notimeout": {
+      "total_windows": 200946,
+      "min": -10.0,
+      "p5": -10.0,
+      "p50": -0.097,
+      "p95": 10.0,
+      "p99": 10.0,
+      "p99_9": 10.0,
+      "max": 10.0,
+      "mean": -1.504,
+      "std": 6.176,
+      "count_gt_10": 0,
+      "count_gt_100": 0,
+      "count_gt_1000": 0,
+      "count_gt_1e4": 0
+    },
+    "FIFO_clamped_both_k5_timeout30s": {
+      "total_windows": 200946,
+      "min": -10.0,
+      "p5": -1.375,
+      "p50": 0.573,
+      "p95": 10.0,
+      "p99": 10.0,
+      "p99_9": 10.0,
+      "max": 10.0,
+      "mean": 1.537,
+      "std": 3.509,
+      "count_gt_10": 0,
+      "count_gt_100": 0,
+      "count_gt_1000": 0,
+      "count_gt_1e4": 0
+    },
+    "P2_clamped_no_freeze": {
+      "total_windows": 200946,
+      "min": -10.0,
+      "p5": -0.786,
+      "p50": -0.222,
+      "p95": 3.647,
+      "p99": 8.424,
+      "p99_9": 10.0,
+      "max": 10.0,
+      "mean": 0.368,
+      "std": 1.661,
+      "count_gt_10": 0,
+      "count_gt_100": 0,
+      "count_gt_1000": 0,
+      "count_gt_1e4": 0
+    },
+    "P2_clamped_outlier_k3": {
+      "total_windows": 200946,
+      "min": -10.0,
+      "p5": -10.0,
+      "p50": -0.185,
+      "p95": 10.0,
+      "p99": 10.0,
+      "p99_9": 10.0,
+      "max": 10.0,
+      "mean": -1.726,
+      "std": 5.944,
+      "count_gt_10": 0,
+      "count_gt_100": 0,
+      "count_gt_1000": 0,
+      "count_gt_1e4": 0
+    },
+    "P2_clamped_outlier_k5": {
+      "total_windows": 200946,
+      "min": -10.0,
+      "p5": -10.0,
+      "p50": -0.33,
+      "p95": 9.908,
+      "p99": 10.0,
+      "p99_9": 10.0,
+      "max": 10.0,
+      "mean": -1.944,
+      "std": 5.736,
+      "count_gt_10": 0,
+      "count_gt_100": 0,
+      "count_gt_1000": 0,
+      "count_gt_1e4": 0
+    },
+    "P2_clamped_outlier_k8": {
+      "total_windows": 200946,
+      "min": -10.0,
+      "p5": -0.968,
+      "p50": -0.19,
+      "p95": 6.633,
+      "p99": 10.0,
+      "p99_9": 10.0,
+      "max": 10.0,
+      "mean": 0.448,
+      "std": 2.985,
+      "count_gt_10": 0,
+      "count_gt_100": 0,
+      "count_gt_1000": 0,
+      "count_gt_1e4": 0
+    },
+    "P2_clamped_contact_freeze": {
+      "total_windows": 200946,
+      "min": -10.0,
+      "p5": -0.783,
+      "p50": -0.218,
+      "p95": 3.772,
+      "p99": 8.849,
+      "p99_9": 10.0,
+      "max": 10.0,
+      "mean": 0.39,
+      "std": 1.7,
+      "count_gt_10": 0,
+      "count_gt_100": 0,
+      "count_gt_1000": 0,
+      "count_gt_1e4": 0
+    },
+    "P2_clamped_both_k5_notimeout": {
+      "total_windows": 200946,
+      "min": -10.0,
+      "p5": -10.0,
+      "p50": -0.331,
+      "p95": 10.0,
+      "p99": 10.0,
+      "p99_9": 10.0,
+      "max": 10.0,
+      "mean": -1.929,
+      "std": 5.751,
+      "count_gt_10": 0,
+      "count_gt_100": 0,
+      "count_gt_1000": 0,
+      "count_gt_1e4": 0
+    },
+    "P2_clamped_both_k5_timeout30s": {
+      "total_windows": 200946,
+      "min": -10.0,
+      "p5": -0.845,
+      "p50": -0.076,
+      "p95": 9.426,
+      "p99": 10.0,
+      "p99_9": 10.0,
+      "max": 10.0,
+      "mean": 1.001,
+      "std": 2.896,
+      "count_gt_10": 0,
+      "count_gt_100": 0,
+      "count_gt_1000": 0,
+      "count_gt_1e4": 0
+    },
+    "P2_clamp100_both_k5_timeout30s": {
+      "total_windows": 200946,
+      "min": -17.307,
+      "p5": -0.845,
+      "p50": -0.076,
+      "p95": 9.426,
+      "p99": 18.528,
+      "p99_9": 41.868,
+      "max": 100.0,
+      "mean": 1.287,
+      "std": 4.407,
+      "count_gt_10": 9137,
+      "count_gt_100": 0,
+      "count_gt_1000": 0,
+      "count_gt_1e4": 0
+    },
+    "P2_unclamped_both_k5_timeout30s": {
+      "total_windows": 200946,
+      "min": -17.307,
+      "p5": -0.845,
+      "p50": -0.076,
+      "p95": 9.426,
+      "p99": 18.528,
+      "p99_9": 41.868,
+      "max": 228.21,
+      "mean": 1.289,
+      "std": 4.48,
+      "count_gt_10": 9137,
+      "count_gt_100": 9,
+      "count_gt_1000": 0,
+      "count_gt_1e4": 0
+    }
+  },
+  "threshold_stability_analysis": {
+    "mad_floor_applied": 1.0,
+    "safe_startup_guard": "Emits z=0.0 until window_count >= 60 and initial estimators initialized (>=5 P2 samples or >=10 FIFO samples).",
+    "legacy_1e5_to_4e8_explanation": "In archived commit b350d74, unclamped arms lacked a startup guard and used mad=max(1e-4, 0)=1e-4 in Python. At t=0 of sub-011_run-02 (afe_ll=53,176 uV*samp), (53176 - 0)/1e-4 yielded z=5.32e8 in P2 and (92400 - 1)/1.4826=6.23e4 in FIFO (2.57e5 cumulative evidence). Because sub-011 seizure 14 starts at t=33s, causal startup alerts at t=4..9s landed inside the 30s preictal tolerance window [3s, 85s], inflating lin_ext threshold candidates up to 4.25e8 in P2 and 2.57e5 in FIFO."
+  },
+  "multi_budget_factorial_results": {
+    "budget_5_fa_24h": {
+      "budget_fa_24h": 5.0,
+      "arms": {
+        "FIFO_unclamped_no_freeze": {
+          "budget_target_24h": 5.0,
+          "pooled_hits": 1,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 7.1,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            23.1
+          ],
+          "pooled_fa": 6,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 2.58,
+          "pooled_fa_24h_95ci": [
+            0.0,
+            5.92
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": false,
+            "3": false,
+            "4": false,
+            "5": false,
+            "6": false,
+            "7": false,
+            "8": false,
+            "9": false,
+            "10": false,
+            "11": true,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 918.7712728515612,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 13.7,
+              "test_fa_24h": 0.0
+            },
+            "sub-002": {
+              "selected_threshold": 2587.7957356770835,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 8,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 17.81,
+              "test_fa_24h": 0.0
+            },
+            "sub-004": {
+              "selected_threshold": 659.0276435546887,
+              "budget_met_on_training": true,
+              "test_hits": 1,
+              "test_sz": 4,
+              "test_sensitivity": 25.0,
+              "test_fa": 4,
+              "test_hours": 18.5,
+              "test_fa_24h": 5.19
+            },
+            "sub-011": {
+              "selected_threshold": 842.0428859374819,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 2,
+              "test_hours": 5.81,
+              "test_fa_24h": 8.26
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 1,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 13
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 0.0,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 0.0%], McNemar p=1.0000)"
+          }
+        },
+        "FIFO_clamped_no_freeze": {
+          "budget_target_24h": 5.0,
+          "pooled_hits": 0,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 0.0,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            0.0
+          ],
+          "pooled_fa": 1,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 0.43,
+          "pooled_fa_24h_95ci": [
+            0.0,
+            1.04
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": false,
+            "3": false,
+            "4": false,
+            "5": false,
+            "6": false,
+            "7": false,
+            "8": false,
+            "9": false,
+            "10": false,
+            "11": false,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 96.99962930908202,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 13.7,
+              "test_fa_24h": 0.0
+            },
+            "sub-002": {
+              "selected_threshold": 99.15555555555557,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 8,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 17.81,
+              "test_fa_24h": 0.0
+            },
+            "sub-004": {
+              "selected_threshold": 96.99013781738282,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 4,
+              "test_sensitivity": 0.0,
+              "test_fa": 1,
+              "test_hours": 18.5,
+              "test_fa_24h": 1.3
+            },
+            "sub-011": {
+              "selected_threshold": 96.99912249145508,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 5.81,
+              "test_fa_24h": 0.0
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 1,
+              "both_miss": 13
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": -7.54,
+            "paired_sensitivity_diff_95ci": [
+              -23.08,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
+          }
+        },
+        "FIFO_clamped_outlier_k5": {
+          "budget_target_24h": 5.0,
+          "pooled_hits": 0,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 0.0,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            0.0
+          ],
+          "pooled_fa": 4,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 1.72,
+          "pooled_fa_24h_95ci": [
+            0.0,
+            6.14
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": false,
+            "3": false,
+            "4": false,
+            "5": false,
+            "6": false,
+            "7": false,
+            "8": false,
+            "9": false,
+            "10": false,
+            "11": false,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 96.99965740776062,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 4,
+              "test_hours": 13.7,
+              "test_fa_24h": 7.01
+            },
+            "sub-002": {
+              "selected_threshold": 99.15555555555557,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 8,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 17.81,
+              "test_fa_24h": 0.0
+            },
+            "sub-004": {
+              "selected_threshold": 96.98885345713298,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 4,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 18.5,
+              "test_fa_24h": 0.0
+            },
+            "sub-011": {
+              "selected_threshold": 96.92570987892151,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 5.81,
+              "test_fa_24h": 0.0
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 1,
+              "both_miss": 13
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": -7.54,
+            "paired_sensitivity_diff_95ci": [
+              -23.08,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
+          }
+        },
+        "FIFO_clamped_contact_freeze": {
+          "budget_target_24h": 5.0,
+          "pooled_hits": 0,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 0.0,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            0.0
+          ],
+          "pooled_fa": 1,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 0.43,
+          "pooled_fa_24h_95ci": [
+            0.0,
+            1.04
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": false,
+            "3": false,
+            "4": false,
+            "5": false,
+            "6": false,
+            "7": false,
+            "8": false,
+            "9": false,
+            "10": false,
+            "11": false,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 96.99974598999023,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 13.7,
+              "test_fa_24h": 0.0
+            },
+            "sub-002": {
+              "selected_threshold": 99.15555555555557,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 8,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 17.81,
+              "test_fa_24h": 0.0
+            },
+            "sub-004": {
+              "selected_threshold": 96.99096710205077,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 4,
+              "test_sensitivity": 0.0,
+              "test_fa": 1,
+              "test_hours": 18.5,
+              "test_fa_24h": 1.3
+            },
+            "sub-011": {
+              "selected_threshold": 96.99987783355712,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 5.81,
+              "test_fa_24h": 0.0
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 1,
+              "both_miss": 13
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": -7.54,
+            "paired_sensitivity_diff_95ci": [
+              -23.08,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
+          }
+        },
+        "FIFO_clamped_both_k5_notimeout": {
+          "budget_target_24h": 5.0,
+          "pooled_hits": 0,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 0.0,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            0.0
+          ],
+          "pooled_fa": 4,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 1.72,
+          "pooled_fa_24h_95ci": [
+            0.0,
+            6.14
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": false,
+            "3": false,
+            "4": false,
+            "5": false,
+            "6": false,
+            "7": false,
+            "8": false,
+            "9": false,
+            "10": false,
+            "11": false,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 96.99965740776062,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 4,
+              "test_hours": 13.7,
+              "test_fa_24h": 7.01
+            },
+            "sub-002": {
+              "selected_threshold": 99.15555555555557,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 8,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 17.81,
+              "test_fa_24h": 0.0
+            },
+            "sub-004": {
+              "selected_threshold": 99.15555555555557,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 4,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 18.5,
+              "test_fa_24h": 0.0
+            },
+            "sub-011": {
+              "selected_threshold": 96.93525449180603,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 5.81,
+              "test_fa_24h": 0.0
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 1,
+              "both_miss": 13
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": -7.54,
+            "paired_sensitivity_diff_95ci": [
+              -23.08,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
+          }
+        },
+        "FIFO_clamped_both_k5_timeout30s": {
+          "budget_target_24h": 5.0,
+          "pooled_hits": 0,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 0.0,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            0.0
+          ],
+          "pooled_fa": 4,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 1.72,
+          "pooled_fa_24h_95ci": [
+            0.0,
+            6.14
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": false,
+            "3": false,
+            "4": false,
+            "5": false,
+            "6": false,
+            "7": false,
+            "8": false,
+            "9": false,
+            "10": false,
+            "11": false,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 96.99971300506591,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 4,
+              "test_hours": 13.7,
+              "test_fa_24h": 7.01
+            },
+            "sub-002": {
+              "selected_threshold": 99.15555555555557,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 8,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 17.81,
+              "test_fa_24h": 0.0
+            },
+            "sub-004": {
+              "selected_threshold": 99.15555555555557,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 4,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 18.5,
+              "test_fa_24h": 0.0
+            },
+            "sub-011": {
+              "selected_threshold": 96.99563468360901,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 5.81,
+              "test_fa_24h": 0.0
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 1,
+              "both_miss": 13
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": -7.54,
+            "paired_sensitivity_diff_95ci": [
+              -23.08,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
+          }
+        },
+        "P2_clamped_no_freeze": {
+          "budget_target_24h": 5.0,
+          "pooled_hits": 0,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 0.0,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            0.0
+          ],
+          "pooled_fa": 6,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 2.58,
+          "pooled_fa_24h_95ci": [
+            0.0,
+            4.6
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": false,
+            "3": false,
+            "4": false,
+            "5": false,
+            "6": false,
+            "7": false,
+            "8": false,
+            "9": false,
+            "10": false,
+            "11": false,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 77.5951904296875,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 3,
+              "test_hours": 13.7,
+              "test_fa_24h": 5.25
+            },
+            "sub-002": {
+              "selected_threshold": 99.15555555555557,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 8,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 17.81,
+              "test_fa_24h": 0.0
+            },
+            "sub-004": {
+              "selected_threshold": 77.60000000000001,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 4,
+              "test_sensitivity": 0.0,
+              "test_fa": 3,
+              "test_hours": 18.5,
+              "test_fa_24h": 3.89
+            },
+            "sub-011": {
+              "selected_threshold": 77.60000000000001,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 5.81,
+              "test_fa_24h": 0.0
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 1,
+              "both_miss": 13
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": -7.54,
+            "paired_sensitivity_diff_95ci": [
+              -23.08,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
+          }
+        },
+        "P2_clamped_outlier_k3": {
+          "budget_target_24h": 5.0,
+          "pooled_hits": 0,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 0.0,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            0.0
+          ],
+          "pooled_fa": 6,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 2.58,
+          "pooled_fa_24h_95ci": [
+            0.0,
+            6.14
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": false,
+            "3": false,
+            "4": false,
+            "5": false,
+            "6": false,
+            "7": false,
+            "8": false,
+            "9": false,
+            "10": false,
+            "11": false,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 93.76652654012044,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 4,
+              "test_hours": 13.7,
+              "test_fa_24h": 7.01
+            },
+            "sub-002": {
+              "selected_threshold": 99.15555555555557,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 8,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 17.81,
+              "test_fa_24h": 0.0
+            },
+            "sub-004": {
+              "selected_threshold": 93.76666666666668,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 4,
+              "test_sensitivity": 0.0,
+              "test_fa": 2,
+              "test_hours": 18.5,
+              "test_fa_24h": 2.59
+            },
+            "sub-011": {
+              "selected_threshold": 92.7698065490722,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 5.81,
+              "test_fa_24h": 0.0
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 1,
+              "both_miss": 13
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": -7.54,
+            "paired_sensitivity_diff_95ci": [
+              -23.08,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
+          }
+        },
+        "P2_clamped_outlier_k5": {
+          "budget_target_24h": 5.0,
+          "pooled_hits": 0,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 0.0,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            0.0
+          ],
+          "pooled_fa": 6,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 2.58,
+          "pooled_fa_24h_95ci": [
+            0.0,
+            6.14
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": false,
+            "3": false,
+            "4": false,
+            "5": false,
+            "6": false,
+            "7": false,
+            "8": false,
+            "9": false,
+            "10": false,
+            "11": false,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 93.76619466145833,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 4,
+              "test_hours": 13.7,
+              "test_fa_24h": 7.01
+            },
+            "sub-002": {
+              "selected_threshold": 99.15555555555557,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 8,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 17.81,
+              "test_fa_24h": 0.0
+            },
+            "sub-004": {
+              "selected_threshold": 93.32984061431884,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 4,
+              "test_sensitivity": 0.0,
+              "test_fa": 2,
+              "test_hours": 18.5,
+              "test_fa_24h": 2.59
+            },
+            "sub-011": {
+              "selected_threshold": 92.47059349060059,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 5.81,
+              "test_fa_24h": 0.0
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 1,
+              "both_miss": 13
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": -7.54,
+            "paired_sensitivity_diff_95ci": [
+              -23.08,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
+          }
+        },
+        "P2_clamped_outlier_k8": {
+          "budget_target_24h": 5.0,
+          "pooled_hits": 0,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 0.0,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            0.0
+          ],
+          "pooled_fa": 5,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 2.15,
+          "pooled_fa_24h_95ci": [
+            0.0,
+            6.14
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": false,
+            "3": false,
+            "4": false,
+            "5": false,
+            "6": false,
+            "7": false,
+            "8": false,
+            "9": false,
+            "10": false,
+            "11": false,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 93.76089197794597,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 4,
+              "test_hours": 13.7,
+              "test_fa_24h": 7.01
+            },
+            "sub-002": {
+              "selected_threshold": 99.15555555555557,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 8,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 17.81,
+              "test_fa_24h": 0.0
+            },
+            "sub-004": {
+              "selected_threshold": 91.30921924209595,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 4,
+              "test_sensitivity": 0.0,
+              "test_fa": 1,
+              "test_hours": 18.5,
+              "test_fa_24h": 1.3
+            },
+            "sub-011": {
+              "selected_threshold": 93.76666666666668,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 5.81,
+              "test_fa_24h": 0.0
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 1,
+              "both_miss": 13
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": -7.54,
+            "paired_sensitivity_diff_95ci": [
+              -23.08,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
+          }
+        },
+        "P2_clamped_contact_freeze": {
+          "budget_target_24h": 5.0,
+          "pooled_hits": 0,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 0.0,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            0.0
+          ],
+          "pooled_fa": 5,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 2.15,
+          "pooled_fa_24h_95ci": [
+            0.0,
+            4.6
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": false,
+            "3": false,
+            "4": false,
+            "5": false,
+            "6": false,
+            "7": false,
+            "8": false,
+            "9": false,
+            "10": false,
+            "11": false,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 88.37230021158855,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 3,
+              "test_hours": 13.7,
+              "test_fa_24h": 5.25
+            },
+            "sub-002": {
+              "selected_threshold": 99.15555555555557,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 8,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 17.81,
+              "test_fa_24h": 0.0
+            },
+            "sub-004": {
+              "selected_threshold": 88.3777777777778,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 4,
+              "test_sensitivity": 0.0,
+              "test_fa": 2,
+              "test_hours": 18.5,
+              "test_fa_24h": 2.59
+            },
+            "sub-011": {
+              "selected_threshold": 88.3777777777778,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 5.81,
+              "test_fa_24h": 0.0
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 1,
+              "both_miss": 13
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": -7.54,
+            "paired_sensitivity_diff_95ci": [
+              -23.08,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
+          }
+        },
+        "P2_clamped_both_k5_notimeout": {
+          "budget_target_24h": 5.0,
+          "pooled_hits": 0,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 0.0,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            0.0
+          ],
+          "pooled_fa": 4,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 1.72,
+          "pooled_fa_24h_95ci": [
+            0.0,
+            6.14
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": false,
+            "3": false,
+            "4": false,
+            "5": false,
+            "6": false,
+            "7": false,
+            "8": false,
+            "9": false,
+            "10": false,
+            "11": false,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 96.77660511016846,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 4,
+              "test_hours": 13.7,
+              "test_fa_24h": 7.01
+            },
+            "sub-002": {
+              "selected_threshold": 99.15555555555557,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 8,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 17.81,
+              "test_fa_24h": 0.0
+            },
+            "sub-004": {
+              "selected_threshold": 96.53267906951905,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 4,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 18.5,
+              "test_fa_24h": 0.0
+            },
+            "sub-011": {
+              "selected_threshold": 96.68818910217286,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 5.81,
+              "test_fa_24h": 0.0
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 1,
+              "both_miss": 13
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": -7.54,
+            "paired_sensitivity_diff_95ci": [
+              -23.08,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
+          }
+        },
+        "P2_clamped_both_k5_timeout30s": {
+          "budget_target_24h": 5.0,
+          "pooled_hits": 0,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 0.0,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            0.0
+          ],
+          "pooled_fa": 8,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 3.44,
+          "pooled_fa_24h_95ci": [
+            0.0,
+            6.14
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": false,
+            "3": false,
+            "4": false,
+            "5": false,
+            "6": false,
+            "7": false,
+            "8": false,
+            "9": false,
+            "10": false,
+            "11": false,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 93.76612091064453,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 4,
+              "test_hours": 13.7,
+              "test_fa_24h": 7.01
+            },
+            "sub-002": {
+              "selected_threshold": 99.15555555555557,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 8,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 17.81,
+              "test_fa_24h": 0.0
+            },
+            "sub-004": {
+              "selected_threshold": 93.18895591735846,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 4,
+              "test_sensitivity": 0.0,
+              "test_fa": 4,
+              "test_hours": 18.5,
+              "test_fa_24h": 5.19
+            },
+            "sub-011": {
+              "selected_threshold": 96.02830469322205,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 5.81,
+              "test_fa_24h": 0.0
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 1,
+              "both_miss": 13
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": -7.54,
+            "paired_sensitivity_diff_95ci": [
+              -23.08,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
+          }
+        },
+        "P2_clamp100_both_k5_timeout30s": {
+          "budget_target_24h": 5.0,
+          "pooled_hits": 1,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 7.1,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            23.1
+          ],
+          "pooled_fa": 8,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 3.44,
+          "pooled_fa_24h_95ci": [
+            0.0,
+            6.14
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": false,
+            "3": false,
+            "4": false,
+            "5": false,
+            "6": false,
+            "7": false,
+            "8": false,
+            "9": false,
+            "10": false,
+            "11": true,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 122.72109493637086,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 4,
+              "test_hours": 13.7,
+              "test_fa_24h": 7.01
+            },
+            "sub-002": {
+              "selected_threshold": 790.6031629774305,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 8,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 17.81,
+              "test_fa_24h": 0.0
+            },
+            "sub-004": {
+              "selected_threshold": 133.36196527862558,
+              "budget_met_on_training": true,
+              "test_hits": 1,
+              "test_sz": 4,
+              "test_sensitivity": 25.0,
+              "test_fa": 4,
+              "test_hours": 18.5,
+              "test_fa_24h": 5.19
+            },
+            "sub-011": {
+              "selected_threshold": 142.2676572570802,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 5.81,
+              "test_fa_24h": 0.0
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 1,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 13
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 0.0,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 0.0%], McNemar p=1.0000)"
+          }
+        },
+        "P2_unclamped_both_k5_timeout30s": {
+          "budget_target_24h": 5.0,
+          "pooled_hits": 1,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 7.1,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            23.1
+          ],
+          "pooled_fa": 8,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 3.44,
+          "pooled_fa_24h_95ci": [
+            0.0,
+            6.14
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": false,
+            "3": false,
+            "4": false,
+            "5": false,
+            "6": false,
+            "7": false,
+            "8": false,
+            "9": false,
+            "10": false,
+            "11": true,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 122.72109493637086,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 4,
+              "test_hours": 13.7,
+              "test_fa_24h": 7.01
+            },
+            "sub-002": {
+              "selected_threshold": 945.2008599175347,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 8,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 17.81,
+              "test_fa_24h": 0.0
+            },
+            "sub-004": {
+              "selected_threshold": 133.42295722961427,
+              "budget_met_on_training": true,
+              "test_hits": 1,
+              "test_sz": 4,
+              "test_sensitivity": 25.0,
+              "test_fa": 4,
+              "test_hours": 18.5,
+              "test_fa_24h": 5.19
+            },
+            "sub-011": {
+              "selected_threshold": 142.3151638107302,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 5.81,
+              "test_fa_24h": 0.0
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 1,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 13
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 0.0,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 0.0%], McNemar p=1.0000)"
+          }
+        }
+      }
+    },
+    "budget_10_fa_24h": {
+      "budget_fa_24h": 10.0,
+      "arms": {
+        "FIFO_unclamped_no_freeze": {
+          "budget_target_24h": 10.0,
+          "pooled_hits": 1,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 7.1,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            23.1
+          ],
+          "pooled_fa": 13,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 5.59,
+          "pooled_fa_24h_95ci": [
+            1.79,
+            8.7
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": false,
+            "3": false,
+            "4": false,
+            "5": false,
+            "6": false,
+            "7": false,
+            "8": false,
+            "9": false,
+            "10": false,
+            "11": true,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 202.89025544357392,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 5,
+              "test_hours": 13.7,
+              "test_fa_24h": 8.76
+            },
+            "sub-002": {
+              "selected_threshold": 2587.7957356770835,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 8,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 17.81,
+              "test_fa_24h": 0.0
+            },
+            "sub-004": {
+              "selected_threshold": 659.0276435546887,
+              "budget_met_on_training": true,
+              "test_hits": 1,
+              "test_sz": 4,
+              "test_sensitivity": 25.0,
+              "test_fa": 6,
+              "test_hours": 18.5,
+              "test_fa_24h": 7.78
+            },
+            "sub-011": {
+              "selected_threshold": 842.0428859374819,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 2,
+              "test_hours": 5.81,
+              "test_fa_24h": 8.26
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 1,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 13
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 0.0,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 0.0%], McNemar p=1.0000)"
+          }
+        },
+        "FIFO_clamped_no_freeze": {
+          "budget_target_24h": 10.0,
+          "pooled_hits": 0,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 0.0,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            0.0
+          ],
+          "pooled_fa": 7,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 3.01,
+          "pooled_fa_24h_95ci": [
+            0.0,
+            9.21
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": false,
+            "3": false,
+            "4": false,
+            "5": false,
+            "6": false,
+            "7": false,
+            "8": false,
+            "9": false,
+            "10": false,
+            "11": false,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 93.76666666666668,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 6,
+              "test_hours": 13.7,
+              "test_fa_24h": 10.51
+            },
+            "sub-002": {
+              "selected_threshold": 99.15555555555557,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 8,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 17.81,
+              "test_fa_24h": 0.0
+            },
+            "sub-004": {
+              "selected_threshold": 96.99013781738282,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 4,
+              "test_sensitivity": 0.0,
+              "test_fa": 1,
+              "test_hours": 18.5,
+              "test_fa_24h": 1.3
+            },
+            "sub-011": {
+              "selected_threshold": 96.99912249145508,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 5.81,
+              "test_fa_24h": 0.0
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 1,
+              "both_miss": 13
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": -7.54,
+            "paired_sensitivity_diff_95ci": [
+              -23.08,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
+          }
+        },
+        "FIFO_clamped_outlier_k5": {
+          "budget_target_24h": 10.0,
+          "pooled_hits": 0,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 0.0,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            0.0
+          ],
+          "pooled_fa": 9,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 3.87,
+          "pooled_fa_24h_95ci": [
+            0.0,
+            11.77
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": false,
+            "3": false,
+            "4": false,
+            "5": false,
+            "6": false,
+            "7": false,
+            "8": false,
+            "9": false,
+            "10": false,
+            "11": false,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 95.37025236129764,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 7,
+              "test_hours": 13.7,
+              "test_fa_24h": 12.26
+            },
+            "sub-002": {
+              "selected_threshold": 99.15555555555557,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 8,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 17.81,
+              "test_fa_24h": 0.0
+            },
+            "sub-004": {
+              "selected_threshold": 96.87278747558594,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 4,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 18.5,
+              "test_fa_24h": 0.0
+            },
+            "sub-011": {
+              "selected_threshold": 95.02945175170899,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 2,
+              "test_hours": 5.81,
+              "test_fa_24h": 8.26
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 1,
+              "both_miss": 13
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": -7.54,
+            "paired_sensitivity_diff_95ci": [
+              -23.08,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
+          }
+        },
+        "FIFO_clamped_contact_freeze": {
+          "budget_target_24h": 10.0,
+          "pooled_hits": 0,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 0.0,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            0.0
+          ],
+          "pooled_fa": 7,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 3.01,
+          "pooled_fa_24h_95ci": [
+            0.0,
+            9.21
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": false,
+            "3": false,
+            "4": false,
+            "5": false,
+            "6": false,
+            "7": false,
+            "8": false,
+            "9": false,
+            "10": false,
+            "11": false,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 93.76666666666668,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 6,
+              "test_hours": 13.7,
+              "test_fa_24h": 10.51
+            },
+            "sub-002": {
+              "selected_threshold": 99.15555555555557,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 8,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 17.81,
+              "test_fa_24h": 0.0
+            },
+            "sub-004": {
+              "selected_threshold": 96.99096710205077,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 4,
+              "test_sensitivity": 0.0,
+              "test_fa": 1,
+              "test_hours": 18.5,
+              "test_fa_24h": 1.3
+            },
+            "sub-011": {
+              "selected_threshold": 96.99987783355712,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 5.81,
+              "test_fa_24h": 0.0
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 1,
+              "both_miss": 13
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": -7.54,
+            "paired_sensitivity_diff_95ci": [
+              -23.08,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
+          }
+        },
+        "FIFO_clamped_both_k5_notimeout": {
+          "budget_target_24h": 10.0,
+          "pooled_hits": 0,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 0.0,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            0.0
+          ],
+          "pooled_fa": 7,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 3.01,
+          "pooled_fa_24h_95ci": [
+            0.0,
+            10.74
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": false,
+            "3": false,
+            "4": false,
+            "5": false,
+            "6": false,
+            "7": false,
+            "8": false,
+            "9": false,
+            "10": false,
+            "11": false,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 93.76660766601563,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 7,
+              "test_hours": 13.7,
+              "test_fa_24h": 12.26
+            },
+            "sub-002": {
+              "selected_threshold": 99.15555555555557,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 8,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 17.81,
+              "test_fa_24h": 0.0
+            },
+            "sub-004": {
+              "selected_threshold": 96.88973528289795,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 4,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 18.5,
+              "test_fa_24h": 0.0
+            },
+            "sub-011": {
+              "selected_threshold": 96.93525449180603,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 5.81,
+              "test_fa_24h": 0.0
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 1,
+              "both_miss": 13
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": -7.54,
+            "paired_sensitivity_diff_95ci": [
+              -23.08,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
+          }
+        },
+        "FIFO_clamped_both_k5_timeout30s": {
+          "budget_target_24h": 10.0,
+          "pooled_hits": 0,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 0.0,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            0.0
+          ],
+          "pooled_fa": 13,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 5.59,
+          "pooled_fa_24h_95ci": [
+            1.02,
+            11.26
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": false,
+            "3": false,
+            "4": false,
+            "5": false,
+            "6": false,
+            "7": false,
+            "8": false,
+            "9": false,
+            "10": false,
+            "11": false,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 94.99287629318243,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 7,
+              "test_hours": 13.7,
+              "test_fa_24h": 12.26
+            },
+            "sub-002": {
+              "selected_threshold": 99.15555555555557,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 8,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 17.81,
+              "test_fa_24h": 0.0
+            },
+            "sub-004": {
+              "selected_threshold": 96.9286946105957,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 4,
+              "test_sensitivity": 0.0,
+              "test_fa": 5,
+              "test_hours": 18.5,
+              "test_fa_24h": 6.49
+            },
+            "sub-011": {
+              "selected_threshold": 96.81633030700684,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 1,
+              "test_hours": 5.81,
+              "test_fa_24h": 4.13
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 1,
+              "both_miss": 13
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": -7.54,
+            "paired_sensitivity_diff_95ci": [
+              -23.08,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
+          }
+        },
+        "P2_clamped_no_freeze": {
+          "budget_target_24h": 10.0,
+          "pooled_hits": 3,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 21.4,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            36.0
+          ],
+          "pooled_fa": 10,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 4.3,
+          "pooled_fa_24h_95ci": [
+            1.97,
+            6.09
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": false,
+            "3": true,
+            "4": false,
+            "5": true,
+            "6": true,
+            "7": false,
+            "8": false,
+            "9": false,
+            "10": false,
+            "11": false,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 88.37230021158855,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 3,
+              "test_hours": 13.7,
+              "test_fa_24h": 5.25
+            },
+            "sub-002": {
+              "selected_threshold": 60.94191520690914,
+              "budget_met_on_training": true,
+              "test_hits": 3,
+              "test_sz": 8,
+              "test_sensitivity": 37.5,
+              "test_fa": 5,
+              "test_hours": 17.81,
+              "test_fa_24h": 6.74
+            },
+            "sub-004": {
+              "selected_threshold": 88.3777777777778,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 4,
+              "test_sensitivity": 0.0,
+              "test_fa": 2,
+              "test_hours": 18.5,
+              "test_fa_24h": 2.59
+            },
+            "sub-011": {
+              "selected_threshold": 88.3777777777778,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 5.81,
+              "test_fa_24h": 0.0
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 3,
+              "baseline_hit_arm_miss (c)": 1,
+              "both_miss": 10
+            },
+            "exact_mcnemar_p_value": 0.625,
+            "exact_sign_test_p_value": 0.625,
+            "paired_sensitivity_difference_pct": 9.84,
+            "paired_sensitivity_diff_95ci": [
+              -23.08,
+              36.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 36.0%], McNemar p=0.6250)"
+          }
+        },
+        "P2_clamped_outlier_k3": {
+          "budget_target_24h": 10.0,
+          "pooled_hits": 0,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 0.0,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            0.0
+          ],
+          "pooled_fa": 12,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 5.16,
+          "pooled_fa_24h_95ci": [
+            1.02,
+            11.26
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": false,
+            "3": false,
+            "4": false,
+            "5": false,
+            "6": false,
+            "7": false,
+            "8": false,
+            "9": false,
+            "10": false,
+            "11": false,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 88.37764570448134,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 7,
+              "test_hours": 13.7,
+              "test_fa_24h": 12.26
+            },
+            "sub-002": {
+              "selected_threshold": 99.15555555555557,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 8,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 17.81,
+              "test_fa_24h": 0.0
+            },
+            "sub-004": {
+              "selected_threshold": 87.64035632324207,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 4,
+              "test_sensitivity": 0.0,
+              "test_fa": 4,
+              "test_hours": 18.5,
+              "test_fa_24h": 5.19
+            },
+            "sub-011": {
+              "selected_threshold": 82.9888888888889,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 1,
+              "test_hours": 5.81,
+              "test_fa_24h": 4.13
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 1,
+              "both_miss": 13
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": -7.54,
+            "paired_sensitivity_diff_95ci": [
+              -23.08,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
+          }
+        },
+        "P2_clamped_outlier_k5": {
+          "budget_target_24h": 10.0,
+          "pooled_hits": 0,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 0.0,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            0.0
+          ],
+          "pooled_fa": 8,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 3.44,
+          "pooled_fa_24h_95ci": [
+            0.0,
+            7.67
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": false,
+            "3": false,
+            "4": false,
+            "5": false,
+            "6": false,
+            "7": false,
+            "8": false,
+            "9": false,
+            "10": false,
+            "11": false,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 88.37733289930556,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 5,
+              "test_hours": 13.7,
+              "test_fa_24h": 8.76
+            },
+            "sub-002": {
+              "selected_threshold": 99.15555555555557,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 8,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 17.81,
+              "test_fa_24h": 0.0
+            },
+            "sub-004": {
+              "selected_threshold": 88.3777777777778,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 4,
+              "test_sensitivity": 0.0,
+              "test_fa": 3,
+              "test_hours": 18.5,
+              "test_fa_24h": 3.89
+            },
+            "sub-011": {
+              "selected_threshold": 87.38369868850667,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 5.81,
+              "test_fa_24h": 0.0
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 1,
+              "both_miss": 13
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": -7.54,
+            "paired_sensitivity_diff_95ci": [
+              -23.08,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
+          }
+        },
+        "P2_clamped_outlier_k8": {
+          "budget_target_24h": 10.0,
+          "pooled_hits": 0,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 0.0,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            0.0
+          ],
+          "pooled_fa": 8,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 3.44,
+          "pooled_fa_24h_95ci": [
+            0.0,
+            7.67
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": false,
+            "3": false,
+            "4": false,
+            "5": false,
+            "6": false,
+            "7": false,
+            "8": false,
+            "9": false,
+            "10": false,
+            "11": false,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 88.37233496771918,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 5,
+              "test_hours": 13.7,
+              "test_fa_24h": 8.76
+            },
+            "sub-002": {
+              "selected_threshold": 99.15555555555557,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 8,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 17.81,
+              "test_fa_24h": 0.0
+            },
+            "sub-004": {
+              "selected_threshold": 82.9888888888889,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 4,
+              "test_sensitivity": 0.0,
+              "test_fa": 3,
+              "test_hours": 18.5,
+              "test_fa_24h": 3.89
+            },
+            "sub-011": {
+              "selected_threshold": 86.44888764858244,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 5.81,
+              "test_fa_24h": 0.0
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 1,
+              "both_miss": 13
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": -7.54,
+            "paired_sensitivity_diff_95ci": [
+              -23.08,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
+          }
+        },
+        "P2_clamped_contact_freeze": {
+          "budget_target_24h": 10.0,
+          "pooled_hits": 3,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 21.4,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            36.0
+          ],
+          "pooled_fa": 11,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 4.73,
+          "pooled_fa_24h_95ci": [
+            1.97,
+            7.29
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": false,
+            "3": true,
+            "4": false,
+            "5": true,
+            "6": true,
+            "7": false,
+            "8": false,
+            "9": false,
+            "10": false,
+            "11": false,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 88.37230021158855,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 3,
+              "test_hours": 13.7,
+              "test_fa_24h": 5.25
+            },
+            "sub-002": {
+              "selected_threshold": 60.99816429138181,
+              "budget_met_on_training": true,
+              "test_hits": 3,
+              "test_sz": 8,
+              "test_sensitivity": 37.5,
+              "test_fa": 6,
+              "test_hours": 17.81,
+              "test_fa_24h": 8.09
+            },
+            "sub-004": {
+              "selected_threshold": 88.3777777777778,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 4,
+              "test_sensitivity": 0.0,
+              "test_fa": 2,
+              "test_hours": 18.5,
+              "test_fa_24h": 2.59
+            },
+            "sub-011": {
+              "selected_threshold": 88.3777777777778,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 5.81,
+              "test_fa_24h": 0.0
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 3,
+              "baseline_hit_arm_miss (c)": 1,
+              "both_miss": 10
+            },
+            "exact_mcnemar_p_value": 0.625,
+            "exact_sign_test_p_value": 0.625,
+            "paired_sensitivity_difference_pct": 9.84,
+            "paired_sensitivity_diff_95ci": [
+              -23.08,
+              36.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 36.0%], McNemar p=0.6250)"
+          }
+        },
+        "P2_clamped_both_k5_notimeout": {
+          "budget_target_24h": 10.0,
+          "pooled_hits": 0,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 0.0,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            0.0
+          ],
+          "pooled_fa": 9,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 3.87,
+          "pooled_fa_24h_95ci": [
+            0.0,
+            7.67
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": false,
+            "3": false,
+            "4": false,
+            "5": false,
+            "6": false,
+            "7": false,
+            "8": false,
+            "9": false,
+            "10": false,
+            "11": false,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 88.37733289930556,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 5,
+              "test_hours": 13.7,
+              "test_fa_24h": 8.76
+            },
+            "sub-002": {
+              "selected_threshold": 99.15555555555557,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 8,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 17.81,
+              "test_fa_24h": 0.0
+            },
+            "sub-004": {
+              "selected_threshold": 85.33682342402147,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 4,
+              "test_sensitivity": 0.0,
+              "test_fa": 4,
+              "test_hours": 18.5,
+              "test_fa_24h": 5.19
+            },
+            "sub-011": {
+              "selected_threshold": 87.79150843715661,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 5.81,
+              "test_fa_24h": 0.0
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 1,
+              "both_miss": 13
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": -7.54,
+            "paired_sensitivity_diff_95ci": [
+              -23.08,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
+          }
+        },
+        "P2_clamped_both_k5_timeout30s": {
+          "budget_target_24h": 10.0,
+          "pooled_hits": 4,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 28.6,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            48.0
+          ],
+          "pooled_fa": 15,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 6.45,
+          "pooled_fa_24h_95ci": [
+            3.85,
+            8.2
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": false,
+            "3": true,
+            "4": false,
+            "5": true,
+            "6": true,
+            "7": true,
+            "8": false,
+            "9": false,
+            "10": false,
+            "11": false,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 88.37726338704427,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 5,
+              "test_hours": 13.7,
+              "test_fa_24h": 8.76
+            },
+            "sub-002": {
+              "selected_threshold": 80.93582196044923,
+              "budget_met_on_training": true,
+              "test_hits": 4,
+              "test_sz": 8,
+              "test_sensitivity": 50.0,
+              "test_fa": 4,
+              "test_hours": 17.81,
+              "test_fa_24h": 5.39
+            },
+            "sub-004": {
+              "selected_threshold": 82.9888888888889,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 4,
+              "test_sensitivity": 0.0,
+              "test_fa": 6,
+              "test_hours": 18.5,
+              "test_fa_24h": 7.78
+            },
+            "sub-011": {
+              "selected_threshold": 88.3777777777778,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 5.81,
+              "test_fa_24h": 0.0
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 4,
+              "baseline_hit_arm_miss (c)": 1,
+              "both_miss": 9
+            },
+            "exact_mcnemar_p_value": 0.375,
+            "exact_sign_test_p_value": 0.375,
+            "paired_sensitivity_difference_pct": 15.64,
+            "paired_sensitivity_diff_95ci": [
+              -23.08,
+              48.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 48.0%], McNemar p=0.3750)"
+          }
+        },
+        "P2_clamp100_both_k5_timeout30s": {
+          "budget_target_24h": 10.0,
+          "pooled_hits": 4,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 28.6,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            36.0
+          ],
+          "pooled_fa": 17,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 7.31,
+          "pooled_fa_24h_95ci": [
+            3.85,
+            8.46
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": false,
+            "3": true,
+            "4": false,
+            "5": false,
+            "6": true,
+            "7": true,
+            "8": false,
+            "9": false,
+            "10": false,
+            "11": true,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 122.72109493637086,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 5,
+              "test_hours": 13.7,
+              "test_fa_24h": 8.76
+            },
+            "sub-002": {
+              "selected_threshold": 117.9651168823242,
+              "budget_met_on_training": true,
+              "test_hits": 3,
+              "test_sz": 8,
+              "test_sensitivity": 37.5,
+              "test_fa": 6,
+              "test_hours": 17.81,
+              "test_fa_24h": 8.09
+            },
+            "sub-004": {
+              "selected_threshold": 133.36196527862558,
+              "budget_met_on_training": true,
+              "test_hits": 1,
+              "test_sz": 4,
+              "test_sensitivity": 25.0,
+              "test_fa": 6,
+              "test_hours": 18.5,
+              "test_fa_24h": 7.78
+            },
+            "sub-011": {
+              "selected_threshold": 142.2676572570802,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 5.81,
+              "test_fa_24h": 0.0
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 1,
+              "arm_hit_baseline_miss (b)": 3,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 10
+            },
+            "exact_mcnemar_p_value": 0.25,
+            "exact_sign_test_p_value": 0.25,
+            "paired_sensitivity_difference_pct": 17.38,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              36.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 36.0%], McNemar p=0.2500)"
+          }
+        },
+        "P2_unclamped_both_k5_timeout30s": {
+          "budget_target_24h": 10.0,
+          "pooled_hits": 4,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 28.6,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            36.0
+          ],
+          "pooled_fa": 17,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 7.31,
+          "pooled_fa_24h_95ci": [
+            3.85,
+            8.46
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": false,
+            "3": true,
+            "4": false,
+            "5": false,
+            "6": true,
+            "7": true,
+            "8": false,
+            "9": false,
+            "10": false,
+            "11": true,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 122.72109493637086,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 5,
+              "test_hours": 13.7,
+              "test_fa_24h": 8.76
+            },
+            "sub-002": {
+              "selected_threshold": 117.9870663452147,
+              "budget_met_on_training": true,
+              "test_hits": 3,
+              "test_sz": 8,
+              "test_sensitivity": 37.5,
+              "test_fa": 6,
+              "test_hours": 17.81,
+              "test_fa_24h": 8.09
+            },
+            "sub-004": {
+              "selected_threshold": 133.42295722961427,
+              "budget_met_on_training": true,
+              "test_hits": 1,
+              "test_sz": 4,
+              "test_sensitivity": 25.0,
+              "test_fa": 6,
+              "test_hours": 18.5,
+              "test_fa_24h": 7.78
+            },
+            "sub-011": {
+              "selected_threshold": 142.3151638107302,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 5.81,
+              "test_fa_24h": 0.0
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 1,
+              "arm_hit_baseline_miss (b)": 3,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 10
+            },
+            "exact_mcnemar_p_value": 0.25,
+            "exact_sign_test_p_value": 0.25,
+            "paired_sensitivity_difference_pct": 17.38,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              36.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 36.0%], McNemar p=0.2500)"
+          }
+        }
+      }
+    },
+    "budget_24_fa_24h": {
+      "budget_fa_24h": 24.0,
+      "arms": {
+        "FIFO_unclamped_no_freeze": {
+          "budget_target_24h": 24.0,
+          "pooled_hits": 1,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 7.1,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            23.1
+          ],
+          "pooled_fa": 17,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 7.31,
+          "pooled_fa_24h_95ci": [
+            1.43,
+            12.83
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": false,
+            "3": false,
+            "4": false,
+            "5": false,
+            "6": false,
+            "7": false,
+            "8": false,
+            "9": false,
+            "10": false,
+            "11": true,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 325.3710294914255,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 4,
+              "test_hours": 13.7,
+              "test_fa_24h": 7.01
+            },
+            "sub-002": {
+              "selected_threshold": 2587.7957356770835,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 8,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 17.81,
+              "test_fa_24h": 0.0
+            },
+            "sub-004": {
+              "selected_threshold": 659.0276435546887,
+              "budget_met_on_training": true,
+              "test_hits": 1,
+              "test_sz": 4,
+              "test_sensitivity": 25.0,
+              "test_fa": 10,
+              "test_hours": 18.5,
+              "test_fa_24h": 12.97
+            },
+            "sub-011": {
+              "selected_threshold": 186.31928087997622,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 3,
+              "test_hours": 5.81,
+              "test_fa_24h": 12.39
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 1,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 13
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 0.0,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 0.0%], McNemar p=1.0000)"
+          }
+        },
+        "FIFO_clamped_no_freeze": {
+          "budget_target_24h": 24.0,
+          "pooled_hits": 5,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 35.7,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            60.0
+          ],
+          "pooled_fa": 34,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 14.62,
+          "pooled_fa_24h_95ci": [
+            12.19,
+            16.88
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": false,
+            "3": true,
+            "4": false,
+            "5": true,
+            "6": true,
+            "7": true,
+            "8": true,
+            "9": false,
+            "10": false,
+            "11": false,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 88.3777777777778,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 10,
+              "test_hours": 13.7,
+              "test_fa_24h": 17.51
+            },
+            "sub-002": {
+              "selected_threshold": 88.3777777777778,
+              "budget_met_on_training": true,
+              "test_hits": 5,
+              "test_sz": 8,
+              "test_sensitivity": 62.5,
+              "test_fa": 9,
+              "test_hours": 17.81,
+              "test_fa_24h": 12.13
+            },
+            "sub-004": {
+              "selected_threshold": 93.76646016438802,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 4,
+              "test_sensitivity": 0.0,
+              "test_fa": 12,
+              "test_hours": 18.5,
+              "test_fa_24h": 15.57
+            },
+            "sub-011": {
+              "selected_threshold": 88.3777777777778,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 3,
+              "test_hours": 5.81,
+              "test_fa_24h": 12.39
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 5,
+              "baseline_hit_arm_miss (c)": 1,
+              "both_miss": 8
+            },
+            "exact_mcnemar_p_value": 0.2188,
+            "exact_sign_test_p_value": 0.2188,
+            "paired_sensitivity_difference_pct": 21.43,
+            "paired_sensitivity_diff_95ci": [
+              -23.08,
+              60.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 60.0%], McNemar p=0.2188)"
+          }
+        },
+        "FIFO_clamped_outlier_k5": {
+          "budget_target_24h": 24.0,
+          "pooled_hits": 2,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 14.3,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            24.0
+          ],
+          "pooled_fa": 32,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 13.76,
+          "pooled_fa_24h_95ci": [
+            4.94,
+            22.52
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": true,
+            "3": false,
+            "4": false,
+            "5": false,
+            "6": false,
+            "7": true,
+            "8": false,
+            "9": false,
+            "10": false,
+            "11": false,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 95.37025236129764,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 9,
+              "test_hours": 13.7,
+              "test_fa_24h": 15.76
+            },
+            "sub-002": {
+              "selected_threshold": 67.72428179931642,
+              "budget_met_on_training": true,
+              "test_hits": 2,
+              "test_sz": 8,
+              "test_sensitivity": 25.0,
+              "test_fa": 18,
+              "test_hours": 17.81,
+              "test_fa_24h": 24.26
+            },
+            "sub-004": {
+              "selected_threshold": 93.76666666666668,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 4,
+              "test_sensitivity": 0.0,
+              "test_fa": 3,
+              "test_hours": 18.5,
+              "test_fa_24h": 3.89
+            },
+            "sub-011": {
+              "selected_threshold": 95.02945175170899,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 2,
+              "test_hours": 5.81,
+              "test_fa_24h": 8.26
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 2,
+              "baseline_hit_arm_miss (c)": 1,
+              "both_miss": 11
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 4.05,
+            "paired_sensitivity_diff_95ci": [
+              -23.08,
+              24.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 24.0%], McNemar p=1.0000)"
+          }
+        },
+        "FIFO_clamped_contact_freeze": {
+          "budget_target_24h": 24.0,
+          "pooled_hits": 5,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 35.7,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            60.0
+          ],
+          "pooled_fa": 35,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 15.05,
+          "pooled_fa_24h_95ci": [
+            13.21,
+            16.88
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": true,
+            "3": false,
+            "4": false,
+            "5": true,
+            "6": true,
+            "7": true,
+            "8": true,
+            "9": false,
+            "10": false,
+            "11": false,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 88.3777777777778,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 10,
+              "test_hours": 13.7,
+              "test_fa_24h": 17.51
+            },
+            "sub-002": {
+              "selected_threshold": 88.3777777777778,
+              "budget_met_on_training": true,
+              "test_hits": 5,
+              "test_sz": 8,
+              "test_sensitivity": 62.5,
+              "test_fa": 10,
+              "test_hours": 17.81,
+              "test_fa_24h": 13.48
+            },
+            "sub-004": {
+              "selected_threshold": 93.76657079060874,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 4,
+              "test_sensitivity": 0.0,
+              "test_fa": 12,
+              "test_hours": 18.5,
+              "test_fa_24h": 15.57
+            },
+            "sub-011": {
+              "selected_threshold": 88.3777777777778,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 3,
+              "test_hours": 5.81,
+              "test_fa_24h": 12.39
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 5,
+              "baseline_hit_arm_miss (c)": 1,
+              "both_miss": 8
+            },
+            "exact_mcnemar_p_value": 0.2188,
+            "exact_sign_test_p_value": 0.2188,
+            "paired_sensitivity_difference_pct": 21.43,
+            "paired_sensitivity_diff_95ci": [
+              -23.08,
+              60.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 60.0%], McNemar p=0.2188)"
+          }
+        },
+        "FIFO_clamped_both_k5_notimeout": {
+          "budget_target_24h": 24.0,
+          "pooled_hits": 2,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 14.3,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            24.0
+          ],
+          "pooled_fa": 32,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 13.76,
+          "pooled_fa_24h_95ci": [
+            4.94,
+            22.52
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": true,
+            "3": false,
+            "4": false,
+            "5": false,
+            "6": false,
+            "7": true,
+            "8": false,
+            "9": false,
+            "10": false,
+            "11": false,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 93.76660766601563,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 9,
+              "test_hours": 13.7,
+              "test_fa_24h": 15.76
+            },
+            "sub-002": {
+              "selected_threshold": 67.97005749511725,
+              "budget_met_on_training": true,
+              "test_hits": 2,
+              "test_sz": 8,
+              "test_sensitivity": 25.0,
+              "test_fa": 18,
+              "test_hours": 17.81,
+              "test_fa_24h": 24.26
+            },
+            "sub-004": {
+              "selected_threshold": 93.76666666666668,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 4,
+              "test_sensitivity": 0.0,
+              "test_fa": 3,
+              "test_hours": 18.5,
+              "test_fa_24h": 3.89
+            },
+            "sub-011": {
+              "selected_threshold": 93.74652941513061,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 2,
+              "test_hours": 5.81,
+              "test_fa_24h": 8.26
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 2,
+              "baseline_hit_arm_miss (c)": 1,
+              "both_miss": 11
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 4.05,
+            "paired_sensitivity_diff_95ci": [
+              -23.08,
+              24.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 24.0%], McNemar p=1.0000)"
+          }
+        },
+        "FIFO_clamped_both_k5_timeout30s": {
+          "budget_target_24h": 24.0,
+          "pooled_hits": 7,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 50.0,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            60.7
+          ],
+          "pooled_fa": 35,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 15.05,
+          "pooled_fa_24h_95ci": [
+            12.19,
+            18.42
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": true,
+            "3": false,
+            "4": false,
+            "5": true,
+            "6": true,
+            "7": true,
+            "8": true,
+            "9": false,
+            "10": false,
+            "11": true,
+            "12": true,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 92.23548035907744,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 11,
+              "test_hours": 13.7,
+              "test_fa_24h": 19.26
+            },
+            "sub-002": {
+              "selected_threshold": 91.87670652770994,
+              "budget_met_on_training": true,
+              "test_hits": 5,
+              "test_sz": 8,
+              "test_sensitivity": 62.5,
+              "test_fa": 9,
+              "test_hours": 17.81,
+              "test_fa_24h": 12.13
+            },
+            "sub-004": {
+              "selected_threshold": 91.95444199371339,
+              "budget_met_on_training": true,
+              "test_hits": 2,
+              "test_sz": 4,
+              "test_sensitivity": 50.0,
+              "test_fa": 12,
+              "test_hours": 18.5,
+              "test_fa_24h": 15.57
+            },
+            "sub-011": {
+              "selected_threshold": 90.14401797866827,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 3,
+              "test_hours": 5.81,
+              "test_fa_24h": 12.39
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 1,
+              "arm_hit_baseline_miss (b)": 6,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 7
+            },
+            "exact_mcnemar_p_value": 0.0312,
+            "exact_sign_test_p_value": 0.0312,
+            "paired_sensitivity_difference_pct": 36.51,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              60.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 60.0%], McNemar p=0.0312)"
+          }
+        },
+        "P2_clamped_no_freeze": {
+          "budget_target_24h": 24.0,
+          "pooled_hits": 5,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 35.7,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            60.0
+          ],
+          "pooled_fa": 16,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 6.88,
+          "pooled_fa_24h_95ci": [
+            1.97,
+            13.81
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": false,
+            "3": true,
+            "4": false,
+            "5": true,
+            "6": true,
+            "7": true,
+            "8": false,
+            "9": true,
+            "10": false,
+            "11": false,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 60.65217288160347,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 9,
+              "test_hours": 13.7,
+              "test_fa_24h": 15.76
+            },
+            "sub-002": {
+              "selected_threshold": 60.94191520690914,
+              "budget_met_on_training": true,
+              "test_hits": 5,
+              "test_sz": 8,
+              "test_sensitivity": 62.5,
+              "test_fa": 5,
+              "test_hours": 17.81,
+              "test_fa_24h": 6.74
+            },
+            "sub-004": {
+              "selected_threshold": 88.3777777777778,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 4,
+              "test_sensitivity": 0.0,
+              "test_fa": 2,
+              "test_hours": 18.5,
+              "test_fa_24h": 2.59
+            },
+            "sub-011": {
+              "selected_threshold": 88.3777777777778,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 5.81,
+              "test_fa_24h": 0.0
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 5,
+              "baseline_hit_arm_miss (c)": 1,
+              "both_miss": 8
+            },
+            "exact_mcnemar_p_value": 0.2188,
+            "exact_sign_test_p_value": 0.2188,
+            "paired_sensitivity_difference_pct": 21.43,
+            "paired_sensitivity_diff_95ci": [
+              -23.08,
+              60.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 60.0%], McNemar p=0.2188)"
+          }
+        },
+        "P2_clamped_outlier_k3": {
+          "budget_target_24h": 24.0,
+          "pooled_hits": 5,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 35.7,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            60.0
+          ],
+          "pooled_fa": 26,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 11.18,
+          "pooled_fa_24h_95ci": [
+            6.81,
+            14.47
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": false,
+            "3": true,
+            "4": true,
+            "5": false,
+            "6": true,
+            "7": true,
+            "8": false,
+            "9": true,
+            "10": false,
+            "11": false,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 88.37764570448134,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 9,
+              "test_hours": 13.7,
+              "test_fa_24h": 15.76
+            },
+            "sub-002": {
+              "selected_threshold": 69.98831802368166,
+              "budget_met_on_training": true,
+              "test_hits": 5,
+              "test_sz": 8,
+              "test_sensitivity": 62.5,
+              "test_fa": 10,
+              "test_hours": 17.81,
+              "test_fa_24h": 13.48
+            },
+            "sub-004": {
+              "selected_threshold": 87.64035632324207,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 4,
+              "test_sensitivity": 0.0,
+              "test_fa": 7,
+              "test_hours": 18.5,
+              "test_fa_24h": 9.08
+            },
+            "sub-011": {
+              "selected_threshold": 88.18738015556342,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 5.81,
+              "test_fa_24h": 0.0
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 5,
+              "baseline_hit_arm_miss (c)": 1,
+              "both_miss": 8
+            },
+            "exact_mcnemar_p_value": 0.2188,
+            "exact_sign_test_p_value": 0.2188,
+            "paired_sensitivity_difference_pct": 21.43,
+            "paired_sensitivity_diff_95ci": [
+              -23.08,
+              60.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 60.0%], McNemar p=0.2188)"
+          }
+        },
+        "P2_clamped_outlier_k5": {
+          "budget_target_24h": 24.0,
+          "pooled_hits": 5,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 35.7,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            60.0
+          ],
+          "pooled_fa": 22,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 9.46,
+          "pooled_fa_24h_95ci": [
+            5.4,
+            12.19
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": false,
+            "3": true,
+            "4": true,
+            "5": false,
+            "6": true,
+            "7": true,
+            "8": false,
+            "9": true,
+            "10": false,
+            "11": false,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 88.37733289930556,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 7,
+              "test_hours": 13.7,
+              "test_fa_24h": 12.26
+            },
+            "sub-002": {
+              "selected_threshold": 66.86774589538568,
+              "budget_met_on_training": true,
+              "test_hits": 5,
+              "test_sz": 8,
+              "test_sensitivity": 62.5,
+              "test_fa": 9,
+              "test_hours": 17.81,
+              "test_fa_24h": 12.13
+            },
+            "sub-004": {
+              "selected_threshold": 88.3777777777778,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 4,
+              "test_sensitivity": 0.0,
+              "test_fa": 6,
+              "test_hours": 18.5,
+              "test_fa_24h": 7.78
+            },
+            "sub-011": {
+              "selected_threshold": 87.38369868850667,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 5.81,
+              "test_fa_24h": 0.0
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 5,
+              "baseline_hit_arm_miss (c)": 1,
+              "both_miss": 8
+            },
+            "exact_mcnemar_p_value": 0.2188,
+            "exact_sign_test_p_value": 0.2188,
+            "paired_sensitivity_difference_pct": 21.43,
+            "paired_sensitivity_diff_95ci": [
+              -23.08,
+              60.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 60.0%], McNemar p=0.2188)"
+          }
+        },
+        "P2_clamped_outlier_k8": {
+          "budget_target_24h": 24.0,
+          "pooled_hits": 3,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 21.4,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            36.0
+          ],
+          "pooled_fa": 25,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 10.75,
+          "pooled_fa_24h_95ci": [
+            1.97,
+            19.45
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": false,
+            "3": true,
+            "4": false,
+            "5": false,
+            "6": true,
+            "7": false,
+            "8": true,
+            "9": false,
+            "10": false,
+            "11": false,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 88.37233496771918,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 7,
+              "test_hours": 13.7,
+              "test_fa_24h": 12.26
+            },
+            "sub-002": {
+              "selected_threshold": 41.90794223022472,
+              "budget_met_on_training": true,
+              "test_hits": 3,
+              "test_sz": 8,
+              "test_sensitivity": 37.5,
+              "test_fa": 16,
+              "test_hours": 17.81,
+              "test_fa_24h": 21.56
+            },
+            "sub-004": {
+              "selected_threshold": 86.56497678120931,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 4,
+              "test_sensitivity": 0.0,
+              "test_fa": 2,
+              "test_hours": 18.5,
+              "test_fa_24h": 2.59
+            },
+            "sub-011": {
+              "selected_threshold": 86.44888764858244,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 5.81,
+              "test_fa_24h": 0.0
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 3,
+              "baseline_hit_arm_miss (c)": 1,
+              "both_miss": 10
+            },
+            "exact_mcnemar_p_value": 0.625,
+            "exact_sign_test_p_value": 0.625,
+            "paired_sensitivity_difference_pct": 9.84,
+            "paired_sensitivity_diff_95ci": [
+              -23.08,
+              36.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 36.0%], McNemar p=0.6250)"
+          }
+        },
+        "P2_clamped_contact_freeze": {
+          "budget_target_24h": 24.0,
+          "pooled_hits": 5,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 35.7,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            60.0
+          ],
+          "pooled_fa": 12,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 5.16,
+          "pooled_fa_24h_95ci": [
+            1.97,
+            8.51
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": false,
+            "3": true,
+            "4": false,
+            "5": true,
+            "6": true,
+            "7": true,
+            "8": false,
+            "9": true,
+            "10": false,
+            "11": false,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 88.37230021158855,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 3,
+              "test_hours": 13.7,
+              "test_fa_24h": 5.25
+            },
+            "sub-002": {
+              "selected_threshold": 60.99816429138181,
+              "budget_met_on_training": true,
+              "test_hits": 5,
+              "test_sz": 8,
+              "test_sensitivity": 62.5,
+              "test_fa": 7,
+              "test_hours": 17.81,
+              "test_fa_24h": 9.43
+            },
+            "sub-004": {
+              "selected_threshold": 88.3777777777778,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 4,
+              "test_sensitivity": 0.0,
+              "test_fa": 2,
+              "test_hours": 18.5,
+              "test_fa_24h": 2.59
+            },
+            "sub-011": {
+              "selected_threshold": 88.3777777777778,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 5.81,
+              "test_fa_24h": 0.0
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 5,
+              "baseline_hit_arm_miss (c)": 1,
+              "both_miss": 8
+            },
+            "exact_mcnemar_p_value": 0.2188,
+            "exact_sign_test_p_value": 0.2188,
+            "paired_sensitivity_difference_pct": 21.43,
+            "paired_sensitivity_diff_95ci": [
+              -23.08,
+              60.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 60.0%], McNemar p=0.2188)"
+          }
+        },
+        "P2_clamped_both_k5_notimeout": {
+          "budget_target_24h": 24.0,
+          "pooled_hits": 5,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 35.7,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            60.0
+          ],
+          "pooled_fa": 24,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 10.32,
+          "pooled_fa_24h_95ci": [
+            5.4,
+            12.95
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": false,
+            "3": true,
+            "4": true,
+            "5": false,
+            "6": true,
+            "7": true,
+            "8": false,
+            "9": true,
+            "10": false,
+            "11": false,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 88.37733289930556,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 7,
+              "test_hours": 13.7,
+              "test_fa_24h": 12.26
+            },
+            "sub-002": {
+              "selected_threshold": 66.86774589538568,
+              "budget_met_on_training": true,
+              "test_hits": 5,
+              "test_sz": 8,
+              "test_sensitivity": 62.5,
+              "test_fa": 10,
+              "test_hours": 17.81,
+              "test_fa_24h": 13.48
+            },
+            "sub-004": {
+              "selected_threshold": 85.33682342402147,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 4,
+              "test_sensitivity": 0.0,
+              "test_fa": 7,
+              "test_hours": 18.5,
+              "test_fa_24h": 9.08
+            },
+            "sub-011": {
+              "selected_threshold": 87.79150843715661,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 5.81,
+              "test_fa_24h": 0.0
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 5,
+              "baseline_hit_arm_miss (c)": 1,
+              "both_miss": 8
+            },
+            "exact_mcnemar_p_value": 0.2188,
+            "exact_sign_test_p_value": 0.2188,
+            "paired_sensitivity_difference_pct": 21.43,
+            "paired_sensitivity_diff_95ci": [
+              -23.08,
+              60.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 60.0%], McNemar p=0.2188)"
+          }
+        },
+        "P2_clamped_both_k5_timeout30s": {
+          "budget_target_24h": 24.0,
+          "pooled_hits": 5,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 35.7,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            60.0
+          ],
+          "pooled_fa": 22,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 9.46,
+          "pooled_fa_24h_95ci": [
+            4.06,
+            13.42
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": false,
+            "3": true,
+            "4": false,
+            "5": true,
+            "6": true,
+            "7": true,
+            "8": true,
+            "9": false,
+            "10": false,
+            "11": false,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 88.37726338704427,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 8,
+              "test_hours": 13.7,
+              "test_fa_24h": 14.01
+            },
+            "sub-002": {
+              "selected_threshold": 80.93582196044923,
+              "budget_met_on_training": true,
+              "test_hits": 5,
+              "test_sz": 8,
+              "test_sensitivity": 62.5,
+              "test_fa": 4,
+              "test_hours": 17.81,
+              "test_fa_24h": 5.39
+            },
+            "sub-004": {
+              "selected_threshold": 82.9888888888889,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 4,
+              "test_sensitivity": 0.0,
+              "test_fa": 10,
+              "test_hours": 18.5,
+              "test_fa_24h": 12.97
+            },
+            "sub-011": {
+              "selected_threshold": 88.3777777777778,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 5.81,
+              "test_fa_24h": 0.0
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 5,
+              "baseline_hit_arm_miss (c)": 1,
+              "both_miss": 8
+            },
+            "exact_mcnemar_p_value": 0.2188,
+            "exact_sign_test_p_value": 0.2188,
+            "paired_sensitivity_difference_pct": 21.43,
+            "paired_sensitivity_diff_95ci": [
+              -23.08,
+              60.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 60.0%], McNemar p=0.2188)"
+          }
+        },
+        "P2_clamp100_both_k5_timeout30s": {
+          "budget_target_24h": 24.0,
+          "pooled_hits": 6,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 42.9,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            60.0
+          ],
+          "pooled_fa": 24,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 10.32,
+          "pooled_fa_24h_95ci": [
+            2.03,
+            16.4
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": false,
+            "3": true,
+            "4": false,
+            "5": true,
+            "6": true,
+            "7": true,
+            "8": true,
+            "9": false,
+            "10": false,
+            "11": true,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 122.72109493637086,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 9,
+              "test_hours": 13.7,
+              "test_fa_24h": 15.76
+            },
+            "sub-002": {
+              "selected_threshold": 145.3823436279296,
+              "budget_met_on_training": true,
+              "test_hits": 5,
+              "test_sz": 8,
+              "test_sensitivity": 62.5,
+              "test_fa": 2,
+              "test_hours": 17.81,
+              "test_fa_24h": 2.7
+            },
+            "sub-004": {
+              "selected_threshold": 133.36196527862558,
+              "budget_met_on_training": true,
+              "test_hits": 1,
+              "test_sz": 4,
+              "test_sensitivity": 25.0,
+              "test_fa": 13,
+              "test_hours": 18.5,
+              "test_fa_24h": 16.86
+            },
+            "sub-011": {
+              "selected_threshold": 142.2676572570802,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 5.81,
+              "test_fa_24h": 0.0
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 1,
+              "arm_hit_baseline_miss (b)": 5,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 8
+            },
+            "exact_mcnemar_p_value": 0.0625,
+            "exact_sign_test_p_value": 0.0625,
+            "paired_sensitivity_difference_pct": 28.97,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              60.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 60.0%], McNemar p=0.0625)"
+          }
+        },
+        "P2_unclamped_both_k5_timeout30s": {
+          "budget_target_24h": 24.0,
+          "pooled_hits": 6,
+          "pooled_seizures": 14,
+          "pooled_sensitivity": 42.9,
+          "pooled_sensitivity_95ci": [
+            0.0,
+            60.0
+          ],
+          "pooled_fa": 24,
+          "pooled_hours": 55.82,
+          "pooled_fa_24h": 10.32,
+          "pooled_fa_24h_95ci": [
+            2.03,
+            16.4
+          ],
+          "unreachable_folds_count": 0,
+          "unreachable_folds": [],
+          "seizure_hit_map": {
+            "1": false,
+            "2": false,
+            "3": true,
+            "4": false,
+            "5": true,
+            "6": true,
+            "7": true,
+            "8": true,
+            "9": false,
+            "10": false,
+            "11": true,
+            "12": false,
+            "13": false,
+            "14": false
+          },
+          "per_patient_results": {
+            "sub-001": {
+              "selected_threshold": 122.72109493637086,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 9,
+              "test_hours": 13.7,
+              "test_fa_24h": 15.76
+            },
+            "sub-002": {
+              "selected_threshold": 145.49759436035154,
+              "budget_met_on_training": true,
+              "test_hits": 5,
+              "test_sz": 8,
+              "test_sensitivity": 62.5,
+              "test_fa": 2,
+              "test_hours": 17.81,
+              "test_fa_24h": 2.7
+            },
+            "sub-004": {
+              "selected_threshold": 133.42295722961427,
+              "budget_met_on_training": true,
+              "test_hits": 1,
+              "test_sz": 4,
+              "test_sensitivity": 25.0,
+              "test_fa": 13,
+              "test_hours": 18.5,
+              "test_fa_24h": 16.86
+            },
+            "sub-011": {
+              "selected_threshold": 142.3151638107302,
+              "budget_met_on_training": true,
+              "test_hits": 0,
+              "test_sz": 1,
+              "test_sensitivity": 0.0,
+              "test_fa": 0,
+              "test_hours": 5.81,
+              "test_fa_24h": 0.0
+            }
+          },
+          "paired_test_vs_baseline": {
+            "contingency_2x2": {
+              "both_hit": 1,
+              "arm_hit_baseline_miss (b)": 5,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 8
+            },
+            "exact_mcnemar_p_value": 0.0625,
+            "exact_sign_test_p_value": 0.0625,
+            "paired_sensitivity_difference_pct": 28.97,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              60.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 60.0%], McNemar p=0.0625)"
+          }
+        }
+      }
+    }
+  },
+  "exploratory_best_arm_per_budget": {
+    "budget_5_fa_24h": {
+      "status": "EXPLORATORY_ONLY_NOT_PRE_REGISTERED",
+      "arm_id": "FIFO_unclamped_no_freeze",
+      "pooled_sensitivity": 7.1,
+      "pooled_hits": 1,
+      "pooled_fa_24h": 2.58
+    },
+    "budget_10_fa_24h": {
+      "status": "EXPLORATORY_ONLY_NOT_PRE_REGISTERED",
+      "arm_id": "P2_clamped_both_k5_timeout30s",
+      "pooled_sensitivity": 28.6,
+      "pooled_hits": 4,
+      "pooled_fa_24h": 6.45
+    },
+    "budget_24_fa_24h": {
+      "status": "EXPLORATORY_ONLY_NOT_PRE_REGISTERED",
+      "arm_id": "FIFO_clamped_both_k5_timeout30s",
+      "pooled_sensitivity": 50.0,
+      "pooled_hits": 7,
+      "pooled_fa_24h": 15.05
+    }
+  },
+  "sensitivity_vs_fa_curves": {
+    "FIFO_unclamped_no_freeze": [
+      {
+        "target_budget": 5.0,
+        "achieved_far_24h": 2.58,
+        "sensitivity_pct": 7.1,
+        "hits": 1
+      },
+      {
+        "target_budget": 10.0,
+        "achieved_far_24h": 5.59,
+        "sensitivity_pct": 7.1,
+        "hits": 1
+      },
+      {
+        "target_budget": 24.0,
+        "achieved_far_24h": 7.31,
+        "sensitivity_pct": 7.1,
+        "hits": 1
+      }
+    ],
+    "FIFO_clamped_no_freeze": [
+      {
+        "target_budget": 5.0,
+        "achieved_far_24h": 0.43,
+        "sensitivity_pct": 0.0,
+        "hits": 0
+      },
+      {
+        "target_budget": 10.0,
+        "achieved_far_24h": 3.01,
+        "sensitivity_pct": 0.0,
+        "hits": 0
+      },
+      {
+        "target_budget": 24.0,
+        "achieved_far_24h": 14.62,
+        "sensitivity_pct": 35.7,
+        "hits": 5
+      }
+    ],
+    "FIFO_clamped_outlier_k5": [
+      {
+        "target_budget": 5.0,
+        "achieved_far_24h": 1.72,
+        "sensitivity_pct": 0.0,
+        "hits": 0
+      },
+      {
+        "target_budget": 10.0,
+        "achieved_far_24h": 3.87,
+        "sensitivity_pct": 0.0,
+        "hits": 0
+      },
+      {
+        "target_budget": 24.0,
+        "achieved_far_24h": 13.76,
+        "sensitivity_pct": 14.3,
+        "hits": 2
+      }
+    ],
+    "FIFO_clamped_contact_freeze": [
+      {
+        "target_budget": 5.0,
+        "achieved_far_24h": 0.43,
+        "sensitivity_pct": 0.0,
+        "hits": 0
+      },
+      {
+        "target_budget": 10.0,
+        "achieved_far_24h": 3.01,
+        "sensitivity_pct": 0.0,
+        "hits": 0
+      },
+      {
+        "target_budget": 24.0,
+        "achieved_far_24h": 15.05,
+        "sensitivity_pct": 35.7,
+        "hits": 5
+      }
+    ],
+    "FIFO_clamped_both_k5_notimeout": [
+      {
+        "target_budget": 5.0,
+        "achieved_far_24h": 1.72,
+        "sensitivity_pct": 0.0,
+        "hits": 0
+      },
+      {
+        "target_budget": 10.0,
+        "achieved_far_24h": 3.01,
+        "sensitivity_pct": 0.0,
+        "hits": 0
+      },
+      {
+        "target_budget": 24.0,
+        "achieved_far_24h": 13.76,
+        "sensitivity_pct": 14.3,
+        "hits": 2
+      }
+    ],
+    "FIFO_clamped_both_k5_timeout30s": [
+      {
+        "target_budget": 5.0,
+        "achieved_far_24h": 1.72,
+        "sensitivity_pct": 0.0,
+        "hits": 0
+      },
+      {
+        "target_budget": 10.0,
+        "achieved_far_24h": 5.59,
+        "sensitivity_pct": 0.0,
+        "hits": 0
+      },
+      {
+        "target_budget": 24.0,
+        "achieved_far_24h": 15.05,
+        "sensitivity_pct": 50.0,
+        "hits": 7
+      }
+    ],
+    "P2_clamped_no_freeze": [
+      {
+        "target_budget": 5.0,
+        "achieved_far_24h": 2.58,
+        "sensitivity_pct": 0.0,
+        "hits": 0
+      },
+      {
+        "target_budget": 10.0,
+        "achieved_far_24h": 4.3,
+        "sensitivity_pct": 21.4,
+        "hits": 3
+      },
+      {
+        "target_budget": 24.0,
+        "achieved_far_24h": 6.88,
+        "sensitivity_pct": 35.7,
+        "hits": 5
+      }
+    ],
+    "P2_clamped_outlier_k3": [
+      {
+        "target_budget": 5.0,
+        "achieved_far_24h": 2.58,
+        "sensitivity_pct": 0.0,
+        "hits": 0
+      },
+      {
+        "target_budget": 10.0,
+        "achieved_far_24h": 5.16,
+        "sensitivity_pct": 0.0,
+        "hits": 0
+      },
+      {
+        "target_budget": 24.0,
+        "achieved_far_24h": 11.18,
+        "sensitivity_pct": 35.7,
+        "hits": 5
+      }
+    ],
+    "P2_clamped_outlier_k5": [
+      {
+        "target_budget": 5.0,
+        "achieved_far_24h": 2.58,
+        "sensitivity_pct": 0.0,
+        "hits": 0
+      },
+      {
+        "target_budget": 10.0,
+        "achieved_far_24h": 3.44,
+        "sensitivity_pct": 0.0,
+        "hits": 0
+      },
+      {
+        "target_budget": 24.0,
+        "achieved_far_24h": 9.46,
+        "sensitivity_pct": 35.7,
+        "hits": 5
+      }
+    ],
+    "P2_clamped_outlier_k8": [
+      {
+        "target_budget": 5.0,
+        "achieved_far_24h": 2.15,
+        "sensitivity_pct": 0.0,
+        "hits": 0
+      },
+      {
+        "target_budget": 10.0,
+        "achieved_far_24h": 3.44,
+        "sensitivity_pct": 0.0,
+        "hits": 0
+      },
+      {
+        "target_budget": 24.0,
+        "achieved_far_24h": 10.75,
+        "sensitivity_pct": 21.4,
+        "hits": 3
+      }
+    ],
+    "P2_clamped_contact_freeze": [
+      {
+        "target_budget": 5.0,
+        "achieved_far_24h": 2.15,
+        "sensitivity_pct": 0.0,
+        "hits": 0
+      },
+      {
+        "target_budget": 10.0,
+        "achieved_far_24h": 4.73,
+        "sensitivity_pct": 21.4,
+        "hits": 3
+      },
+      {
+        "target_budget": 24.0,
+        "achieved_far_24h": 5.16,
+        "sensitivity_pct": 35.7,
+        "hits": 5
+      }
+    ],
+    "P2_clamped_both_k5_notimeout": [
+      {
+        "target_budget": 5.0,
+        "achieved_far_24h": 1.72,
+        "sensitivity_pct": 0.0,
+        "hits": 0
+      },
+      {
+        "target_budget": 10.0,
+        "achieved_far_24h": 3.87,
+        "sensitivity_pct": 0.0,
+        "hits": 0
+      },
+      {
+        "target_budget": 24.0,
+        "achieved_far_24h": 10.32,
+        "sensitivity_pct": 35.7,
+        "hits": 5
+      }
+    ],
+    "P2_clamped_both_k5_timeout30s": [
+      {
+        "target_budget": 5.0,
+        "achieved_far_24h": 3.44,
+        "sensitivity_pct": 0.0,
+        "hits": 0
+      },
+      {
+        "target_budget": 10.0,
+        "achieved_far_24h": 6.45,
+        "sensitivity_pct": 28.6,
+        "hits": 4
+      },
+      {
+        "target_budget": 24.0,
+        "achieved_far_24h": 9.46,
+        "sensitivity_pct": 35.7,
+        "hits": 5
+      }
+    ],
+    "P2_clamp100_both_k5_timeout30s": [
+      {
+        "target_budget": 5.0,
+        "achieved_far_24h": 3.44,
+        "sensitivity_pct": 7.1,
+        "hits": 1
+      },
+      {
+        "target_budget": 10.0,
+        "achieved_far_24h": 7.31,
+        "sensitivity_pct": 28.6,
+        "hits": 4
+      },
+      {
+        "target_budget": 24.0,
+        "achieved_far_24h": 10.32,
+        "sensitivity_pct": 42.9,
+        "hits": 6
+      }
+    ],
+    "P2_unclamped_both_k5_timeout30s": [
+      {
+        "target_budget": 5.0,
+        "achieved_far_24h": 3.44,
+        "sensitivity_pct": 7.1,
+        "hits": 1
+      },
+      {
+        "target_budget": 10.0,
+        "achieved_far_24h": 7.31,
+        "sensitivity_pct": 28.6,
+        "hits": 4
+      },
+      {
+        "target_budget": 24.0,
+        "achieved_far_24h": 10.32,
+        "sensitivity_pct": 42.9,
+        "hits": 6
+      }
+    ]
+  },
+  "strengthened_artifact_injection_test": {
+    "benchmark_type": "STRENGTHENED_SEMI-SYNTHETIC_ARTIFACT_INJECTION",
+    "description": "Synthetic multi-window electrode pops, rail-proximity drops, and lead-off epochs injected into real clinical recordings across 5 seeds.",
+    "modeling_notice": "Artifact injections follow the authors' semi-synthetic front-end disturbance model. Normalizer arms isolate baseline-update freezing only (no alarm-suppression gate).",
+    "evaluation_threshold_used": 135.99,
+    "persistence_window_sec": 6,
+    "rail_proximity_thresholds_12bit": {
+      "low_le": 124,
+      "high_ge": 3971
+    },
+    "injected_event_counts": {
+      "electrode_pops_total": 350,
+      "pop_duration_windows": 7,
+      "rail_drops_total": 210,
+      "rail_drop_duration_windows": 7,
+      "lead_off_epochs_total": 210,
+      "lead_off_duration_windows": 15,
+      "total_artifact_events": 770,
+      "random_seeds_evaluated": [
+        42,
+        101,
+        202,
+        303,
+        404
+      ]
+    },
+    "validation_checks": {
+      "all_events_outlast_persistence": true,
+      "rail_drops_satisfying_rail_proximity_pct": 100.0,
+      "rail_drops_checked": 840
+    },
+    "arms": {
+      "unfrozen": {
+        "per_seed_induced_false_alarms": [
+          40,
+          36,
+          43,
+          40,
+          37
+        ],
+        "mean_induced_false_alarms": 39.2,
+        "induced_false_alarms_95ci": [
+          36.1,
+          42.7
+        ],
+        "per_event_type_induced_false_alarms": {
+          "pop": {
+            "per_seed": [
+              12,
+              11,
+              18,
+              10,
+              16
+            ],
+            "mean": 13.4,
+            "ci_95": [
+              10.1,
+              17.8
+            ]
+          },
+          "rail_drop": {
+            "per_seed": [
+              6,
+              2,
+              6,
+              10,
+              7
+            ],
+            "mean": 6.2,
+            "ci_95": [
+              2.4,
+              9.7
+            ]
+          },
+          "lead_off": {
+            "per_seed": [
+              22,
+              23,
+              19,
+              20,
+              14
+            ],
+            "mean": 19.6,
+            "ci_95": [
+              14.5,
+              22.9
+            ]
+          },
+          "total": {
+            "per_seed": [
+              40,
+              36,
+              43,
+              40,
+              37
+            ],
+            "mean": 39.2,
+            "ci_95": [
+              36.1,
+              42.7
+            ]
+          },
+          "background": {
+            "per_seed": [
+              6,
+              7,
+              7,
+              5,
+              6
+            ],
+            "mean": 6.2,
+            "ci_95": [
+              5.1,
+              7.0
+            ]
+          }
+        },
+        "freeze_engagement_rates": {
+          "pop": {
+            "events_engaged": 0,
+            "events_total": 350,
+            "event_engagement_pct": 0.0,
+            "windows_engaged": 0,
+            "windows_total": 2450,
+            "window_engagement_pct": 0.0
+          },
+          "rail_drop": {
+            "events_engaged": 0,
+            "events_total": 210,
+            "event_engagement_pct": 0.0,
+            "windows_engaged": 0,
+            "windows_total": 1470,
+            "window_engagement_pct": 0.0
+          },
+          "lead_off": {
+            "events_engaged": 0,
+            "events_total": 210,
+            "event_engagement_pct": 0.0,
+            "windows_engaged": 0,
+            "windows_total": 3150,
+            "window_engagement_pct": 0.0
+          }
+        },
+        "rejection_assessment": "Baseline unfrozen reference (39.2 FAs across 770 events)"
+      },
+      "freeze_outlier_k5": {
+        "per_seed_induced_false_alarms": [
+          38,
+          35,
+          36,
+          39,
+          34
+        ],
+        "mean_induced_false_alarms": 36.4,
+        "induced_false_alarms_95ci": [
+          34.1,
+          38.9
+        ],
+        "per_event_type_induced_false_alarms": {
+          "pop": {
+            "per_seed": [
+              18,
+              19,
+              17,
+              17,
+              18
+            ],
+            "mean": 17.8,
+            "ci_95": [
+              17.0,
+              18.9
+            ]
+          },
+          "rail_drop": {
+            "per_seed": [
+              7,
+              6,
+              9,
+              10,
+              8
+            ],
+            "mean": 8.0,
+            "ci_95": [
+              6.1,
+              9.9
+            ]
+          },
+          "lead_off": {
+            "per_seed": [
+              13,
+              10,
+              10,
+              12,
+              8
+            ],
+            "mean": 10.6,
+            "ci_95": [
+              8.2,
+              12.9
+            ]
+          },
+          "total": {
+            "per_seed": [
+              38,
+              35,
+              36,
+              39,
+              34
+            ],
+            "mean": 36.4,
+            "ci_95": [
+              34.1,
+              38.9
+            ]
+          },
+          "background": {
+            "per_seed": [
+              19,
+              21,
+              20,
+              18,
+              21
+            ],
+            "mean": 19.8,
+            "ci_95": [
+              18.1,
+              21.0
+            ]
+          }
+        },
+        "freeze_engagement_rates": {
+          "pop": {
+            "events_engaged": 310,
+            "events_total": 350,
+            "event_engagement_pct": 88.6,
+            "windows_engaged": 2170,
+            "windows_total": 2450,
+            "window_engagement_pct": 88.6
+          },
+          "rail_drop": {
+            "events_engaged": 182,
+            "events_total": 210,
+            "event_engagement_pct": 86.7,
+            "windows_engaged": 1271,
+            "windows_total": 1470,
+            "window_engagement_pct": 86.5
+          },
+          "lead_off": {
+            "events_engaged": 186,
+            "events_total": 210,
+            "event_engagement_pct": 88.6,
+            "windows_engaged": 2767,
+            "windows_total": 3150,
+            "window_engagement_pct": 87.8
+          }
+        },
+        "rejection_assessment": "No detectable reduction vs unfrozen (36.4 vs 39.2, overlapping CIs [34.1, 38.9] vs [36.1, 42.7]); baseline freeze alone does not suppress active-burst alerts without alarm gating"
+      },
+      "freeze_contact": {
+        "per_seed_induced_false_alarms": [
+          40,
+          40,
+          43,
+          40,
+          36
+        ],
+        "mean_induced_false_alarms": 39.8,
+        "induced_false_alarms_95ci": [
+          36.4,
+          42.7
+        ],
+        "per_event_type_induced_false_alarms": {
+          "pop": {
+            "per_seed": [
+              11,
+              16,
+              18,
+              14,
+              17
+            ],
+            "mean": 15.2,
+            "ci_95": [
+              11.3,
+              17.9
+            ]
+          },
+          "rail_drop": {
+            "per_seed": [
+              7,
+              2,
+              7,
+              9,
+              6
+            ],
+            "mean": 6.2,
+            "ci_95": [
+              2.4,
+              8.8
+            ]
+          },
+          "lead_off": {
+            "per_seed": [
+              22,
+              22,
+              18,
+              17,
+              13
+            ],
+            "mean": 18.4,
+            "ci_95": [
+              13.4,
+              22.0
+            ]
+          },
+          "total": {
+            "per_seed": [
+              40,
+              40,
+              43,
+              40,
+              36
+            ],
+            "mean": 39.8,
+            "ci_95": [
+              36.4,
+              42.7
+            ]
+          },
+          "background": {
+            "per_seed": [
+              6,
+              7,
+              7,
+              6,
+              7
+            ],
+            "mean": 6.6,
+            "ci_95": [
+              6.0,
+              7.0
+            ]
+          }
+        },
+        "freeze_engagement_rates": {
+          "pop": {
+            "events_engaged": 13,
+            "events_total": 350,
+            "event_engagement_pct": 3.7,
+            "windows_engaged": 67,
+            "windows_total": 2450,
+            "window_engagement_pct": 2.7
+          },
+          "rail_drop": {
+            "events_engaged": 210,
+            "events_total": 210,
+            "event_engagement_pct": 100.0,
+            "windows_engaged": 1470,
+            "windows_total": 1470,
+            "window_engagement_pct": 100.0
+          },
+          "lead_off": {
+            "events_engaged": 210,
+            "events_total": 210,
+            "event_engagement_pct": 100.0,
+            "windows_engaged": 3150,
+            "windows_total": 3150,
+            "window_engagement_pct": 100.0
+          }
+        },
+        "rejection_assessment": "No detectable reduction vs unfrozen (39.8 vs 39.2, overlapping CIs [36.4, 42.7] vs [36.1, 42.7]); baseline freeze alone does not suppress active-burst alerts without alarm gating"
+      },
+      "freeze_both": {
+        "per_seed_induced_false_alarms": [
+          34,
+          37,
+          39,
+          36,
+          34
+        ],
+        "mean_induced_false_alarms": 36.0,
+        "induced_false_alarms_95ci": [
+          34.0,
+          38.8
+        ],
+        "per_event_type_induced_false_alarms": {
+          "pop": {
+            "per_seed": [
+              15,
+              19,
+              20,
+              16,
+              18
+            ],
+            "mean": 17.6,
+            "ci_95": [
+              15.1,
+              19.9
+            ]
+          },
+          "rail_drop": {
+            "per_seed": [
+              6,
+              8,
+              5,
+              9,
+              6
+            ],
+            "mean": 6.8,
+            "ci_95": [
+              5.1,
+              8.9
+            ]
+          },
+          "lead_off": {
+            "per_seed": [
+              13,
+              10,
+              14,
+              11,
+              10
+            ],
+            "mean": 11.6,
+            "ci_95": [
+              10.0,
+              13.9
+            ]
+          },
+          "total": {
+            "per_seed": [
+              34,
+              37,
+              39,
+              36,
+              34
+            ],
+            "mean": 36.0,
+            "ci_95": [
+              34.0,
+              38.8
+            ]
+          },
+          "background": {
+            "per_seed": [
+              19,
+              15,
+              15,
+              17,
+              12
+            ],
+            "mean": 15.6,
+            "ci_95": [
+              12.3,
+              18.8
+            ]
+          }
+        },
+        "freeze_engagement_rates": {
+          "pop": {
+            "events_engaged": 312,
+            "events_total": 350,
+            "event_engagement_pct": 89.1,
+            "windows_engaged": 2177,
+            "windows_total": 2450,
+            "window_engagement_pct": 88.9
+          },
+          "rail_drop": {
+            "events_engaged": 210,
+            "events_total": 210,
+            "event_engagement_pct": 100.0,
+            "windows_engaged": 1467,
+            "windows_total": 1470,
+            "window_engagement_pct": 99.8
+          },
+          "lead_off": {
+            "events_engaged": 210,
+            "events_total": 210,
+            "event_engagement_pct": 100.0,
+            "windows_engaged": 3139,
+            "windows_total": 3150,
+            "window_engagement_pct": 99.7
+          }
+        },
+        "rejection_assessment": "No detectable reduction vs unfrozen (36.0 vs 39.2, overlapping CIs [34.0, 38.8] vs [36.1, 42.7]); baseline freeze alone does not suppress active-burst alerts without alarm gating"
+      }
+    }
+  },
+  "hardware_sram_and_cycle_audit": {
+    "status": "STRUCT-DERIVED_MEMORY_AND_ANALYTICAL_CYCLE_ESTIMATES",
+    "notice": "Normalizer memory footprint is struct-derived from C struct definitions in firmware/aura_ad8232_firmware/aura_ad8232_pipeline.h (sizeof(P2Estimator)=92 B / 0x5c, 4 estimators=368 B; full StreamingNormalizer g_normalizer_state=396 B / 0x18c verified via arm-none-eabi-gcc ELF/map and nm). Cycle numbers represent analytical instruction-set model estimates on Cortex-M4F, not physical silicon bench measurements.",
+    "p2_raw_quantile_estimators_ram_bytes": 368,
+    "p2_full_streaming_normalizer_ram_bytes": 396,
+    "fifo_buffer_normalizer_ram_bytes": 7200,
+    "sram_reduction_factor_raw_estimators": 19.57,
+    "sram_reduction_factor_full_struct": 18.18,
+    "analytical_estimate_ops_per_step": {
+      "p2_update_cycles_dual_ch": 168,
+      "fifo_median_cycles_dual_ch": 1820
+    }
+  },
+  "all_seizures_reference": [
+    {
+      "sz_global_id": 1,
+      "rec_id": "sub-001_ses-01_task-szMonitoring_run-07_eeg",
+      "patient_id": "sub-001",
+      "start_sec": 16300.0,
+      "end_sec": 16443.0,
+      "duration_sec": 143.0
+    },
+    {
+      "sz_global_id": 2,
+      "rec_id": "sub-002_ses-01_task-szMonitoring_run-01_eeg",
+      "patient_id": "sub-002",
+      "start_sec": 4046.0,
+      "end_sec": 4066.0,
+      "duration_sec": 20.0
+    },
+    {
+      "sz_global_id": 3,
+      "rec_id": "sub-002_ses-01_task-szMonitoring_run-01_eeg",
+      "patient_id": "sub-002",
+      "start_sec": 10629.0,
+      "end_sec": 10810.0,
+      "duration_sec": 181.0
+    },
+    {
+      "sz_global_id": 4,
+      "rec_id": "sub-002_ses-01_task-szMonitoring_run-02_eeg",
+      "patient_id": "sub-002",
+      "start_sec": 5224.0,
+      "end_sec": 5336.0,
+      "duration_sec": 112.0
+    },
+    {
+      "sz_global_id": 5,
+      "rec_id": "sub-002_ses-01_task-szMonitoring_run-02_eeg",
+      "patient_id": "sub-002",
+      "start_sec": 13745.0,
+      "end_sec": 13925.0,
+      "duration_sec": 180.0
+    },
+    {
+      "sz_global_id": 6,
+      "rec_id": "sub-002_ses-01_task-szMonitoring_run-09_eeg",
+      "patient_id": "sub-002",
+      "start_sec": 16790.0,
+      "end_sec": 16849.0,
+      "duration_sec": 59.0
+    },
+    {
+      "sz_global_id": 7,
+      "rec_id": "sub-002_ses-01_task-szMonitoring_run-09_eeg",
+      "patient_id": "sub-002",
+      "start_sec": 22216.0,
+      "end_sec": 22334.0,
+      "duration_sec": 118.0
+    },
+    {
+      "sz_global_id": 8,
+      "rec_id": "sub-002_ses-01_task-szMonitoring_run-09_eeg",
+      "patient_id": "sub-002",
+      "start_sec": 27736.0,
+      "end_sec": 27836.0,
+      "duration_sec": 100.0
+    },
+    {
+      "sz_global_id": 9,
+      "rec_id": "sub-002_ses-01_task-szMonitoring_run-09_eeg",
+      "patient_id": "sub-002",
+      "start_sec": 28456.0,
+      "end_sec": 28617.0,
+      "duration_sec": 161.0
+    },
+    {
+      "sz_global_id": 10,
+      "rec_id": "sub-004_ses-01_task-szMonitoring_run-01_eeg",
+      "patient_id": "sub-004",
+      "start_sec": 1359.0,
+      "end_sec": 1401.0,
+      "duration_sec": 42.0
+    },
+    {
+      "sz_global_id": 11,
+      "rec_id": "sub-004_ses-01_task-szMonitoring_run-01_eeg",
+      "patient_id": "sub-004",
+      "start_sec": 8300.0,
+      "end_sec": 8381.0,
+      "duration_sec": 81.0
+    },
+    {
+      "sz_global_id": 12,
+      "rec_id": "sub-004_ses-01_task-szMonitoring_run-01_eeg",
+      "patient_id": "sub-004",
+      "start_sec": 19956.0,
+      "end_sec": 20062.0,
+      "duration_sec": 106.0
+    },
+    {
+      "sz_global_id": 13,
+      "rec_id": "sub-004_ses-01_task-szMonitoring_run-01_eeg",
+      "patient_id": "sub-004",
+      "start_sec": 26559.0,
+      "end_sec": 26644.0,
+      "duration_sec": 85.0
+    },
+    {
+      "sz_global_id": 14,
+      "rec_id": "sub-011_ses-01_task-szMonitoring_run-02_eeg",
+      "patient_id": "sub-011",
+      "start_sec": 33.0,
+      "end_sec": 85.0,
+      "duration_sec": 52.0
+    }
+  ]
+}

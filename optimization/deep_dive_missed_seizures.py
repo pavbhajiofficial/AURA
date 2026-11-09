@@ -30,7 +30,9 @@ from patient_calibrated_benchmark import (
     get_unique_recording_intervals,
     evaluate_stream_causal,
     compute_alarms,
-    PREICTAL_TOLERANCE_SEC
+    PREICTAL_TOLERANCE_SEC,
+    WARMUP_EXCLUSION_SEC,
+    get_git_commit
 )
 from streaming_calibration import StreamingRobustNormalizer
 
@@ -88,7 +90,7 @@ def main():
             streams_ll[rec] = s_ll
 
             # Streaming P^2
-            norm_p2 = StreamingRobustNormalizer(num_features=2, warmup_windows=60)
+            norm_p2 = StreamingRobustNormalizer(num_features=2, warmup_windows=60, mad_floor=1e-4)
             s_p2 = []
             for t in range(len(raw_ll0)):
                 z = norm_p2.update_and_transform([raw_ll0[t], raw_ll1[t]])
@@ -152,9 +154,9 @@ def main():
                         cur_consec = 0
                 max_consecutive_above = max_consec
 
-            # Check if hit
-            hit_ll = any((at >= s_st - PREICTAL_TOLERANCE_SEC and at <= s_en) for at in alarms_ll)
-            hit_p2 = any((at >= s_st - PREICTAL_TOLERANCE_SEC and at <= s_en) for at in alarms_p2)
+            # Check if hit (post-warmup >= 60.0s)
+            hit_ll = any((at >= WARMUP_EXCLUSION_SEC and at >= s_st - PREICTAL_TOLERANCE_SEC and at <= s_en) for at in alarms_ll)
+            hit_p2 = any((at >= WARMUP_EXCLUSION_SEC and at >= s_st - PREICTAL_TOLERANCE_SEC and at <= s_en) for at in alarms_p2)
 
             # Check refractory suppression
             # Did an alarm occur in [s_st - PREICTAL_TOLERANCE_SEC - 60, s_st - PREICTAL_TOLERANCE_SEC]?
@@ -248,17 +250,26 @@ def main():
 
     tot_oracle_hits_48 = sum(oracle_results[p]["oracle_48"]["hits"] for p in patient_ids)
     tot_oracle_hits_24 = sum(oracle_results[p]["oracle_24"]["hits"] for p in patient_ids)
+    pooled_ll_hits_48 = int(bench_data["matched_far_benchmark"]["Line-Length Baseline"]["48.0"]["discrete_hits"])
+    pooled_p2_hits_48 = int(bench_data["matched_far_benchmark"]["Streaming P2 Line-Length"]["48.0"]["discrete_hits"])
     print("-" * 80)
     print(f"TOTAL ORACLE HITS across patients @ <= 48 FA/24h: {tot_oracle_hits_48} / 14 ({tot_oracle_hits_48/14*100:.1f}%)")
     print(f"TOTAL ORACLE HITS across patients @ <= 24 FA/24h: {tot_oracle_hits_24} / 14 ({tot_oracle_hits_24/14*100:.1f}%)")
-    print(f"LOPO POOLED HITS across patients @ <= 48 FA/24h: 3 / 14 (21.4%) [or 4/14 for P^2]")
-    print(f"-> Performance Gap from Cross-Patient Threshold Transfer: +{tot_oracle_hits_48 - 4} seizures (+{(tot_oracle_hits_48 - 4)/14*100:.1f}%)!")
+    print(f"LOPO POOLED HITS across patients @ <= 48 FA/24h: {pooled_ll_hits_48} / 14 ({pooled_ll_hits_48/14*100:.1f}%) [or {pooled_p2_hits_48}/14 for P^2]")
+    print(f"-> Performance Gap from Cross-Patient Threshold Transfer: {tot_oracle_hits_48 - pooled_p2_hits_48:+d} seizures ({(tot_oracle_hits_48 - pooled_p2_hits_48)/14*100:+.1f}%)!")
 
     with open("optimization/deep_dive_missed_seizures.json", "w") as f:
         json.dump({
+            "execution_metadata": {
+                "harness_git_commit": get_git_commit(),
+                "warmup_exclusion_sec": WARMUP_EXCLUSION_SEC,
+                "mad_floor_log10_ll": 1e-4,
+                "archived_prior_json": "optimization/archive/deep_dive_missed_seizures_b481dcd.json"
+            },
             "seizure_by_seizure": detailed_diagnosis,
             "patient_oracle_results": oracle_results,
-            "pooled_lopo_hits_48": 3,
+            "pooled_lopo_hits_48": pooled_ll_hits_48,
+            "pooled_p2_lopo_hits_48": pooled_p2_hits_48,
             "oracle_hits_48": tot_oracle_hits_48
         }, f, indent=2)
 

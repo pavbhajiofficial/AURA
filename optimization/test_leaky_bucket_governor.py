@@ -11,6 +11,7 @@ Evaluated on Leave-One-Patient-Out (LOPO) score streams across all 14 clinical s
 import os
 import sys
 import json
+import subprocess
 import numpy as np
 
 sys.path.insert(0, "classifier")
@@ -21,7 +22,9 @@ from patient_calibrated_benchmark import (
     extract_augmented_features,
     get_unique_recording_intervals,
     evaluate_events,
-    PREICTAL_TOLERANCE_SEC
+    PREICTAL_TOLERANCE_SEC,
+    WARMUP_EXCLUSION_SEC,
+    get_git_commit
 )
 from streaming_calibration import StreamingRobustNormalizer
 
@@ -86,13 +89,11 @@ def evaluate_governed_stream(scores, intervals, dur_sec, threshold, target_far_2
         total_duration_sec=dur_sec,
         window_times=w_times,
         window_sec=4.0,
-        preictal_tolerance_sec=PREICTAL_TOLERANCE_SEC
+        preictal_tolerance_sec=PREICTAL_TOLERANCE_SEC,
+        warmup_sec=WARMUP_EXCLUSION_SEC
     )
 
-    outcomes = []
-    for (s_st, s_en) in intervals:
-        caught = any((at >= s_st - PREICTAL_TOLERANCE_SEC and at <= s_en) for at in governed_alarms)
-        outcomes.append(1 if caught else 0)
+    outcomes = [1 if d is not None else 0 for d in ev["delays"]]
 
     return ev, outcomes, governed_alarms, candidate_alarms
 
@@ -125,7 +126,7 @@ def run_benchmark():
             raw_ll0 = np.max(X_aug[:, :, 0], axis=1)
             raw_ll1 = np.max(X_aug[:, :, 4], axis=1)
 
-            norm_p2 = StreamingRobustNormalizer(num_features=2, warmup_windows=60)
+            norm_p2 = StreamingRobustNormalizer(num_features=2, warmup_windows=60, mad_floor=1e-4)
             s_p2 = []
             for t in range(len(raw_ll0)):
                 z = norm_p2.update_and_transform([raw_ll0[t], raw_ll1[t]])
@@ -184,6 +185,13 @@ def run_benchmark():
 
             print(f"{b:4.1f} FA/24h   | {cap:4.1f} tokens  | {base_th:6.3f}         | {tot_cand:4d} candidate     | {tot_emit:4d} emitted     | {achieved_far:5.2f} FA/24h     | {tot_h:2d} / 14 ({tot_h/14*100:4.1f}%) | {status_str}")
         print("-" * 120)
+
+    governor_results["_metadata"] = {
+        "harness_git_commit": get_git_commit(),
+        "warmup_exclusion_sec": WARMUP_EXCLUSION_SEC,
+        "mad_floor_log10_ll": 1e-4,
+        "archived_prior_json": "optimization/archive/leaky_bucket_governor_results_b481dcd.json"
+    }
 
     with open("optimization/leaky_bucket_governor_results.json", "w") as f:
         json.dump(governor_results, f, indent=2)

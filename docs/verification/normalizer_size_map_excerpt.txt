@@ -1,0 +1,16 @@
+# GNU ld .map symbol size excerpt (arm-none-eabi-gcc 9.2.1 20191025, Cortex-M4F -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard):
+# g_normalizer_state:          0x18c = 396 bytes (< 512 bytes)
+# g_p2_estimator:              0x5c  =  92 bytes (4x = 368 bytes)
+# g_evidence_accumulator:      0x24  =  36 bytes
+# g_leaky_bucket_governor_q16: 0x20  =  32 bytes
+
+g_p2_estimator      0x5c              size_test.o
+g_evidence_accumulator
+                    0x24              size_test.o
+g_leaky_bucket_governor_q16
+                    0x20              size_test.o
+g_normalizer_state  0x18c             size_test.o
+                0x000198c0                g_p2_estimator
+                0x0001991c                g_evidence_accumulator
+                0x00019940                g_leaky_bucket_governor_q16
+                0x00019960                g_normalizer_state

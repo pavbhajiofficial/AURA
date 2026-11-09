@@ -438,6 +438,51 @@ static bool test_streaming_normalizer_c(void) {
 }
 
 // ==============================================================================
+// Test 9: Fixed-Point Q16.16 Leaky-Bucket Governor & Struct Size Invariants
+// ==============================================================================
+static bool test_leaky_bucket_governor_q16(void) {
+    printf("--- Running Test 9: Q16.16 Leaky-Bucket Governor & Struct Size Invariants ---\n");
+
+    HARNESS_ASSERT(sizeof(P2Estimator) == 92U, "P2Estimator struct size must equal 92 bytes");
+    HARNESS_ASSERT(sizeof(StreamingNormalizer) == 396U, "StreamingNormalizer struct size must equal 396 bytes");
+    HARNESS_ASSERT(sizeof(StreamingNormalizer) < 512U, "StreamingNormalizer must fit strictly under 512 bytes");
+
+    LeakyBucketGovernorQ16 gov;
+    leaky_bucket_q16_init(&gov, 24U, 2U); // 24 FA/24h (1 token/hr), capacity 2 tokens
+    HARNESS_ASSERT(gov.tokens_q16 == (2U << 16), "Initial Q16 balance must equal capacity");
+
+    // t = 0 ms edge case: first alarm permitted
+    bool p0 = leaky_bucket_q16_check_alarm(&gov, 0U);
+    HARNESS_ASSERT(p0, "First burst alarm at t=0 ms must pass");
+    HARNESS_ASSERT(gov.tokens_q16 == (1U << 16), "One token must remain after first alarm");
+
+    // t = 1000 ms: second burst alarm permitted
+    bool p1 = leaky_bucket_q16_check_alarm(&gov, 1000U);
+    HARNESS_ASSERT(p1, "Second burst alarm at t=1000 ms must pass");
+    HARNESS_ASSERT(gov.tokens_q16 < 65536U, "Remaining tokens must be < 1.0 after 2-alarm burst");
+
+    // t = 2000 ms: third alarm throttled (capacity=2 exhausted)
+    bool p2 = leaky_bucket_q16_check_alarm(&gov, 2000U);
+    HARNESS_ASSERT(!p2, "Third immediate alarm must be governed (throttled)");
+
+    // Exact 3,600 consecutive 1s ticks from empty (capacity=1) -> zero fractional drift
+    LeakyBucketGovernorQ16 gov_ticks;
+    leaky_bucket_q16_init(&gov_ticks, 24U, 1U);
+    HARNESS_ASSERT(leaky_bucket_q16_check_alarm(&gov_ticks, 0U), "Initial alarm drains capacity=1 bucket");
+    HARNESS_ASSERT(gov_ticks.tokens_q16 == 0U, "Tokens must be 0 after draining capacity=1 bucket");
+    for (uint32_t s = 1U; s < 3600U; s++) {
+        bool blocked = leaky_bucket_q16_check_alarm(&gov_ticks, s * 1000U);
+        HARNESS_ASSERT(!blocked, "Alarms before 3600s must remain rate-limited for 24/day capacity=1");
+    }
+    bool p_hr = leaky_bucket_q16_check_alarm(&gov_ticks, 3600000U);
+    HARNESS_ASSERT(p_hr, "Exactly 3600 1s ticks must refill 1.0000 token with zero remainder drift");
+    HARNESS_ASSERT(gov_ticks.tokens_q16 == 0U && gov_ticks.refill_rem == 0ULL, "Zero residual fractional drift after exact 1h refill");
+
+    printf("  -> [PASSED] Q16.16 Fixed-Point Governor and zero-drift 1s tick parity verified.\n\n");
+    return true;
+}
+
+// ==============================================================================
 // Main Test Runner
 // ==============================================================================
 int main(void) {
@@ -454,6 +499,7 @@ int main(void) {
     ok = ok && test_biquad_notch_filter();
     ok = ok && test_evidence_accumulator_c();
     ok = ok && test_streaming_normalizer_c();
+    ok = ok && test_leaky_bucket_governor_q16();
 
     printf("================================================================================\n");
     if (ok) {

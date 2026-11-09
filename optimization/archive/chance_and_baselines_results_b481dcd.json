@@ -1,0 +1,395 @@
+{
+  "dataset_summary": {
+    "num_patients": 4,
+    "patient_ids": [
+      "sub-001",
+      "sub-002",
+      "sub-004",
+      "sub-011"
+    ],
+    "total_hours": 55.57,
+    "total_clinical_seizures": 14,
+    "seizure_durations_sec": [
+      146.0,
+      20.0,
+      181.0,
+      112.0,
+      180.0,
+      62.0,
+      121.0,
+      103.0,
+      164.0,
+      45.0,
+      84.0,
+      109.0,
+      88.0,
+      52.0
+    ],
+    "mean_seizure_duration_sec": 104.8,
+    "total_seizure_hit_window_hours": 0.5242
+  },
+  "chance_level": {
+    "1.0": {
+      "budget_fa_per_24h": 1.0,
+      "far_per_hour": 0.0417,
+      "analytical_chance_sensitivity": 0.0016,
+      "exact_poisson_p_value_1_hit": 0.0216,
+      "expected_chance_hits": 0.0218,
+      "monte_carlo_mean_sensitivity": 0.0014,
+      "monte_carlo_95ci": [
+        0.0,
+        0.0
+      ],
+      "statistically_significant": true
+    },
+    "5.0": {
+      "budget_fa_per_24h": 5.0,
+      "far_per_hour": 0.2083,
+      "analytical_chance_sensitivity": 0.0078,
+      "exact_poisson_p_value_1_hit": 0.1035,
+      "expected_chance_hits": 0.1092,
+      "monte_carlo_mean_sensitivity": 0.0077,
+      "monte_carlo_95ci": [
+        0.0,
+        0.0714
+      ],
+      "statistically_significant": false
+    },
+    "10.0": {
+      "budget_fa_per_24h": 10.0,
+      "far_per_hour": 0.4167,
+      "analytical_chance_sensitivity": 0.0155,
+      "exact_poisson_p_value_1_hit": 0.1962,
+      "expected_chance_hits": 0.2184,
+      "monte_carlo_mean_sensitivity": 0.0153,
+      "monte_carlo_95ci": [
+        0.0,
+        0.0714
+      ],
+      "statistically_significant": false
+    },
+    "24.0": {
+      "budget_fa_per_24h": 24.0,
+      "far_per_hour": 1.0,
+      "analytical_chance_sensitivity": 0.0367,
+      "exact_poisson_p_value_1_hit": 0.408,
+      "expected_chance_hits": 0.5242,
+      "monte_carlo_mean_sensitivity": 0.0373,
+      "monte_carlo_95ci": [
+        0.0,
+        0.1429
+      ],
+      "statistically_significant": false
+    }
+  },
+  "budgets": {
+    "1.0": {
+      "budget_fa_per_24h": 1.0,
+      "far_target_per_hr": 0.0417,
+      "poisson_chance_sensitivity": 0.0016,
+      "exact_poisson_p_value": 0.0216,
+      "line_length_baseline": {
+        "sensitivity": 0.0714,
+        "seizures_caught": 1,
+        "total_seizures": 14,
+        "bootstrap_95ci": [
+          0.0,
+          0.2143
+        ],
+        "fa_per_24h": 4.75,
+        "fa_per_hour": 0.1979
+      },
+      "energy_baseline": {
+        "sensitivity": 0.0714,
+        "seizures_caught": 1,
+        "total_seizures": 14,
+        "bootstrap_95ci": [
+          0.0,
+          0.2143
+        ],
+        "fa_per_24h": 4.75,
+        "fa_per_hour": 0.1979
+      },
+      "aura_fastgrnn": {
+        "sensitivity": 0.0714,
+        "seizures_caught": 1,
+        "total_seizures": 14,
+        "bootstrap_95ci": [
+          0.0,
+          0.2143
+        ],
+        "fa_per_24h": 4.32,
+        "fa_per_hour": 0.1799,
+        "median_delay_sec": -24.0,
+        "exact_poisson_p_value_achieved": 0.09,
+        "exact_poisson_p_value_target": 0.0216,
+        "budget_met": false
+      },
+      "budget_met": false,
+      "achieved_fa_per_24h": 4.32,
+      "exact_poisson_p_value_achieved": 0.09,
+      "exact_poisson_p_value_target": 0.0216,
+      "patient_breakdown": {
+        "sub-001": {
+          "seizures_caught": 0,
+          "total_seizures": 1,
+          "sensitivity": 0.0,
+          "fa_per_24h": 0.0,
+          "threshold": 0.9945
+        },
+        "sub-002": {
+          "seizures_caught": 0,
+          "total_seizures": 8,
+          "sensitivity": 0.0,
+          "fa_per_24h": 0.0,
+          "threshold": 0.9625
+        },
+        "sub-004": {
+          "seizures_caught": 0,
+          "total_seizures": 4,
+          "sensitivity": 0.0,
+          "fa_per_24h": 0.0,
+          "threshold": 0.9953
+        },
+        "sub-011": {
+          "seizures_caught": 1,
+          "total_seizures": 1,
+          "sensitivity": 1.0,
+          "fa_per_24h": 41.42,
+          "threshold": 0.9812
+        }
+      }
+    },
+    "5.0": {
+      "budget_fa_per_24h": 5.0,
+      "far_target_per_hr": 0.2083,
+      "poisson_chance_sensitivity": 0.0078,
+      "exact_poisson_p_value": 0.1035,
+      "line_length_baseline": {
+        "sensitivity": 0.0714,
+        "seizures_caught": 1,
+        "total_seizures": 14,
+        "bootstrap_95ci": [
+          0.0,
+          0.2143
+        ],
+        "fa_per_24h": 3.45,
+        "fa_per_hour": 0.144
+      },
+      "energy_baseline": {
+        "sensitivity": 0.0714,
+        "seizures_caught": 1,
+        "total_seizures": 14,
+        "bootstrap_95ci": [
+          0.0,
+          0.2143
+        ],
+        "fa_per_24h": 4.32,
+        "fa_per_hour": 0.1799
+      },
+      "aura_fastgrnn": {
+        "sensitivity": 0.0714,
+        "seizures_caught": 1,
+        "total_seizures": 14,
+        "bootstrap_95ci": [
+          0.0,
+          0.2143
+        ],
+        "fa_per_24h": 4.32,
+        "fa_per_hour": 0.1799,
+        "median_delay_sec": -24.0,
+        "exact_poisson_p_value_achieved": 0.09,
+        "exact_poisson_p_value_target": 0.1035,
+        "budget_met": true
+      },
+      "budget_met": true,
+      "achieved_fa_per_24h": 4.32,
+      "exact_poisson_p_value_achieved": 0.09,
+      "exact_poisson_p_value_target": 0.1035,
+      "patient_breakdown": {
+        "sub-001": {
+          "seizures_caught": 0,
+          "total_seizures": 1,
+          "sensitivity": 0.0,
+          "fa_per_24h": 0.0,
+          "threshold": 0.9938
+        },
+        "sub-002": {
+          "seizures_caught": 0,
+          "total_seizures": 8,
+          "sensitivity": 0.0,
+          "fa_per_24h": 0.0,
+          "threshold": 0.9567
+        },
+        "sub-004": {
+          "seizures_caught": 0,
+          "total_seizures": 4,
+          "sensitivity": 0.0,
+          "fa_per_24h": 0.0,
+          "threshold": 0.9953
+        },
+        "sub-011": {
+          "seizures_caught": 1,
+          "total_seizures": 1,
+          "sensitivity": 1.0,
+          "fa_per_24h": 41.42,
+          "threshold": 0.9758
+        }
+      }
+    },
+    "10.0": {
+      "budget_fa_per_24h": 10.0,
+      "far_target_per_hr": 0.4167,
+      "poisson_chance_sensitivity": 0.0155,
+      "exact_poisson_p_value": 0.1962,
+      "line_length_baseline": {
+        "sensitivity": 0.0714,
+        "seizures_caught": 1,
+        "total_seizures": 14,
+        "bootstrap_95ci": [
+          0.0,
+          0.2143
+        ],
+        "fa_per_24h": 3.02,
+        "fa_per_hour": 0.126
+      },
+      "energy_baseline": {
+        "sensitivity": 0.0714,
+        "seizures_caught": 1,
+        "total_seizures": 14,
+        "bootstrap_95ci": [
+          0.0,
+          0.2143
+        ],
+        "fa_per_24h": 4.32,
+        "fa_per_hour": 0.1799
+      },
+      "aura_fastgrnn": {
+        "sensitivity": 0.0714,
+        "seizures_caught": 1,
+        "total_seizures": 14,
+        "bootstrap_95ci": [
+          0.0,
+          0.2143
+        ],
+        "fa_per_24h": 5.18,
+        "fa_per_hour": 0.2159,
+        "median_delay_sec": -24.0,
+        "exact_poisson_p_value_achieved": 0.107,
+        "exact_poisson_p_value_target": 0.1962,
+        "budget_met": true
+      },
+      "budget_met": true,
+      "achieved_fa_per_24h": 5.18,
+      "exact_poisson_p_value_achieved": 0.107,
+      "exact_poisson_p_value_target": 0.1962,
+      "patient_breakdown": {
+        "sub-001": {
+          "seizures_caught": 0,
+          "total_seizures": 1,
+          "sensitivity": 0.0,
+          "fa_per_24h": 0.0,
+          "threshold": 0.9928
+        },
+        "sub-002": {
+          "seizures_caught": 0,
+          "total_seizures": 8,
+          "sensitivity": 0.0,
+          "fa_per_24h": 0.0,
+          "threshold": 0.9541
+        },
+        "sub-004": {
+          "seizures_caught": 0,
+          "total_seizures": 4,
+          "sensitivity": 0.0,
+          "fa_per_24h": 0.0,
+          "threshold": 0.9949
+        },
+        "sub-011": {
+          "seizures_caught": 1,
+          "total_seizures": 1,
+          "sensitivity": 1.0,
+          "fa_per_24h": 49.7,
+          "threshold": 0.9671
+        }
+      }
+    },
+    "24.0": {
+      "budget_fa_per_24h": 24.0,
+      "far_target_per_hr": 1.0,
+      "poisson_chance_sensitivity": 0.0367,
+      "exact_poisson_p_value": 0.408,
+      "line_length_baseline": {
+        "sensitivity": 0.0714,
+        "seizures_caught": 1,
+        "total_seizures": 14,
+        "bootstrap_95ci": [
+          0.0,
+          0.2143
+        ],
+        "fa_per_24h": 2.59,
+        "fa_per_hour": 0.108
+      },
+      "energy_baseline": {
+        "sensitivity": 0.0714,
+        "seizures_caught": 1,
+        "total_seizures": 14,
+        "bootstrap_95ci": [
+          0.0,
+          0.2143
+        ],
+        "fa_per_24h": 1.3,
+        "fa_per_hour": 0.054
+      },
+      "aura_fastgrnn": {
+        "sensitivity": 0.0714,
+        "seizures_caught": 1,
+        "total_seizures": 14,
+        "bootstrap_95ci": [
+          0.0,
+          0.2143
+        ],
+        "fa_per_24h": 6.91,
+        "fa_per_hour": 0.2879,
+        "median_delay_sec": -24.0,
+        "exact_poisson_p_value_achieved": 0.1401,
+        "exact_poisson_p_value_target": 0.408,
+        "budget_met": true
+      },
+      "budget_met": true,
+      "achieved_fa_per_24h": 6.91,
+      "exact_poisson_p_value_achieved": 0.1401,
+      "exact_poisson_p_value_target": 0.408,
+      "patient_breakdown": {
+        "sub-001": {
+          "seizures_caught": 0,
+          "total_seizures": 1,
+          "sensitivity": 0.0,
+          "fa_per_24h": 0.0,
+          "threshold": 0.9916
+        },
+        "sub-002": {
+          "seizures_caught": 0,
+          "total_seizures": 8,
+          "sensitivity": 0.0,
+          "fa_per_24h": 0.0,
+          "threshold": 0.944
+        },
+        "sub-004": {
+          "seizures_caught": 0,
+          "total_seizures": 4,
+          "sensitivity": 0.0,
+          "fa_per_24h": 0.0,
+          "threshold": 0.9946
+        },
+        "sub-011": {
+          "seizures_caught": 1,
+          "total_seizures": 1,
+          "sensitivity": 1.0,
+          "fa_per_24h": 66.27,
+          "threshold": 0.9537
+        }
+      }
+    }
+  }
+}

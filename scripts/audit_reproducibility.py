@@ -155,6 +155,7 @@ def audit_feature_tensors():
     files_to_check = [
         "multi_patient_data.npy",
         "multi_patient_data_ad8232.npy",
+        "seizeit2_72d_bilateral.npz",
         "X_seq.npy",
         "y.npy",
         "groups.npy",
@@ -281,9 +282,34 @@ def main():
     features_audit, per_rec_audit, total_win, total_sz_win = audit_feature_tensors()
     parity_passed, max_diff = verify_live_feature_regeneration()
 
+    try:
+        git_commit = subprocess.check_output(["git", "rev-parse", "HEAD"]).decode().strip()
+    except Exception:
+        git_commit = "unknown"
+
+    verif_files = [
+        "docs/verification/arm_toolchain_version.txt",
+        "docs/verification/build_command.txt",
+        "docs/verification/normalizer_nm_output.txt",
+        "docs/verification/normalizer_size_output.txt",
+        "docs/verification/normalizer_size_map_excerpt.txt"
+    ]
+    verif_audit = {
+        vf: {
+            "exists": os.path.exists(vf),
+            "sha256": compute_sha256(vf) if os.path.exists(vf) else None
+        }
+        for vf in verif_files
+    }
+
     status_str = "AUDIT_PASSED_NUMERICAL_PARITY_VERIFIED" if parity_passed else "FAILED_PARITY_MISMATCH"
 
     audit_summary = {
+        "execution_metadata": {
+            "harness_git_commit": git_commit,
+            "warmup_exclusion_sec": 60.0,
+            "archived_prior_json": "optimization/archive/reproducibility_audit_report_b481dcd.json"
+        },
         "status": status_str,
         "live_numerical_parity_check": {
             "test_recording": "sub-002_ses-01_task-szMonitoring_run-01_eeg.edf",
@@ -300,6 +326,7 @@ def main():
         "total_seizure_windows": total_sz_win,
         "raw_recordings": raw_audit,
         "feature_tensors": features_audit,
+        "verification_artifacts": verif_audit,
         "recording_window_breakdown": per_rec_audit
     }
 

@@ -13,6 +13,7 @@ import os
 import sys
 import argparse
 import urllib.request
+import urllib.parse
 import xml.etree.ElementTree as ET
 
 
@@ -21,24 +22,50 @@ BUCKET_PREFIX = "ds005873"
 
 
 def list_s3_files(prefix):
-    """Lists file keys in OpenNeuro S3 bucket matching prefix."""
-    url = f"{S3_BASE_URL}/?prefix={prefix}"
+    """Lists all file keys in OpenNeuro S3 bucket matching prefix, paginating across IsTruncated/NextMarker."""
+    keys = []
+    marker = None
+    encoded_prefix = urllib.parse.quote(prefix, safe="/")
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "AURA-Downloader/1.0"})
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            xml_data = resp.read()
-            root = ET.fromstring(xml_data)
-            keys = []
-            for elem in root.findall("{http://s3.amazonaws.com/doc/2006-03-01/}Contents"):
-                key_elem = elem.find("{http://s3.amazonaws.com/doc/2006-03-01/}Key")
-                size_elem = elem.find("{http://s3.amazonaws.com/doc/2006-03-01/}Size")
-                if key_elem is not None and key_elem.text:
-                    size = int(size_elem.text) if size_elem is not None else 0
-                    keys.append((key_elem.text, size))
-            return keys
+        while True:
+            url = f"{S3_BASE_URL}/?prefix={encoded_prefix}"
+            if marker:
+                url += f"&marker={urllib.parse.quote(marker, safe='')}"
+            req = urllib.request.Request(url, headers={"User-Agent": "AURA-Downloader/1.0"})
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                xml_data = resp.read()
+                root = ET.fromstring(xml_data)
+                ns = root.tag.split("}")[0] + "}" if root.tag.startswith("{") else ""
+                page_last_key = None
+                for elem in root.findall(f"{ns}Contents"):
+                    key_elem = elem.find(f"{ns}Key")
+                    size_elem = elem.find(f"{ns}Size")
+                    if key_elem is not None and key_elem.text:
+                        size = int(size_elem.text) if (size_elem is not None and size_elem.text) else 0
+                        keys.append((key_elem.text, size))
+                        page_last_key = key_elem.text
+
+                trunc_elem = root.find(f"{ns}IsTruncated")
+                is_truncated = (
+                    trunc_elem is not None
+                    and (trunc_elem.text or "").strip().lower() == "true"
+                )
+                if not is_truncated:
+                    break
+
+                next_marker_elem = root.find(f"{ns}NextMarker")
+                next_marker = (
+                    next_marker_elem.text
+                    if (next_marker_elem is not None and next_marker_elem.text)
+                    else page_last_key
+                )
+                if not next_marker or next_marker == marker:
+                    break
+                marker = next_marker
+        return keys
     except Exception as e:
         print(f"Error querying OpenNeuro S3: {e}")
-        return []
+        return keys if keys else []
 
 
 def download_file(s3_key, local_path):
@@ -112,18 +139,27 @@ def download_subject(sub_id, output_dir, max_runs=2):
 
 def discover_all_subjects():
     """
-    Discovers all patient subject folders present in OpenNeuro ds005873 via S3.
-    Returns list of subject IDs: ['sub-001', 'sub-002', ...].
+    Discovers all patient subject folders present in OpenNeuro ds005873 via S3 (paginated).
+    Returns sorted list of subject IDs: ['sub-001', 'sub-002', ...].
     """
-    print(f"Discovering all clinical subjects in OpenNeuro {BUCKET_PREFIX}...")
+    print(f"Discovering all clinical subjects in OpenNeuro {BUCKET_PREFIX} (paginated S3 listing)...")
     files = list_s3_files(f"{BUCKET_PREFIX}/")
     subjects = set()
-    for k, _ in files:
+    edf_files = []
+    total_bytes = 0
+    for k, sz in files:
+        total_bytes += sz
+        if k.endswith(".edf"):
+            edf_files.append((k, sz))
         parts = k.split("/")
         if len(parts) > 1 and parts[1].startswith("sub-"):
             subjects.add(parts[1])
     sorted_subs = sorted(list(subjects))
-    print(f"Discovered {len(sorted_subs)} subjects in ds005873: {sorted_subs[:10]} ...")
+    edf_bytes = sum(sz for _, sz in edf_files)
+    print(
+        f"Discovered {len(sorted_subs)} subjects, {len(files):,} objects ({total_bytes / 1e9:.2f} GB), "
+        f"{len(edf_files):,} .edf files ({edf_bytes / 1e9:.2f} GB) in {BUCKET_PREFIX}."
+    )
     return sorted_subs
 
 

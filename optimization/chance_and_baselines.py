@@ -29,6 +29,7 @@ import sys
 import json
 import time
 import csv
+import subprocess
 import numpy as np
 import torch
 
@@ -48,6 +49,14 @@ except ImportError:
 
 BUDGETS_PER_24H = [1.0, 5.0, 10.0, 24.0]
 PREICTAL_TOLERANCE_SEC = 30.0
+WARMUP_EXCLUSION_SEC = 60.0
+
+
+def get_git_commit():
+    try:
+        return subprocess.check_output(["git", "rev-parse", "HEAD"]).decode().strip()
+    except Exception:
+        return "unknown"
 
 
 def get_unique_recording_intervals(pid, rec_name, y_rec):
@@ -198,11 +207,7 @@ def pick_threshold_from_curve(curve, target_far):
     return curve_sorted[0][0], False
 
 
-def evaluate_stream(scores, intervals, rec_dur_sec, threshold):
-    """
-    Causally evaluates continuous stream alarms against ground-truth clinical intervals.
-    Uses official evaluate_events and causal compute_alarms.
-    """
+def _evaluate_stream_with_alarms(scores, intervals, rec_dur_sec, threshold):
     w_times = np.arange(len(scores)) * 1.0
     preds = (scores >= threshold).astype(int)
     alarm_times, _ = compute_alarms(
@@ -215,14 +220,20 @@ def evaluate_stream(scores, intervals, rec_dur_sec, threshold):
         total_duration_sec=rec_dur_sec,
         window_times=w_times,
         window_sec=4.0,
-        preictal_tolerance_sec=PREICTAL_TOLERANCE_SEC
+        preictal_tolerance_sec=PREICTAL_TOLERANCE_SEC,
+        warmup_sec=WARMUP_EXCLUSION_SEC
     )
 
-    seizures_binary = []
-    for (s_st, s_en) in intervals:
-        caught = any((at >= s_st - PREICTAL_TOLERANCE_SEC and at <= s_en) for at in alarm_times)
-        seizures_binary.append(1 if caught else 0)
+    seizures_binary = [1 if d is not None else 0 for d in ev["delays"]]
+    return ev, seizures_binary, alarm_times
 
+
+def evaluate_stream(scores, intervals, rec_dur_sec, threshold):
+    """
+    Causally evaluates continuous stream alarms against ground-truth clinical intervals.
+    Uses official evaluate_events and causal compute_alarms.
+    """
+    ev, seizures_binary, _ = _evaluate_stream_with_alarms(scores, intervals, rec_dur_sec, threshold)
     return ev, seizures_binary
 
 
@@ -257,6 +268,11 @@ def run_benchmark_and_baselines():
     assert len(all_clinical_seizures) == 14, f"Expected 14 unique clinical seizures, found {len(all_clinical_seizures)}"
 
     results = {
+        "execution_metadata": {
+            "harness_git_commit": get_git_commit(),
+            "warmup_exclusion_sec": WARMUP_EXCLUSION_SEC,
+            "archived_prior_json": "optimization/archive/chance_and_baselines_results_b481dcd.json"
+        },
         "dataset_summary": {
             "num_patients": len(patient_ids),
             "patient_ids": patient_ids,
@@ -323,6 +339,7 @@ def run_benchmark_and_baselines():
     grnn_outcomes = {b: [] for b in BUDGETS_PER_24H}
     grnn_fa_events = {b: 0 for b in BUDGETS_PER_24H}
     grnn_delays = {b: [] for b in BUDGETS_PER_24H}
+    grnn_early_alarms = {b: {} for b in BUDGETS_PER_24H}
 
     patient_fold_metrics = {p: {} for p in patient_ids}
 
@@ -445,10 +462,13 @@ def run_benchmark_and_baselines():
                 en_outcomes[b_24h].extend(bin_en)
                 en_fa_events[b_24h] += ev_en["false_alarm_events"]
 
-                ev_grnn, bin_grnn = evaluate_stream(rc["grnn"], rc["intervals"], rc["dur_sec"], th_grnn)
+                ev_grnn, bin_grnn, alarms_grnn = _evaluate_stream_with_alarms(rc["grnn"], rc["intervals"], rc["dur_sec"], th_grnn)
                 grnn_outcomes[b_24h].extend(bin_grnn)
                 grnn_fa_events[b_24h] += ev_grnn["false_alarm_events"]
                 grnn_delays[b_24h].extend([d for d in ev_grnn["delays"] if d is not None])
+                early_al = [float(at) for at in alarms_grnn if at < WARMUP_EXCLUSION_SEC]
+                if early_al:
+                    grnn_early_alarms[b_24h][rec] = early_al
 
                 fold_grnn_caught += sum(bin_grnn)
                 fold_grnn_total += len(bin_grnn)
@@ -539,7 +559,8 @@ def run_benchmark_and_baselines():
             "median_delay_sec": round(med_delay, 1) if med_delay is not None else None,
             "exact_poisson_p_value_achieved": round(achieved_pval, 4),
             "exact_poisson_p_value_target": round(target_pval, 4),
-            "budget_met": budget_met
+            "budget_met": budget_met,
+            "early_startup_alarms_lt_60s": grnn_early_alarms[b_24h]
         }
         results["budgets"][str(b_24h)]["patient_breakdown"] = {
             p: {
@@ -559,9 +580,22 @@ def run_benchmark_and_baselines():
 
     # Synchronize patient_independent_validation_results.json with canonical 14 clinical seizure accounting
     val_5_grnn = results["budgets"]["5.0"]["aura_fastgrnn"]
+    achieved_fars = [results["budgets"][str(b)]["achieved_fa_per_24h"] for b in BUDGETS_PER_24H]
+    achieved_pvals = [results["budgets"][str(b)]["exact_poisson_p_value_achieved"] for b in BUDGETS_PER_24H]
+    verdict_str = (
+        f"With warmup_sec={WARMUP_EXCLUSION_SEC:.0f}s enforced across all budgets, achieved FastGRNN FARs range from "
+        f"{min(achieved_fars):.2f} to {max(achieved_fars):.2f} FA/24h with achieved Poisson 1-hit reference p-values "
+        f"{min(achieved_pvals):.4f} to {max(achieved_pvals):.4f}; at budget 5.0 FA/24h, FastGRNN caught "
+        f"{val_5_grnn['seizures_caught']}/14 seizures ({val_5_grnn['sensitivity']*100:.1f}%)."
+    )
     lopo_sync = {
+        "execution_metadata": {
+            "harness_git_commit": get_git_commit(),
+            "warmup_exclusion_sec": WARMUP_EXCLUSION_SEC,
+            "archived_prior_json": "optimization/archive/patient_independent_validation_results_b481dcd.json"
+        },
         "patients_evaluated": patient_ids,
-        "evaluation_protocol": "4-fold leave-one-patient-out (LOPO) across all 14 clinical seizures",
+        "evaluation_protocol": f"4-fold leave-one-patient-out (LOPO) across all 14 clinical seizures (warmup_sec={WARMUP_EXCLUSION_SEC:.0f}s)",
         "total_clinical_seizures": len(all_clinical_seizures),
         "total_recording_hours": round(total_clinical_hours, 2),
         "target_clinical_budget_fa_per_24h": 5.0,
@@ -573,7 +607,7 @@ def run_benchmark_and_baselines():
         "median_delay_sec": val_5_grnn["median_delay_sec"],
         "exact_poisson_p_value_achieved": val_5_grnn["exact_poisson_p_value_achieved"],
         "exact_poisson_p_value_target": val_5_grnn["exact_poisson_p_value_target"],
-        "statistical_significance_verdict": "At all clinical budgets, using achieved false alarm rates (FAR=4.32 to 6.91 FA/24h), exact Poisson p-values are p=0.0901 to 0.1396 (all p > 0.05), failing to reject the null hypothesis of a Poisson random detector.",
+        "statistical_significance_verdict": verdict_str,
         "published_sota_sensitivity_range": [0.538, 0.740],
         "published_sota_fa_per_24h_range": [10.0, 25.0],
         "patient_breakdown": {
@@ -612,7 +646,7 @@ def run_benchmark_and_baselines():
                 str(p_m["sensitivity"]),
                 "1548",
                 "N/A",
-                f"LOPO (causal events): sens={p_m['sensitivity']*100:.1f}% ({p_m['seizures_caught']}/{p_m['total_seizures']}) @ FAR={p_m['fa_per_hour']:.2f}/hr ({p_m['fa_per_24h']:.1f}/24h, thresh={p_m['threshold']:.4f})"
+                f"LOPO (causal events, warmup={WARMUP_EXCLUSION_SEC:.0f}s): sens={p_m['sensitivity']*100:.1f}% ({p_m['seizures_caught']}/{p_m['total_seizures']}) @ FAR={p_m['fa_per_hour']:.2f}/hr ({p_m['fa_per_24h']:.1f}/24h, thresh={p_m['threshold']:.4f})"
             ])
         new_lopo_rows.append([
             "SeizeIT2 Wearable BTE",
@@ -621,7 +655,7 @@ def run_benchmark_and_baselines():
             str(val_5_grnn["sensitivity"]),
             "N/A",
             "N/A",
-            f"Evaluated across all 14 clinical seizures (4 patients); Sens: 7.1% (1/14), FAR: {val_5_grnn['fa_per_hour']:.2f}/hr ({val_5_grnn['fa_per_24h']:.1f}/24h, p=0.104 vs Poisson chance)"
+            f"Evaluated across all 14 clinical seizures (4 patients, warmup={WARMUP_EXCLUSION_SEC:.0f}s); Sens: {val_5_grnn['sensitivity']*100:.1f}% ({val_5_grnn['seizures_caught']}/14), FAR: {val_5_grnn['fa_per_hour']:.2f}/hr ({val_5_grnn['fa_per_24h']:.1f}/24h, p_1hit={val_5_grnn['exact_poisson_p_value_achieved']:.4f})"
         ])
 
         with open(csv_path, "w", newline="", encoding="utf-8") as f:

@@ -1,0 +1,62 @@
+{
+  "patients_evaluated": [
+    "sub-001",
+    "sub-002",
+    "sub-004",
+    "sub-011"
+  ],
+  "evaluation_protocol": "4-fold leave-one-patient-out (LOPO) across all 14 clinical seizures",
+  "total_clinical_seizures": 14,
+  "total_recording_hours": 55.57,
+  "target_clinical_budget_fa_per_24h": 5.0,
+  "canonical_event_sensitivity": 0.0714,
+  "seizures_caught": 1,
+  "bootstrap_95ci_sensitivity": [
+    0.0,
+    0.2143
+  ],
+  "average_fa_per_hour": 0.1799,
+  "average_fa_per_24h": 4.32,
+  "median_delay_sec": -24.0,
+  "exact_poisson_p_value_achieved": 0.09,
+  "exact_poisson_p_value_target": 0.1035,
+  "statistical_significance_verdict": "At all clinical budgets, using achieved false alarm rates (FAR=4.32 to 6.91 FA/24h), exact Poisson p-values are p=0.0901 to 0.1396 (all p > 0.05), failing to reject the null hypothesis of a Poisson random detector.",
+  "published_sota_sensitivity_range": [
+    0.538,
+    0.74
+  ],
+  "published_sota_fa_per_24h_range": [
+    10.0,
+    25.0
+  ],
+  "patient_breakdown": {
+    "sub-001": {
+      "seizures_caught": 0,
+      "total_seizures": 1,
+      "sensitivity": 0.0,
+      "fa_per_24h": 0.0,
+      "threshold": 0.9938
+    },
+    "sub-002": {
+      "seizures_caught": 0,
+      "total_seizures": 8,
+      "sensitivity": 0.0,
+      "fa_per_24h": 0.0,
+      "threshold": 0.9567
+    },
+    "sub-004": {
+      "seizures_caught": 0,
+      "total_seizures": 4,
+      "sensitivity": 0.0,
+      "fa_per_24h": 0.0,
+      "threshold": 0.9953
+    },
+    "sub-011": {
+      "seizures_caught": 1,
+      "total_seizures": 1,
+      "sensitivity": 1.0,
+      "fa_per_24h": 41.42,
+      "threshold": 0.9758
+    }
+  }
+}

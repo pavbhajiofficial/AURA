@@ -17,6 +17,7 @@ Wearable Seizure Detection Baseline under strict, leak-free Leave-One-Patient-Ou
 import os
 import sys
 import json
+import subprocess
 import numpy as np
 from collections import deque
 
@@ -29,6 +30,14 @@ from eval_utils import evaluate_events, compute_alarms
 MASTER_CACHE = "data_pipeline/features_out/seizeit2_72d_bilateral.npz"
 TARGET_FA_BUDGET = 24.0
 PREICTAL_TOLERANCE_SEC = 30.0
+WARMUP_EXCLUSION_SEC = 60.0
+
+
+def get_git_commit():
+    try:
+        return subprocess.check_output(["git", "rev-parse", "HEAD"]).decode().strip()
+    except Exception:
+        return "unknown"
 
 
 def load_dataset():
@@ -101,17 +110,15 @@ def compute_logesparan_ratios(recs, window_len_sec=900, voting="or", decay_alpha
     return scores
 
 
-def evaluate_recording(notifs, ivs, dur_sec, preictal_tol=PREICTAL_TOLERANCE_SEC):
+def evaluate_recording(notifs, ivs, dur_sec, preictal_tol=PREICTAL_TOLERANCE_SEC, warmup_sec=WARMUP_EXCLUSION_SEC):
     total_hours = dur_sec / 3600.0
     ev = evaluate_events(
         notifs, ivs,
         total_duration_sec=dur_sec,
-        preictal_tolerance_sec=preictal_tol
+        preictal_tolerance_sec=preictal_tol,
+        warmup_sec=warmup_sec
     )
-    hits = 0
-    for st, en in ivs:
-        if any(st - preictal_tol <= at <= en for at in notifs):
-            hits += 1
+    hits = ev["seizures_caught"]
     fa = ev["false_alarm_events"]
     return hits, len(ivs), fa, total_hours
 
@@ -183,7 +190,7 @@ def run_logesparan_lopo(recs, scores, th_grid=None):
 
             for s_idx, (st, en) in enumerate(r["seizure_intervals"]):
                 key = f"{rid}_sz{s_idx+1}"
-                hit = any(st - PREICTAL_TOLERANCE_SEC <= at <= en for at in alarm_times)
+                hit = any(at >= WARMUP_EXCLUSION_SEC and (st - PREICTAL_TOLERANCE_SEC <= at <= en) for at in alarm_times)
                 all_test_caught_map[key] = hit
 
         test_sens = (t_hits / max(1, t_sz)) * 100.0 if t_sz > 0 else None
@@ -237,6 +244,11 @@ def main():
 
     # Save results
     out = {
+        "execution_metadata": {
+            "harness_git_commit": get_git_commit(),
+            "warmup_exclusion_sec": WARMUP_EXCLUSION_SEC,
+            "archived_prior_json": "optimization/archive/logesparan_baseline_results_b6283de.json"
+        },
         "logesparan_or_voting": res_or,
         "logesparan_and_voting": res_and
     }

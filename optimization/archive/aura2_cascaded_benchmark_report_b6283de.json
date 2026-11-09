@@ -1,0 +1,121 @@
+{
+  "benchmark_name": "AURA-2 Cascaded LOPO Benchmark",
+  "sensitive_tier1_threshold": 53.85,
+  "pre_registered_acceptance_criteria": {
+    "min_fa_reduction_pct": 40.0,
+    "min_seizure_retention_pct": 100.0,
+    "max_duty_fraction_pct": 5.0
+  },
+  "tier1_alone": {
+    "seizures_caught": 9,
+    "total_seizures": 14,
+    "sensitivity_pct": 64.3,
+    "false_alarms": 216,
+    "fa_per_24h": 92.86,
+    "folds": {
+      "sub-001": {
+        "hits": 1,
+        "sz": 1,
+        "fa": 161,
+        "fa_24h": 281.9637572465237
+      },
+      "sub-002": {
+        "hits": 7,
+        "sz": 8,
+        "fa": 20,
+        "fa_24h": 26.955355192961655
+      },
+      "sub-004": {
+        "hits": 1,
+        "sz": 4,
+        "fa": 34,
+        "fa_24h": 44.10810810810811
+      },
+      "sub-011": {
+        "hits": 0,
+        "sz": 1,
+        "fa": 1,
+        "fa_24h": 4.128637645147417
+      }
+    }
+  },
+  "aura2_fastgrnn": {
+    "seizures_caught": 1,
+    "total_seizures": 14,
+    "sensitivity_pct": 7.1,
+    "seizure_retention_pct": 11.1,
+    "false_alarms": 23,
+    "fa_per_24h": 9.89,
+    "fa_reduction_pct": 89.4,
+    "avg_executed_steps": 4.59,
+    "early_exit_mac_savings_pct": 42.7,
+    "active_duty_fraction_pct": 0.1139,
+    "folds": {
+      "sub-001": {
+        "hits": 0,
+        "sz": 1,
+        "fa": 14,
+        "fa_24h": 24.518587586654235
+      },
+      "sub-002": {
+        "hits": 1,
+        "sz": 8,
+        "fa": 2,
+        "fa_24h": 2.6955355192961656
+      },
+      "sub-004": {
+        "hits": 0,
+        "sz": 4,
+        "fa": 7,
+        "fa_24h": 9.08108108108108
+      },
+      "sub-011": {
+        "hits": 0,
+        "sz": 1,
+        "fa": 0,
+        "fa_24h": 0.0
+      }
+    }
+  },
+  "aura2_gru": {
+    "seizures_caught": 0,
+    "total_seizures": 14,
+    "sensitivity_pct": 0.0,
+    "seizure_retention_pct": 0.0,
+    "false_alarms": 23,
+    "fa_per_24h": 9.89,
+    "fa_reduction_pct": 89.4,
+    "folds": {
+      "sub-001": {
+        "hits": 0,
+        "sz": 1,
+        "fa": 13,
+        "fa_24h": 22.76725990189322
+      },
+      "sub-002": {
+        "hits": 0,
+        "sz": 8,
+        "fa": 0,
+        "fa_24h": 0.0
+      },
+      "sub-004": {
+        "hits": 0,
+        "sz": 4,
+        "fa": 10,
+        "fa_24h": 12.972972972972974
+      },
+      "sub-011": {
+        "hits": 0,
+        "sz": 1,
+        "fa": 0,
+        "fa_24h": 0.0
+      }
+    }
+  },
+  "decision_rule_verdict": {
+    "passed_fa_reduction": true,
+    "passed_retention": false,
+    "passed_duty_fraction": true,
+    "overall_verdict": "RETIRED"
+  }
+}
