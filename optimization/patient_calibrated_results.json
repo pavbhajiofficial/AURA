@@ -1,4 +1,10 @@
 {
+  "execution_metadata": {
+    "harness_git_commit": "b1fc6f7579eecab5115f57b1056e7a65c6513539",
+    "warmup_exclusion_sec": 60.0,
+    "mad_floor_log10_ll": 0.0001,
+    "archived_prior_json": "optimization/archive/patient_calibrated_results_b481dcd.json"
+  },
   "benchmark_name": "patient_calibrated_froc_matched_benchmark",
   "dataset_summary": {
     "num_patients": 4,
@@ -29,8 +35,8 @@
         "unadj_shift_p": 0.0045,
         "expected_null_hits": 0.67,
         "threshold": 4.853,
-        "holm_poisson_p": 0.1362,
-        "holm_shift_p": 0.09
+        "holm_poisson_p": 0.1419,
+        "holm_shift_p": 0.099
       },
       "24.0": {
         "target_far_24h": 24.0,
@@ -47,8 +53,8 @@
         "unadj_shift_p": 0.0045,
         "expected_null_hits": 0.67,
         "threshold": 4.853,
-        "holm_poisson_p": 0.1362,
-        "holm_shift_p": 0.09
+        "holm_poisson_p": 0.1419,
+        "holm_shift_p": 0.099
       },
       "48.0": {
         "target_far_24h": 48.0,
@@ -62,11 +68,11 @@
           50.0
         ],
         "unadj_poisson_p": 0.0863,
-        "unadj_shift_p": 0.066,
+        "unadj_shift_p": 0.0655,
         "expected_null_hits": 0.95,
         "threshold": 3.9578,
         "holm_poisson_p": 1.0,
-        "holm_shift_p": 0.924
+        "holm_shift_p": 0.9825
       },
       "72.0": {
         "target_far_24h": 72.0,
@@ -80,35 +86,35 @@
           36.0
         ],
         "unadj_poisson_p": 0.0596,
-        "unadj_shift_p": 0.049,
-        "expected_null_hits": 1.47,
+        "unadj_shift_p": 0.0485,
+        "expected_null_hits": 1.46,
         "threshold": 3.2865,
         "holm_poisson_p": 1.0,
-        "holm_shift_p": 0.784
+        "holm_shift_p": 0.8245
       }
     },
     "Streaming P2 Line-Length": {
       "10.0": {
         "target_far_24h": 10.0,
-        "achieved_far_24h": 9.5,
-        "discrete_hits": 4,
+        "achieved_far_24h": 9.93,
+        "discrete_hits": 0,
         "total_seizures": 14,
-        "discrete_sensitivity_pct": 28.6,
-        "interpolated_sensitivity_pct": 28.6,
+        "discrete_sensitivity_pct": 0.0,
+        "interpolated_sensitivity_pct": 0.0,
         "clustered_95ci": [
           0.0,
-          48.0
+          0.0
         ],
-        "unadj_poisson_p": 0.0001,
-        "unadj_shift_p": 0.0005,
-        "expected_null_hits": 0.23,
-        "threshold": 4.9888,
-        "holm_poisson_p": 0.0017,
-        "holm_shift_p": 0.014
+        "unadj_poisson_p": 1.0,
+        "unadj_shift_p": 1.0,
+        "expected_null_hits": 0.0,
+        "threshold": 7.5671,
+        "holm_poisson_p": 1.0,
+        "holm_shift_p": 1.0
       },
       "24.0": {
         "target_far_24h": 24.0,
-        "achieved_far_24h": 23.75,
+        "achieved_far_24h": 23.32,
         "discrete_hits": 4,
         "total_seizures": 14,
         "discrete_sensitivity_pct": 28.6,
@@ -117,16 +123,16 @@
           0.0,
           48.0
         ],
-        "unadj_poisson_p": 0.0019,
+        "unadj_poisson_p": 0.0018,
         "unadj_shift_p": 0.002,
-        "expected_null_hits": 0.49,
-        "threshold": 3.9681,
-        "holm_poisson_p": 0.0475,
-        "holm_shift_p": 0.05
+        "expected_null_hits": 0.48,
+        "threshold": 4.5975,
+        "holm_poisson_p": 0.0462,
+        "holm_shift_p": 0.052
       },
       "48.0": {
         "target_far_24h": 48.0,
-        "achieved_far_24h": 47.94,
+        "achieved_far_24h": 47.07,
         "discrete_hits": 4,
         "total_seizures": 14,
         "discrete_sensitivity_pct": 28.6,
@@ -135,16 +141,16 @@
           0.0,
           48.0
         ],
-        "unadj_poisson_p": 0.021,
-        "unadj_shift_p": 0.007,
-        "expected_null_hits": 0.85,
-        "threshold": 3.1355,
-        "holm_poisson_p": 0.4412,
-        "holm_shift_p": 0.126
+        "unadj_poisson_p": 0.0198,
+        "unadj_shift_p": 0.0055,
+        "expected_null_hits": 0.82,
+        "threshold": 3.524,
+        "holm_poisson_p": 0.436,
+        "holm_shift_p": 0.1045
       },
       "72.0": {
         "target_far_24h": 72.0,
-        "achieved_far_24h": 68.67,
+        "achieved_far_24h": 69.96,
         "discrete_hits": 5,
         "total_seizures": 14,
         "discrete_sensitivity_pct": 35.7,
@@ -153,12 +159,12 @@
           0.0,
           60.0
         ],
-        "unadj_poisson_p": 0.0176,
-        "unadj_shift_p": 0.0035,
-        "expected_null_hits": 1.19,
-        "threshold": 2.6949,
-        "holm_poisson_p": 0.3865,
-        "holm_shift_p": 0.0735
+        "unadj_poisson_p": 0.0189,
+        "unadj_shift_p": 0.0045,
+        "expected_null_hits": 1.22,
+        "threshold": 2.9873,
+        "holm_poisson_p": 0.4339,
+        "holm_shift_p": 0.099
       }
     },
     "Two-Stage Cascade (LL + Verifier)": {
@@ -210,7 +216,7 @@
           24.0
         ],
         "unadj_poisson_p": 0.276,
-        "unadj_shift_p": 0.1899,
+        "unadj_shift_p": 0.1884,
         "expected_null_hits": 0.8,
         "threshold": 0.0612,
         "holm_poisson_p": 1.0,
@@ -251,7 +257,7 @@
         "unadj_shift_p": 0.0005,
         "expected_null_hits": 0.6,
         "threshold": 6.3549,
-        "holm_poisson_p": 0.0185,
+        "holm_poisson_p": 0.0192,
         "holm_shift_p": 0.014
       },
       "24.0": {
@@ -269,7 +275,7 @@
         "unadj_shift_p": 0.0005,
         "expected_null_hits": 0.6,
         "threshold": 6.3549,
-        "holm_poisson_p": 0.0185,
+        "holm_poisson_p": 0.0192,
         "holm_shift_p": 0.014
       },
       "48.0": {
@@ -288,7 +294,7 @@
         "expected_null_hits": 0.9,
         "threshold": 4.5875,
         "holm_poisson_p": 1.0,
-        "holm_shift_p": 0.855
+        "holm_shift_p": 0.912
       },
       "72.0": {
         "target_far_24h": 72.0,
@@ -306,7 +312,7 @@
         "expected_null_hits": 1.37,
         "threshold": 3.7039,
         "holm_poisson_p": 1.0,
-        "holm_shift_p": 0.629
+        "holm_shift_p": 0.666
       }
     },
     "Band-Energy Baseline": {
@@ -325,8 +331,8 @@
         "unadj_shift_p": 0.003,
         "expected_null_hits": 0.73,
         "threshold": 10.0,
-        "holm_poisson_p": 0.4576,
-        "holm_shift_p": 0.072
+        "holm_poisson_p": 0.4805,
+        "holm_shift_p": 0.075
       },
       "24.0": {
         "target_far_24h": 24.0,
@@ -343,8 +349,8 @@
         "unadj_shift_p": 0.003,
         "expected_null_hits": 0.73,
         "threshold": 10.0,
-        "holm_poisson_p": 0.4576,
-        "holm_shift_p": 0.072
+        "holm_poisson_p": 0.4805,
+        "holm_shift_p": 0.075
       },
       "48.0": {
         "target_far_24h": 48.0,
@@ -361,8 +367,8 @@
         "unadj_shift_p": 0.003,
         "expected_null_hits": 0.73,
         "threshold": 10.0,
-        "holm_poisson_p": 0.4576,
-        "holm_shift_p": 0.072
+        "holm_poisson_p": 0.4805,
+        "holm_shift_p": 0.075
       },
       "72.0": {
         "target_far_24h": 72.0,
@@ -380,7 +386,7 @@
         "expected_null_hits": 1.68,
         "threshold": 4.1073,
         "holm_poisson_p": 1.0,
-        "holm_shift_p": 0.924
+        "holm_shift_p": 0.9825
       }
     },
     "Logistic Regression": {
@@ -426,7 +432,7 @@
         "discrete_hits": 2,
         "total_seizures": 14,
         "discrete_sensitivity_pct": 14.3,
-        "interpolated_sensitivity_pct": 35.7,
+        "interpolated_sensitivity_pct": 28.6,
         "clustered_95ci": [
           0.0,
           50.0
@@ -444,7 +450,7 @@
         "discrete_hits": 3,
         "total_seizures": 14,
         "discrete_sensitivity_pct": 21.4,
-        "interpolated_sensitivity_pct": 35.7,
+        "interpolated_sensitivity_pct": 28.6,
         "clustered_95ci": [
           0.0,
           50.0
@@ -536,13 +542,13 @@
     {
       "stage_name": "Stage 1: FastGRNN Raw (Ch0 Uncalibrated)",
       "target_far_24h": 48.0,
-      "achieved_far_24h": 47.94,
-      "discrete_hits": 2,
-      "discrete_sensitivity_pct": 14.3,
-      "interpolated_sensitivity_pct": 14.3,
-      "poisson_p": 0.276,
-      "shift_p": 0.1119,
-      "threshold": 0.8295
+      "achieved_far_24h": 40.16,
+      "discrete_hits": 0,
+      "discrete_sensitivity_pct": 0.0,
+      "interpolated_sensitivity_pct": 6.8,
+      "poisson_p": 1.0,
+      "shift_p": 1.0,
+      "threshold": 0.1227
     },
     {
       "stage_name": "Stage 2: FastGRNN + 15-min Calibration (Ch0)",
@@ -550,7 +556,7 @@
       "achieved_far_24h": 44.05,
       "discrete_hits": 1,
       "discrete_sensitivity_pct": 7.1,
-      "interpolated_sensitivity_pct": 21.4,
+      "interpolated_sensitivity_pct": 14.3,
       "poisson_p": 0.6126,
       "shift_p": 0.5002,
       "threshold": 0.972
@@ -585,7 +591,7 @@
       "discrete_sensitivity_pct": 21.4,
       "interpolated_sensitivity_pct": 35.7,
       "poisson_p": 0.0863,
-      "shift_p": 0.066,
+      "shift_p": 0.0655,
       "threshold": 3.9578
     },
     {
@@ -596,7 +602,7 @@
       "discrete_sensitivity_pct": 14.3,
       "interpolated_sensitivity_pct": 14.3,
       "poisson_p": 0.276,
-      "shift_p": 0.1899,
+      "shift_p": 0.1884,
       "threshold": 0.0612
     }
   ],
@@ -630,8 +636,8 @@
         "Streaming P2 Line-Length": {
           "detected_seizures": 0,
           "sensitivity_pct": 0.0,
-          "false_alarms": 37,
-          "fa_per_24h": 64.89
+          "false_alarms": 46,
+          "fa_per_24h": 80.67
         },
         "Two-Stage Cascade (LL + Verifier)": {
           "detected_seizures": 0,
@@ -648,8 +654,8 @@
         "Band-Energy Baseline": {
           "detected_seizures": 1,
           "sensitivity_pct": 100.0,
-          "false_alarms": 100,
-          "fa_per_24h": 175.38
+          "false_alarms": 99,
+          "fa_per_24h": 173.62
         },
         "Logistic Regression": {
           "detected_seizures": 1,
@@ -678,8 +684,8 @@
         "Streaming P2 Line-Length": {
           "detected_seizures": 4,
           "sensitivity_pct": 50.0,
-          "false_alarms": 20,
-          "fa_per_24h": 27.17
+          "false_alarms": 22,
+          "fa_per_24h": 29.89
         },
         "Two-Stage Cascade (LL + Verifier)": {
           "detected_seizures": 2,
@@ -726,8 +732,8 @@
         "Streaming P2 Line-Length": {
           "detected_seizures": 0,
           "sensitivity_pct": 0.0,
-          "false_alarms": 54,
-          "fa_per_24h": 70.32
+          "false_alarms": 40,
+          "fa_per_24h": 52.09
         },
         "Two-Stage Cascade (LL + Verifier)": {
           "detected_seizures": 0,
@@ -774,8 +780,8 @@
         "Streaming P2 Line-Length": {
           "detected_seizures": 0,
           "sensitivity_pct": 0.0,
-          "false_alarms": 0,
-          "fa_per_24h": 0.0
+          "false_alarms": 1,
+          "fa_per_24h": 4.14
         },
         "Two-Stage Cascade (LL + Verifier)": {
           "detected_seizures": 0,

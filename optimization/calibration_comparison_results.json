@@ -1,4 +1,10 @@
 {
+  "execution_metadata": {
+    "harness_git_commit": "b1fc6f7579eecab5115f57b1056e7a65c6513539",
+    "warmup_exclusion_sec": 60.0,
+    "mad_floor_log10_ll": 0.0001,
+    "archived_prior_json": "optimization/archive/calibration_comparison_results_b481dcd.json"
+  },
   "linker_sram_breakdown": {
     "system_buffers": {
       "sliding_ring_buffer": {
@@ -179,24 +185,24 @@
       },
       "budgets": {
         "10.0": {
-          "achieved_far_24h": 9.07,
-          "hits": 3,
-          "sensitivity_pct": 21.4,
+          "achieved_far_24h": 9.5,
+          "hits": 0,
+          "sensitivity_pct": 0.0,
           "ci_95": [
             0.0,
-            36.0
+            0.0
           ],
-          "threshold": 5.05
+          "threshold": 7.592
         },
         "24.0": {
-          "achieved_far_24h": 23.75,
+          "achieved_far_24h": 23.32,
           "hits": 4,
           "sensitivity_pct": 28.6,
           "ci_95": [
             0.0,
             48.0
           ],
-          "threshold": 3.973
+          "threshold": 4.599
         },
         "48.0": {
           "achieved_far_24h": 47.94,
@@ -206,7 +212,7 @@
             0.0,
             48.0
           ],
-          "threshold": 3.143
+          "threshold": 3.491
         }
       }
     }

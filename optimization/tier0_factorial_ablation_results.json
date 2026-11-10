@@ -1,12 +1,18 @@
 {
   "pre_registered_config": {
     "pre_registration_metadata": {
-      "title": "AURA Tier 0 Factorial Pre-Registration Protocol v2 (Aligned Normalizer + Wide-Safety-Clamp Arm)",
+      "title": "AURA Tier 0 Factorial Pre-Registration Protocol v3 (Fair Dual-FIFO Comparators, Warm-Up Exclusion & Contact/Rail Blanking)",
       "date_utc": "2026-11-09",
-      "supersedes_config": "configs/pre_registered_factorial_config.json",
+      "supersedes_config": "configs/pre_registered_factorial_config_v2.json",
       "evaluation_cohort": "SeizeIT2 BTE Wearable (OpenNeuro ds005873)",
       "evaluation_protocol": "Leave-One-Patient-Out (4 Folds, sub-001, sub-002, sub-004, sub-011)",
+      "warmup_exclusion_sec": 60.0,
+      "warmup_exclusion_rule": "Alarms firing at t < 60.0 s (or prior to estimator initialization) never count as seizure detections and always count as false alarms.",
       "designated_baseline_arm": "FIFO_unclamped_no_freeze",
+      "designated_primary_comparators": [
+        "FIFO_unclamped_no_freeze",
+        "FIFO_clamped_no_freeze"
+      ],
       "designated_proposed_arm": "P2_unclamped_both_k5_timeout30s",
       "target_fixed_fa_budgets_24h": [
         5.0,
@@ -16,11 +22,10 @@
       "pre_ictal_tolerance_sec": 30.0,
       "governor_burst_capacity": 2.0,
       "normalizer_alignment_changes": [
-        "Continuous MAD floor (1.0) in C, Python P2, and FIFO normalizers",
+        "Continuous MAD floor (1.0) for linear afe_ll normalizers in C and Python",
         "Safe startup guard zeroing z-scores during warmup (<60s or before estimators initialize)",
-        "Skip t=0 MAD pollution when med_est count == 0",
-        "Sorted pre-init median in C p2_get_estimate matching Python P2QuantileEstimator",
-        "Added P2_clamp100_both_k5_timeout30s (+/-100 sigma safety clamp) next to unclamped arm"
+        "Harness warm-up exclusion (warmup_sec=60.0) in all LOPO threshold selection and test scoring",
+        "Added FIFO_clamped_no_freeze alongside FIFO_unclamped_no_freeze as pre-registered primary comparator"
       ],
       "accumulator_params": {
         "decay": 0.9,
@@ -29,14 +34,51 @@
       }
     },
     "decision_rules": {
-      "threshold_selection": "Threshold selected strictly on training patients only (such that training FAR <= budget). Test patient is evaluated with that frozen threshold and matching governor refill rate.",
+      "threshold_selection": "Threshold selected strictly on training patients only (such that training FAR <= budget under warmup_sec=60.0). Test patient is evaluated with that frozen threshold and matching governor refill rate.",
       "statistical_tests": [
-        "Exact McNemar test (paired 2x2 contingency table across 14 seizures)",
-        "Exact two-tailed Sign test on discordant seizure pairs",
-        "Patient-clustered bootstrap 95% confidence interval (1,000 resamples) of paired sensitivity difference (Sens_arm - Sens_baseline)"
+        "Exact McNemar test (paired 2x2 contingency table across 14 seizures) vs BOTH FIFO_unclamped_no_freeze and FIFO_clamped_no_freeze",
+        "Exact two-tailed Sign test on discordant seizure pairs vs BOTH primary FIFO comparators",
+        "Patient-clustered bootstrap 95% confidence interval (1,000 resamples) of paired sensitivity difference (Sens_arm - Sens_comparator)",
+        "Exact finite-sample statistical power characterization for n=14 seizures, K=4 patient clusters"
       ],
-      "exploratory_rule": "Only designated_proposed_arm vs designated_baseline_arm constitutes the pre-registered primary comparison. Any best-arm-per-budget observation is reported strictly as exploratory.",
-      "reporting_commitment": "If the paired difference between proposed and baseline is not statistically significant (95% CI spans zero or p >= 0.05), state plainly in README and provisional patent specification that sensitivity is comparable and report the exact 95% CI, with the supported technical effect being reduced volatile state memory (struct-derived)."
+      "exploratory_rule": "Only designated_proposed_arm vs designated_primary_comparators (FIFO_unclamped_no_freeze and FIFO_clamped_no_freeze) constitutes the pre-registered primary comparison. Any best-arm-per-budget observation is reported strictly as exploratory.",
+      "reporting_commitment": "Report sensitivity as comparable unless the designated proposed arm is statistically significantly superior to BOTH FIFO_unclamped_no_freeze and FIFO_clamped_no_freeze (95% paired CI excludes 0 and exact McNemar p < 0.05 against both). Report exact 95% CIs, p-values, and n=14/K=4 statistical power limits plainly in README and provisional patent specification."
+    },
+    "trace_comparison_protocol": {
+      "recordings": [
+        "sub-002_ses-01_task-szMonitoring_run-01_eeg",
+        "sub-011_ses-01_task-szMonitoring_run-02_eeg"
+      ],
+      "comparators": [
+        "FIFONormalizer(window_epochs=900, clamp=false, freeze_mode='none', warmup_windows=60, mad_floor=1.0)",
+        "P2Normalizer(clamp=false, freeze_mode='both', outlier_k=5.0, max_freeze_sec=30, warmup_windows=60, mad_floor=1.0)"
+      ],
+      "metrics": [
+        "med_pearson_r",
+        "mad_pearson_r",
+        "z_pearson_r",
+        "post_warmup_p99_p99_9_max_z",
+        "top_spike_events"
+      ]
+    },
+    "artifact_blanking_and_clinical_cost_protocol": {
+      "synthetic_arms": [
+        "unfrozen",
+        "freeze_outlier_k5",
+        "freeze_contact",
+        "freeze_both",
+        "unfrozen_with_contact_blanking",
+        "freeze_contact_with_blanking",
+        "freeze_both_with_blanking"
+      ],
+      "metrics": [
+        "per_event_type_induced_false_alarms_95ci",
+        "freeze_engagement_rates",
+        "clean_counterfactual_baseline_drift_delta_med_mad",
+        "recovery_latency_to_5pct_baseline_sec",
+        "blanking_active_pct_and_simulated_seizure_loss"
+      ],
+      "clinical_seizure_cost_audit": "Audit real post-warmup clinical seizure-window seconds overlapped by contact/rail-only blanking (AD8232FrontEndModel rail saturation + BIDS impd) versus physical accelerometer veto_mask across all 14 seizures."
     },
     "factorial_arms": [
       {
@@ -47,7 +89,7 @@
         "freeze_mode": "none",
         "outlier_k": 5.0,
         "max_freeze_sec": null,
-        "role": "BASELINE_REPRODUCTION"
+        "role": "PRIMARY_COMPARATOR_UNCLAMPED"
       },
       {
         "arm_id": "FIFO_clamped_no_freeze",
@@ -57,7 +99,7 @@
         "freeze_mode": "none",
         "outlier_k": 5.0,
         "max_freeze_sec": null,
-        "role": "ABLATION_CLAMP"
+        "role": "PRIMARY_COMPARATOR_CLAMPED"
       },
       {
         "arm_id": "FIFO_clamped_outlier_k5",
@@ -192,9 +234,13 @@
     ]
   },
   "execution_metadata": {
-    "harness_git_commit": "35a0ffac1f9fb8c4322849318b7f86747bfaf46c",
-    "archived_prior_json": "optimization/archive/tier0_factorial_ablation_results_b350d74.json",
-    "status": "PRE-REGISTERED_MULTI-BUDGET_RUN_V2_COMPLETE"
+    "harness_git_commit": "b1fc6f7579eecab5115f57b1056e7a65c6513539",
+    "warmup_exclusion_sec": 60.0,
+    "archived_prior_json": [
+      "optimization/archive/tier0_factorial_ablation_results_b350d74.json",
+      "optimization/archive/tier0_factorial_ablation_results_35a0ffa.json"
+    ],
+    "status": "PRE-REGISTERED_MULTI-BUDGET_RUN_V3_COMPLETE"
   },
   "z_score_distributions": {
     "FIFO_unclamped_no_freeze": {
@@ -441,6 +487,25 @@
   "threshold_stability_analysis": {
     "mad_floor_applied": 1.0,
     "safe_startup_guard": "Emits z=0.0 until window_count >= 60 and initial estimators initialized (>=5 P2 samples or >=10 FIFO samples).",
+    "warmup_exclusion_sec": 60.0,
+    "post_warmup_fifo_unclamped_threshold_range": {
+      "min": 186.32,
+      "max": 2587.8,
+      "all_12_fold_thresholds": [
+        918.77,
+        2587.8,
+        659.03,
+        842.04,
+        202.89,
+        2587.8,
+        659.03,
+        842.04,
+        325.37,
+        2587.8,
+        659.03,
+        186.32
+      ]
+    },
     "legacy_1e5_to_4e8_explanation": "In archived commit b350d74, unclamped arms lacked a startup guard and used mad=max(1e-4, 0)=1e-4 in Python. At t=0 of sub-011_run-02 (afe_ll=53,176 uV*samp), (53176 - 0)/1e-4 yielded z=5.32e8 in P2 and (92400 - 1)/1.4826=6.23e4 in FIFO (2.57e5 cumulative evidence). Because sub-011 seizure 14 starts at t=33s, causal startup alerts at t=4..9s landed inside the 30s preictal tolerance window [3s, 85s], inflating lin_ext threshold candidates up to 4.25e8 in P2 and 2.57e5 in FIFO."
   },
   "multi_budget_factorial_results": {
@@ -449,6 +514,7 @@
       "arms": {
         "FIFO_unclamped_no_freeze": {
           "budget_target_24h": 5.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 1,
           "pooled_seizures": 14,
           "pooled_sensitivity": 7.1,
@@ -465,6 +531,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": false,
@@ -539,10 +606,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 0.0%], McNemar p=1.0000)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 1,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 13
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 7.54,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              23.08
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 23.1%], McNemar p=1.0000)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "FIFO_clamped_no_freeze": {
           "budget_target_24h": 5.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 0,
           "pooled_seizures": 14,
           "pooled_sensitivity": 0.0,
@@ -559,6 +646,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": false,
@@ -633,10 +721,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 14
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 0.0,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 0.0%], McNemar p=1.0000)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "FIFO_clamped_outlier_k5": {
           "budget_target_24h": 5.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 0,
           "pooled_seizures": 14,
           "pooled_sensitivity": 0.0,
@@ -653,6 +761,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": false,
@@ -727,10 +836,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 14
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 0.0,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 0.0%], McNemar p=1.0000)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "FIFO_clamped_contact_freeze": {
           "budget_target_24h": 5.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 0,
           "pooled_seizures": 14,
           "pooled_sensitivity": 0.0,
@@ -747,6 +876,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": false,
@@ -821,10 +951,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 14
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 0.0,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 0.0%], McNemar p=1.0000)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "FIFO_clamped_both_k5_notimeout": {
           "budget_target_24h": 5.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 0,
           "pooled_seizures": 14,
           "pooled_sensitivity": 0.0,
@@ -841,6 +991,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": false,
@@ -915,10 +1066,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 14
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 0.0,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 0.0%], McNemar p=1.0000)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "FIFO_clamped_both_k5_timeout30s": {
           "budget_target_24h": 5.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 0,
           "pooled_seizures": 14,
           "pooled_sensitivity": 0.0,
@@ -935,6 +1106,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": false,
@@ -1009,10 +1181,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 14
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 0.0,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 0.0%], McNemar p=1.0000)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "P2_clamped_no_freeze": {
           "budget_target_24h": 5.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 0,
           "pooled_seizures": 14,
           "pooled_sensitivity": 0.0,
@@ -1029,6 +1221,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": false,
@@ -1103,10 +1296,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 14
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 0.0,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 0.0%], McNemar p=1.0000)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "P2_clamped_outlier_k3": {
           "budget_target_24h": 5.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 0,
           "pooled_seizures": 14,
           "pooled_sensitivity": 0.0,
@@ -1123,6 +1336,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": false,
@@ -1197,10 +1411,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 14
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 0.0,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 0.0%], McNemar p=1.0000)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "P2_clamped_outlier_k5": {
           "budget_target_24h": 5.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 0,
           "pooled_seizures": 14,
           "pooled_sensitivity": 0.0,
@@ -1217,6 +1451,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": false,
@@ -1291,10 +1526,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 14
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 0.0,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 0.0%], McNemar p=1.0000)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "P2_clamped_outlier_k8": {
           "budget_target_24h": 5.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 0,
           "pooled_seizures": 14,
           "pooled_sensitivity": 0.0,
@@ -1311,6 +1566,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": false,
@@ -1385,10 +1641,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 14
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 0.0,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 0.0%], McNemar p=1.0000)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "P2_clamped_contact_freeze": {
           "budget_target_24h": 5.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 0,
           "pooled_seizures": 14,
           "pooled_sensitivity": 0.0,
@@ -1405,6 +1681,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": false,
@@ -1479,10 +1756,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 14
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 0.0,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 0.0%], McNemar p=1.0000)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "P2_clamped_both_k5_notimeout": {
           "budget_target_24h": 5.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 0,
           "pooled_seizures": 14,
           "pooled_sensitivity": 0.0,
@@ -1499,6 +1796,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": false,
@@ -1573,10 +1871,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 14
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 0.0,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 0.0%], McNemar p=1.0000)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "P2_clamped_both_k5_timeout30s": {
           "budget_target_24h": 5.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 0,
           "pooled_seizures": 14,
           "pooled_sensitivity": 0.0,
@@ -1593,6 +1911,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": false,
@@ -1667,10 +1986,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 14
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 0.0,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 0.0%], McNemar p=1.0000)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "P2_clamp100_both_k5_timeout30s": {
           "budget_target_24h": 5.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 1,
           "pooled_seizures": 14,
           "pooled_sensitivity": 7.1,
@@ -1687,6 +2026,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": false,
@@ -1761,10 +2101,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 0.0%], McNemar p=1.0000)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 1,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 13
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 7.54,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              23.08
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 23.1%], McNemar p=1.0000)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "P2_unclamped_both_k5_timeout30s": {
           "budget_target_24h": 5.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 1,
           "pooled_seizures": 14,
           "pooled_sensitivity": 7.1,
@@ -1781,6 +2141,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": false,
@@ -1855,7 +2216,26 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 0.0%], McNemar p=1.0000)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 1,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 13
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 7.54,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              23.08
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 23.1%], McNemar p=1.0000)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         }
       }
     },
@@ -1864,6 +2244,7 @@
       "arms": {
         "FIFO_unclamped_no_freeze": {
           "budget_target_24h": 10.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 1,
           "pooled_seizures": 14,
           "pooled_sensitivity": 7.1,
@@ -1880,6 +2261,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": false,
@@ -1954,10 +2336,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 0.0%], McNemar p=1.0000)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 1,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 13
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 7.54,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              23.08
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 23.1%], McNemar p=1.0000)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "FIFO_clamped_no_freeze": {
           "budget_target_24h": 10.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 0,
           "pooled_seizures": 14,
           "pooled_sensitivity": 0.0,
@@ -1974,6 +2376,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": false,
@@ -2048,10 +2451,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 14
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 0.0,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 0.0%], McNemar p=1.0000)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "FIFO_clamped_outlier_k5": {
           "budget_target_24h": 10.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 0,
           "pooled_seizures": 14,
           "pooled_sensitivity": 0.0,
@@ -2068,6 +2491,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": false,
@@ -2142,10 +2566,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 14
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 0.0,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 0.0%], McNemar p=1.0000)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "FIFO_clamped_contact_freeze": {
           "budget_target_24h": 10.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 0,
           "pooled_seizures": 14,
           "pooled_sensitivity": 0.0,
@@ -2162,6 +2606,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": false,
@@ -2236,10 +2681,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 14
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 0.0,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 0.0%], McNemar p=1.0000)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "FIFO_clamped_both_k5_notimeout": {
           "budget_target_24h": 10.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 0,
           "pooled_seizures": 14,
           "pooled_sensitivity": 0.0,
@@ -2256,6 +2721,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": false,
@@ -2330,10 +2796,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 14
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 0.0,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 0.0%], McNemar p=1.0000)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "FIFO_clamped_both_k5_timeout30s": {
           "budget_target_24h": 10.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 0,
           "pooled_seizures": 14,
           "pooled_sensitivity": 0.0,
@@ -2350,6 +2836,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": false,
@@ -2424,10 +2911,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 14
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 0.0,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 0.0%], McNemar p=1.0000)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "P2_clamped_no_freeze": {
           "budget_target_24h": 10.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 3,
           "pooled_seizures": 14,
           "pooled_sensitivity": 21.4,
@@ -2444,6 +2951,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": false,
@@ -2518,10 +3026,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 36.0%], McNemar p=0.6250)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 3,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 11
+            },
+            "exact_mcnemar_p_value": 0.25,
+            "exact_sign_test_p_value": 0.25,
+            "paired_sensitivity_difference_pct": 17.38,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              36.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 36.0%], McNemar p=0.2500)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "P2_clamped_outlier_k3": {
           "budget_target_24h": 10.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 0,
           "pooled_seizures": 14,
           "pooled_sensitivity": 0.0,
@@ -2538,6 +3066,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": false,
@@ -2612,10 +3141,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 14
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 0.0,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 0.0%], McNemar p=1.0000)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "P2_clamped_outlier_k5": {
           "budget_target_24h": 10.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 0,
           "pooled_seizures": 14,
           "pooled_sensitivity": 0.0,
@@ -2632,6 +3181,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": false,
@@ -2706,10 +3256,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 14
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 0.0,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 0.0%], McNemar p=1.0000)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "P2_clamped_outlier_k8": {
           "budget_target_24h": 10.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 0,
           "pooled_seizures": 14,
           "pooled_sensitivity": 0.0,
@@ -2726,6 +3296,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": false,
@@ -2800,10 +3371,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 14
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 0.0,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 0.0%], McNemar p=1.0000)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "P2_clamped_contact_freeze": {
           "budget_target_24h": 10.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 3,
           "pooled_seizures": 14,
           "pooled_sensitivity": 21.4,
@@ -2820,6 +3411,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": false,
@@ -2894,10 +3486,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 36.0%], McNemar p=0.6250)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 3,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 11
+            },
+            "exact_mcnemar_p_value": 0.25,
+            "exact_sign_test_p_value": 0.25,
+            "paired_sensitivity_difference_pct": 17.38,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              36.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 36.0%], McNemar p=0.2500)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "P2_clamped_both_k5_notimeout": {
           "budget_target_24h": 10.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 0,
           "pooled_seizures": 14,
           "pooled_sensitivity": 0.0,
@@ -2914,6 +3526,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": false,
@@ -2988,10 +3601,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 0.0%], McNemar p=1.0000)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 14
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 0.0,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 0.0%], McNemar p=1.0000)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "P2_clamped_both_k5_timeout30s": {
           "budget_target_24h": 10.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 4,
           "pooled_seizures": 14,
           "pooled_sensitivity": 28.6,
@@ -3008,6 +3641,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": false,
@@ -3082,10 +3716,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 48.0%], McNemar p=0.3750)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 4,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 10
+            },
+            "exact_mcnemar_p_value": 0.125,
+            "exact_sign_test_p_value": 0.125,
+            "paired_sensitivity_difference_pct": 23.18,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              48.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 48.0%], McNemar p=0.1250)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "P2_clamp100_both_k5_timeout30s": {
           "budget_target_24h": 10.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 4,
           "pooled_seizures": 14,
           "pooled_sensitivity": 28.6,
@@ -3102,6 +3756,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": false,
@@ -3176,10 +3831,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 36.0%], McNemar p=0.2500)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 4,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 10
+            },
+            "exact_mcnemar_p_value": 0.125,
+            "exact_sign_test_p_value": 0.125,
+            "paired_sensitivity_difference_pct": 24.92,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              36.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 36.0%], McNemar p=0.1250)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "P2_unclamped_both_k5_timeout30s": {
           "budget_target_24h": 10.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 4,
           "pooled_seizures": 14,
           "pooled_sensitivity": 28.6,
@@ -3196,6 +3871,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": false,
@@ -3270,7 +3946,26 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 36.0%], McNemar p=0.2500)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 4,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 10
+            },
+            "exact_mcnemar_p_value": 0.125,
+            "exact_sign_test_p_value": 0.125,
+            "paired_sensitivity_difference_pct": 24.92,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              36.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 36.0%], McNemar p=0.1250)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         }
       }
     },
@@ -3279,6 +3974,7 @@
       "arms": {
         "FIFO_unclamped_no_freeze": {
           "budget_target_24h": 24.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 1,
           "pooled_seizures": 14,
           "pooled_sensitivity": 7.1,
@@ -3295,6 +3991,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": false,
@@ -3369,10 +4066,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 0.0%], McNemar p=1.0000)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 0,
+              "arm_hit_baseline_miss (b)": 1,
+              "baseline_hit_arm_miss (c)": 5,
+              "both_miss": 8
+            },
+            "exact_mcnemar_p_value": 0.2188,
+            "exact_sign_test_p_value": 0.2188,
+            "paired_sensitivity_difference_pct": -21.43,
+            "paired_sensitivity_diff_95ci": [
+              -60.0,
+              23.08
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-60.0%, 23.1%], McNemar p=0.2188)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "FIFO_clamped_no_freeze": {
           "budget_target_24h": 24.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 5,
           "pooled_seizures": 14,
           "pooled_sensitivity": 35.7,
@@ -3389,6 +4106,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": false,
@@ -3463,10 +4181,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 60.0%], McNemar p=0.2188)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 5,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 9
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 0.0,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 0.0%], McNemar p=1.0000)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "FIFO_clamped_outlier_k5": {
           "budget_target_24h": 24.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 2,
           "pooled_seizures": 14,
           "pooled_sensitivity": 14.3,
@@ -3483,6 +4221,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": true,
@@ -3557,10 +4296,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 24.0%], McNemar p=1.0000)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 1,
+              "arm_hit_baseline_miss (b)": 1,
+              "baseline_hit_arm_miss (c)": 4,
+              "both_miss": 8
+            },
+            "exact_mcnemar_p_value": 0.375,
+            "exact_sign_test_p_value": 0.375,
+            "paired_sensitivity_difference_pct": -17.38,
+            "paired_sensitivity_diff_95ci": [
+              -36.0,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-36.0%, 0.0%], McNemar p=0.3750)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "FIFO_clamped_contact_freeze": {
           "budget_target_24h": 24.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 5,
           "pooled_seizures": 14,
           "pooled_sensitivity": 35.7,
@@ -3577,6 +4336,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": true,
@@ -3651,10 +4411,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 60.0%], McNemar p=0.2188)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 4,
+              "arm_hit_baseline_miss (b)": 1,
+              "baseline_hit_arm_miss (c)": 1,
+              "both_miss": 8
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 0.0,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 0.0%], McNemar p=1.0000)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "FIFO_clamped_both_k5_notimeout": {
           "budget_target_24h": 24.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 2,
           "pooled_seizures": 14,
           "pooled_sensitivity": 14.3,
@@ -3671,6 +4451,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": true,
@@ -3745,10 +4526,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 24.0%], McNemar p=1.0000)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 1,
+              "arm_hit_baseline_miss (b)": 1,
+              "baseline_hit_arm_miss (c)": 4,
+              "both_miss": 8
+            },
+            "exact_mcnemar_p_value": 0.375,
+            "exact_sign_test_p_value": 0.375,
+            "paired_sensitivity_difference_pct": -17.38,
+            "paired_sensitivity_diff_95ci": [
+              -36.0,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-36.0%, 0.0%], McNemar p=0.3750)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "FIFO_clamped_both_k5_timeout30s": {
           "budget_target_24h": 24.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 7,
           "pooled_seizures": 14,
           "pooled_sensitivity": 50.0,
@@ -3765,6 +4566,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": true,
@@ -3839,10 +4641,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 60.0%], McNemar p=0.0312)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 4,
+              "arm_hit_baseline_miss (b)": 3,
+              "baseline_hit_arm_miss (c)": 1,
+              "both_miss": 6
+            },
+            "exact_mcnemar_p_value": 0.625,
+            "exact_sign_test_p_value": 0.625,
+            "paired_sensitivity_difference_pct": 15.08,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              46.15
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 46.2%], McNemar p=0.6250)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "P2_clamped_no_freeze": {
           "budget_target_24h": 24.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 5,
           "pooled_seizures": 14,
           "pooled_sensitivity": 35.7,
@@ -3859,6 +4681,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": false,
@@ -3933,10 +4756,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 60.0%], McNemar p=0.2188)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 4,
+              "arm_hit_baseline_miss (b)": 1,
+              "baseline_hit_arm_miss (c)": 1,
+              "both_miss": 8
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 0.0,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 0.0%], McNemar p=1.0000)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "P2_clamped_outlier_k3": {
           "budget_target_24h": 24.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 5,
           "pooled_seizures": 14,
           "pooled_sensitivity": 35.7,
@@ -3953,6 +4796,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": false,
@@ -4027,10 +4871,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 60.0%], McNemar p=0.2188)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 3,
+              "arm_hit_baseline_miss (b)": 2,
+              "baseline_hit_arm_miss (c)": 2,
+              "both_miss": 7
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 0.0,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 0.0%], McNemar p=1.0000)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "P2_clamped_outlier_k5": {
           "budget_target_24h": 24.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 5,
           "pooled_seizures": 14,
           "pooled_sensitivity": 35.7,
@@ -4047,6 +4911,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": false,
@@ -4121,10 +4986,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 60.0%], McNemar p=0.2188)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 3,
+              "arm_hit_baseline_miss (b)": 2,
+              "baseline_hit_arm_miss (c)": 2,
+              "both_miss": 7
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 0.0,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 0.0%], McNemar p=1.0000)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "P2_clamped_outlier_k8": {
           "budget_target_24h": 24.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 3,
           "pooled_seizures": 14,
           "pooled_sensitivity": 21.4,
@@ -4141,6 +5026,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": false,
@@ -4215,10 +5101,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 36.0%], McNemar p=0.6250)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 3,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 2,
+              "both_miss": 9
+            },
+            "exact_mcnemar_p_value": 0.5,
+            "exact_sign_test_p_value": 0.5,
+            "paired_sensitivity_difference_pct": -11.59,
+            "paired_sensitivity_diff_95ci": [
+              -24.0,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-24.0%, 0.0%], McNemar p=0.5000)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "P2_clamped_contact_freeze": {
           "budget_target_24h": 24.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 5,
           "pooled_seizures": 14,
           "pooled_sensitivity": 35.7,
@@ -4235,6 +5141,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": false,
@@ -4309,10 +5216,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 60.0%], McNemar p=0.2188)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 4,
+              "arm_hit_baseline_miss (b)": 1,
+              "baseline_hit_arm_miss (c)": 1,
+              "both_miss": 8
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 0.0,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 0.0%], McNemar p=1.0000)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "P2_clamped_both_k5_notimeout": {
           "budget_target_24h": 24.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 5,
           "pooled_seizures": 14,
           "pooled_sensitivity": 35.7,
@@ -4329,6 +5256,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": false,
@@ -4403,10 +5331,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 60.0%], McNemar p=0.2188)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 3,
+              "arm_hit_baseline_miss (b)": 2,
+              "baseline_hit_arm_miss (c)": 2,
+              "both_miss": 7
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 0.0,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 0.0%], McNemar p=1.0000)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "P2_clamped_both_k5_timeout30s": {
           "budget_target_24h": 24.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 5,
           "pooled_seizures": 14,
           "pooled_sensitivity": 35.7,
@@ -4423,6 +5371,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": false,
@@ -4497,10 +5446,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [-23.1%, 60.0%], McNemar p=0.2188)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 5,
+              "arm_hit_baseline_miss (b)": 0,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 9
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 0.0,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              0.0
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 0.0%], McNemar p=1.0000)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "P2_clamp100_both_k5_timeout30s": {
           "budget_target_24h": 24.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 6,
           "pooled_seizures": 14,
           "pooled_sensitivity": 42.9,
@@ -4517,6 +5486,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": false,
@@ -4591,10 +5561,30 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 60.0%], McNemar p=0.0625)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 5,
+              "arm_hit_baseline_miss (b)": 1,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 8
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 7.54,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              23.08
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 23.1%], McNemar p=1.0000)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         },
         "P2_unclamped_both_k5_timeout30s": {
           "budget_target_24h": 24.0,
+          "warmup_exclusion_sec": 60.0,
           "pooled_hits": 6,
           "pooled_seizures": 14,
           "pooled_sensitivity": 42.9,
@@ -4611,6 +5601,7 @@
           ],
           "unreachable_folds_count": 0,
           "unreachable_folds": [],
+          "early_warmup_alarms_lt_60s": [],
           "seizure_hit_map": {
             "1": false,
             "2": false,
@@ -4685,7 +5676,26 @@
             ],
             "is_statistically_significant": false,
             "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 60.0%], McNemar p=0.0625)"
-          }
+          },
+          "paired_test_vs_fifo_clamped": {
+            "contingency_2x2": {
+              "both_hit": 5,
+              "arm_hit_baseline_miss (b)": 1,
+              "baseline_hit_arm_miss (c)": 0,
+              "both_miss": 8
+            },
+            "exact_mcnemar_p_value": 1.0,
+            "exact_sign_test_p_value": 1.0,
+            "paired_sensitivity_difference_pct": 7.54,
+            "paired_sensitivity_diff_95ci": [
+              0.0,
+              23.08
+            ],
+            "is_statistically_significant": false,
+            "plain_verdict": "Comparable to baseline (not statistically significant, 95% CI [0.0%, 23.1%], McNemar p=1.0000)"
+          },
+          "is_significantly_superior_to_both_primary_comparators": false,
+          "combined_primary_verdict": "Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines)"
         }
       }
     }
@@ -5015,10 +6025,404 @@
       }
     ]
   },
+  "trace_comparison_fifo_vs_p2": {
+    "recordings": {
+      "sub-002_ses-01_task-szMonitoring_run-01_eeg": {
+        "post_warmup_windows": 11317,
+        "fifo_unclamped_no_freeze_vs_p2_no_freeze": {
+          "purpose": "Confirm 900-sample FIFO and P^2 compute the same underlying median/MAD statistic when both run without freeze/clamping.",
+          "ch0_med_pearson_r": 0.8085,
+          "ch1_med_pearson_r": 0.7805,
+          "ch0_mad_pearson_r": -0.1614,
+          "ch1_mad_pearson_r": -0.0572,
+          "z_max_pearson_r": 0.4857,
+          "ch0_median_abs_pct_diff_med": 32.23,
+          "ch0_median_abs_pct_diff_mad": 138.63
+        },
+        "fifo_unclamped_no_freeze_vs_p2_proposed_frozen": {
+          "ch0_med_pearson_r": 0.6659,
+          "ch1_med_pearson_r": 0.568,
+          "ch0_mad_pearson_r": -0.0519,
+          "ch1_mad_pearson_r": -0.2052,
+          "z_max_pearson_r": 0.4643,
+          "ch0_median_abs_pct_diff_med": 21.86,
+          "ch0_median_abs_pct_diff_mad": 83.32
+        },
+        "post_warmup_z_quantiles": {
+          "fifo_unclamped_no_freeze": {
+            "p50": 0.211,
+            "p95": 6.117,
+            "p99": 24.142,
+            "p99_9": 83.836,
+            "max": 122.722
+          },
+          "p2_no_freeze": {
+            "p50": -0.456,
+            "p95": 3.338,
+            "p99": 9.615,
+            "p99_9": 14.683,
+            "max": 17.055
+          },
+          "p2_proposed_both_k5_timeout30s": {
+            "p50": -0.355,
+            "p95": 6.555,
+            "p99": 19.175,
+            "p99_9": 28.484,
+            "max": 32.64
+          }
+        },
+        "top_5_fifo_unclamped_spikes": [
+          {
+            "t_sec": 10681.0,
+            "dominant_channel": 0,
+            "afe_ll": 20060.81,
+            "fifo_med": 2399.27,
+            "fifo_mad": 143.92,
+            "fifo_z_max": 122.72,
+            "p2_proposed_z_max": 20.22,
+            "during_clinical_seizure": true
+          },
+          {
+            "t_sec": 10699.0,
+            "dominant_channel": 0,
+            "afe_ll": 15233.7,
+            "fifo_med": 2399.27,
+            "fifo_mad": 143.92,
+            "fifo_z_max": 89.18,
+            "p2_proposed_z_max": 15.97,
+            "during_clinical_seizure": true
+          },
+          {
+            "t_sec": 10666.0,
+            "dominant_channel": 0,
+            "afe_ll": 13749.45,
+            "fifo_med": 2397.07,
+            "fifo_mad": 140.11,
+            "fifo_z_max": 81.02,
+            "p2_proposed_z_max": 12.7,
+            "during_clinical_seizure": true
+          },
+          {
+            "t_sec": 10716.0,
+            "dominant_channel": 0,
+            "afe_ll": 11810.99,
+            "fifo_med": 2403.66,
+            "fifo_mad": 147.72,
+            "fifo_z_max": 67.42,
+            "p2_proposed_z_max": 19.98,
+            "during_clinical_seizure": true
+          },
+          {
+            "t_sec": 10738.0,
+            "dominant_channel": 1,
+            "afe_ll": 16766.3,
+            "fifo_med": 3276.19,
+            "fifo_mad": 271.54,
+            "fifo_z_max": 49.68,
+            "p2_proposed_z_max": 14.5,
+            "during_clinical_seizure": true
+          }
+        ]
+      },
+      "sub-011_ses-01_task-szMonitoring_run-02_eeg": {
+        "post_warmup_windows": 20864,
+        "fifo_unclamped_no_freeze_vs_p2_no_freeze": {
+          "purpose": "Confirm 900-sample FIFO and P^2 compute the same underlying median/MAD statistic when both run without freeze/clamping.",
+          "ch0_med_pearson_r": 0.8495,
+          "ch1_med_pearson_r": 0.8499,
+          "ch0_mad_pearson_r": -0.0066,
+          "ch1_mad_pearson_r": 0.0097,
+          "z_max_pearson_r": 0.4294,
+          "ch0_median_abs_pct_diff_med": 240.21,
+          "ch0_median_abs_pct_diff_mad": 3108.87
+        },
+        "fifo_unclamped_no_freeze_vs_p2_proposed_frozen": {
+          "ch0_med_pearson_r": 0.8615,
+          "ch1_med_pearson_r": 0.86,
+          "ch0_mad_pearson_r": 0.0783,
+          "ch1_mad_pearson_r": 0.0435,
+          "z_max_pearson_r": 0.4364,
+          "ch0_median_abs_pct_diff_med": 243.36,
+          "ch0_median_abs_pct_diff_mad": 3000.03
+        },
+        "post_warmup_z_quantiles": {
+          "fifo_unclamped_no_freeze": {
+            "p50": 0.165,
+            "p95": 5.212,
+            "p99": 12.462,
+            "p99_9": 136.11,
+            "max": 294.835
+          },
+          "p2_no_freeze": {
+            "p50": -0.295,
+            "p95": 1.083,
+            "p99": 2.77,
+            "p99_9": 5.633,
+            "max": 7.26
+          },
+          "p2_proposed_both_k5_timeout30s": {
+            "p50": -0.309,
+            "p95": 1.097,
+            "p99": 2.777,
+            "p99_9": 5.771,
+            "max": 7.442
+          }
+        },
+        "top_5_fifo_unclamped_spikes": [
+          {
+            "t_sec": 20909.0,
+            "dominant_channel": 0,
+            "afe_ll": 259261.53,
+            "fifo_med": 15401.47,
+            "fifo_mad": 827.11,
+            "fifo_z_max": 294.84,
+            "p2_proposed_z_max": 7.35,
+            "during_clinical_seizure": false
+          },
+          {
+            "t_sec": 20160.0,
+            "dominant_channel": 0,
+            "afe_ll": 222281.31,
+            "fifo_med": 7017.95,
+            "fifo_mad": 1765.0,
+            "fifo_z_max": 121.96,
+            "p2_proposed_z_max": 6.11,
+            "during_clinical_seizure": false
+          },
+          {
+            "t_sec": 20177.0,
+            "dominant_channel": 1,
+            "afe_ll": 156627.11,
+            "fifo_med": 7197.44,
+            "fifo_mad": 1746.54,
+            "fifo_z_max": 85.56,
+            "p2_proposed_z_max": 3.94,
+            "during_clinical_seizure": false
+          },
+          {
+            "t_sec": 6598.0,
+            "dominant_channel": 0,
+            "afe_ll": 25814.65,
+            "fifo_med": 4939.19,
+            "fifo_mad": 426.86,
+            "fifo_z_max": 48.9,
+            "p2_proposed_z_max": -0.13,
+            "during_clinical_seizure": false
+          },
+          {
+            "t_sec": 20135.0,
+            "dominant_channel": 1,
+            "afe_ll": 54742.12,
+            "fifo_med": 6854.95,
+            "fifo_mad": 1692.77,
+            "fifo_z_max": 28.29,
+            "p2_proposed_z_max": 1.1,
+            "during_clinical_seizure": false
+          }
+        ]
+      }
+    },
+    "pooled_post_warmup_summary": {
+      "total_post_warmup_windows": 200526,
+      "fifo_unclamped_no_freeze": {
+        "p50": 0.298,
+        "p95": 7.048,
+        "p99": 30.168,
+        "p99_9": 115.916,
+        "max": 394.016,
+        "count_gt_100": 306
+      },
+      "p2_no_freeze": {
+        "p50": -0.223,
+        "p95": 3.651,
+        "p99": 8.428,
+        "p99_9": 22.697,
+        "max": 96.271,
+        "count_gt_100": 0
+      },
+      "p2_proposed_both_k5_timeout30s": {
+        "p50": -0.079,
+        "p95": 9.442,
+        "p99": 18.545,
+        "p99_9": 41.938,
+        "max": 228.21,
+        "count_gt_100": 9
+      },
+      "pooled_top_5_fifo_spikes": [
+        {
+          "t_sec": 57822.0,
+          "dominant_channel": 0,
+          "afe_ll": 49040.29,
+          "fifo_med": 2178.39,
+          "fifo_mad": 118.93,
+          "fifo_z_max": 394.02,
+          "p2_proposed_z_max": 46.59,
+          "during_clinical_seizure": false,
+          "rec_id": "sub-004_ses-01_task-szMonitoring_run-01_eeg"
+        },
+        {
+          "t_sec": 64768.0,
+          "dominant_channel": 0,
+          "afe_ll": 44838.83,
+          "fifo_med": 2167.03,
+          "fifo_mad": 120.56,
+          "fifo_z_max": 353.94,
+          "p2_proposed_z_max": 47.31,
+          "during_clinical_seizure": false,
+          "rec_id": "sub-004_ses-01_task-szMonitoring_run-01_eeg"
+        },
+        {
+          "t_sec": 20909.0,
+          "dominant_channel": 0,
+          "afe_ll": 259261.53,
+          "fifo_med": 15401.47,
+          "fifo_mad": 827.11,
+          "fifo_z_max": 294.84,
+          "p2_proposed_z_max": 7.35,
+          "during_clinical_seizure": false,
+          "rec_id": "sub-011_ses-01_task-szMonitoring_run-02_eeg"
+        },
+        {
+          "t_sec": 60339.0,
+          "dominant_channel": 0,
+          "afe_ll": 25255.68,
+          "fifo_med": 2140.66,
+          "fifo_mad": 95.58,
+          "fifo_z_max": 241.84,
+          "p2_proposed_z_max": 22.98,
+          "during_clinical_seizure": false,
+          "rec_id": "sub-004_ses-01_task-szMonitoring_run-01_eeg"
+        },
+        {
+          "t_sec": 66025.0,
+          "dominant_channel": 1,
+          "afe_ll": 32941.39,
+          "fifo_med": 2570.7,
+          "fifo_mad": 125.99,
+          "fifo_z_max": 241.05,
+          "p2_proposed_z_max": 28.9,
+          "during_clinical_seizure": false,
+          "rec_id": "sub-004_ses-01_task-szMonitoring_run-01_eeg"
+        }
+      ]
+    },
+    "mechanism_explanation": "FIFO_unclamped_no_freeze and P2_no_freeze estimate the same running median and 1.4826*MAD location/scale statistic. However, because raw SeizeIT2 BTE EEG exhibits multi-order-of-magnitude movement, chewing, and arousal bursts relative to a quiescent sleep/resting MAD (often 100-500 uV*samp), an UNCLAMPED z = (x - Med)/MAD emits extreme linear spikes into the leaky CUSUM accumulator even when using an outlier-robust 900-sample FIFO median. Consequently, training-fold threshold calibration must raise the evidence threshold into the hundreds/thousands to cap training false alarms under <=24/24h, which is eliminated symmetrically in FIFO_clamped_no_freeze (+/-10 sigma) and P2_clamped variants.",
+    "fifo_unclamped_lopo_selected_threshold_range": {
+      "min": 186.32,
+      "max": 2587.8,
+      "all_12_fold_thresholds": [
+        918.77,
+        2587.8,
+        659.03,
+        842.04,
+        202.89,
+        2587.8,
+        659.03,
+        842.04,
+        325.37,
+        2587.8,
+        659.03,
+        186.32
+      ]
+    }
+  },
+  "statistical_power_analysis": {
+    "n_seizures": 14,
+    "n_patient_clusters": 4,
+    "patient_cluster_exact_permutation_floor_p": 0.125,
+    "cluster_floor_exceeds_0_05": true,
+    "exact_mcnemar_requirements_two_sided_alpha_0_05": {
+      "losses_c_0": {
+        "discordant_losses_c": 0,
+        "min_wins_b_required_alpha_0_05": 6,
+        "net_seizure_gain_b_minus_c": 6,
+        "min_sensitivity_gain_pct": 42.9,
+        "exact_two_sided_p_value": 0.0312,
+        "achievable_with_n14": true
+      },
+      "losses_c_1": {
+        "discordant_losses_c": 1,
+        "min_wins_b_required_alpha_0_05": 8,
+        "net_seizure_gain_b_minus_c": 7,
+        "min_sensitivity_gain_pct": 50.0,
+        "exact_two_sided_p_value": 0.0391,
+        "achievable_with_n14": true
+      },
+      "losses_c_2": {
+        "discordant_losses_c": 2,
+        "min_wins_b_required_alpha_0_05": 10,
+        "net_seizure_gain_b_minus_c": 8,
+        "min_sensitivity_gain_pct": 57.1,
+        "exact_two_sided_p_value": 0.0386,
+        "achievable_with_n14": true
+      },
+      "losses_c_3": {
+        "discordant_losses_c": 3,
+        "min_wins_b_required_alpha_0_05": null,
+        "net_seizure_gain_b_minus_c": null,
+        "min_sensitivity_gain_pct": null,
+        "exact_two_sided_p_value": null,
+        "achievable_with_n14": false
+      }
+    },
+    "discordant_pair_binomial_power_pct": {
+      "discordant_m_6": {
+        "min_wins_for_two_sided_alpha_0_05": 6,
+        "power_pct_by_true_win_prob": {
+          "p_win_60pct": 4.7,
+          "p_win_70pct": 11.8,
+          "p_win_80pct": 26.2,
+          "p_win_85pct": 37.7,
+          "p_win_90pct": 53.1
+        }
+      },
+      "discordant_m_8": {
+        "min_wins_for_two_sided_alpha_0_05": 8,
+        "power_pct_by_true_win_prob": {
+          "p_win_60pct": 1.7,
+          "p_win_70pct": 5.8,
+          "p_win_80pct": 16.8,
+          "p_win_85pct": 27.2,
+          "p_win_90pct": 43.0
+        }
+      },
+      "discordant_m_10": {
+        "min_wins_for_two_sided_alpha_0_05": 9,
+        "power_pct_by_true_win_prob": {
+          "p_win_60pct": 4.6,
+          "p_win_70pct": 14.9,
+          "p_win_80pct": 37.6,
+          "p_win_85pct": 54.4,
+          "p_win_90pct": 73.6
+        }
+      },
+      "discordant_m_12": {
+        "min_wins_for_two_sided_alpha_0_05": 10,
+        "power_pct_by_true_win_prob": {
+          "p_win_60pct": 8.3,
+          "p_win_70pct": 25.3,
+          "p_win_80pct": 55.8,
+          "p_win_85pct": 73.6,
+          "p_win_90pct": 88.9
+        }
+      },
+      "discordant_m_14": {
+        "min_wins_for_two_sided_alpha_0_05": 12,
+        "power_pct_by_true_win_prob": {
+          "p_win_60pct": 4.0,
+          "p_win_70pct": 16.1,
+          "p_win_80pct": 44.8,
+          "p_win_85pct": 64.8,
+          "p_win_90pct": 84.2
+        }
+      }
+    },
+    "summary": "With n=14 seizures across K=4 patients, an exact two-sided McNemar test at alpha=0.05 requires >=6/6 wins (+42.9% sensitivity, p=0.0312) when c=0 losses occur, >=8/9 (+50.0%, p=0.0391) for c=1, and >=10/12 (+57.1%, p=0.0386) for c=2, while any c>=3 makes two-sided p<0.05 mathematically impossible. At the patient cluster level (K=4), the exact two-sided permutation floor is 2/2^4 = 0.1250 > 0.05."
+  },
   "strengthened_artifact_injection_test": {
-    "benchmark_type": "STRENGTHENED_SEMI-SYNTHETIC_ARTIFACT_INJECTION",
-    "description": "Synthetic multi-window electrode pops, rail-proximity drops, and lead-off epochs injected into real clinical recordings across 5 seeds.",
-    "modeling_notice": "Artifact injections follow the authors' semi-synthetic front-end disturbance model. Normalizer arms isolate baseline-update freezing only (no alarm-suppression gate).",
+    "benchmark_type": "STRENGTHENED_7_ARM_SEMI-SYNTHETIC_ARTIFACT_AND_BLANKING_BENCHMARK",
+    "description": "Compares 4 freeze-only normalizer arms against 3 contact/rail-gated alarm blanking arms (ElectrodeContactStateMachine gating active bursts) across 770 synthetic multi-window disturbances (5 seeds).",
+    "modeling_notice": "Artifact injections follow the authors' semi-synthetic front-end disturbance model (software emulation, not bench oscilloscope measurements).",
     "evaluation_threshold_used": 135.99,
     "persistence_window_sec": 6,
     "rail_proximity_thresholds_12bit": {
@@ -5044,10 +6448,11 @@
     "validation_checks": {
       "all_events_outlast_persistence": true,
       "rail_drops_satisfying_rail_proximity_pct": 100.0,
-      "rail_drops_checked": 840
+      "rail_drops_checked": 210
     },
     "arms": {
       "unfrozen": {
+        "contact_rail_alarm_blanking_enabled": false,
         "per_seed_induced_false_alarms": [
           40,
           36,
@@ -5158,9 +6563,41 @@
             "window_engagement_pct": 0.0
           }
         },
+        "clean_counterfactual_drift_and_recovery": {
+          "pop": {
+            "mean_max_delta_med_pct_30s": 10.91,
+            "p95_max_delta_med_pct_30s": 53.49,
+            "mean_max_delta_mad_pct_30s": 21.61,
+            "p95_max_delta_mad_pct_30s": 44.47,
+            "mean_recovery_latency_5pct_sec": 779.23,
+            "p95_recovery_latency_5pct_sec": 900.0,
+            "pct_exceeding_5pct_at_recovery": 90.0
+          },
+          "rail_drop": {
+            "mean_max_delta_med_pct_30s": 11.71,
+            "p95_max_delta_med_pct_30s": 53.25,
+            "mean_max_delta_mad_pct_30s": 21.89,
+            "p95_max_delta_mad_pct_30s": 43.06,
+            "mean_recovery_latency_5pct_sec": 792.82,
+            "p95_recovery_latency_5pct_sec": 900.0,
+            "pct_exceeding_5pct_at_recovery": 90.0
+          },
+          "lead_off": {
+            "mean_max_delta_med_pct_30s": 10.03,
+            "p95_max_delta_med_pct_30s": 53.03,
+            "mean_max_delta_mad_pct_30s": 21.89,
+            "p95_max_delta_mad_pct_30s": 45.15,
+            "mean_recovery_latency_5pct_sec": 813.62,
+            "p95_recovery_latency_5pct_sec": 900.0,
+            "pct_exceeding_5pct_at_recovery": 93.8
+          }
+        },
+        "blanking_active_post_warmup_pct": 0.0,
+        "simulated_post_warmup_seizure_windows_blanked_pct": 0.0,
         "rejection_assessment": "Baseline unfrozen reference (39.2 FAs across 770 events)"
       },
       "freeze_outlier_k5": {
+        "contact_rail_alarm_blanking_enabled": false,
         "per_seed_induced_false_alarms": [
           38,
           35,
@@ -5271,9 +6708,41 @@
             "window_engagement_pct": 87.8
           }
         },
+        "clean_counterfactual_drift_and_recovery": {
+          "pop": {
+            "mean_max_delta_med_pct_30s": 0.49,
+            "p95_max_delta_med_pct_30s": 3.36,
+            "mean_max_delta_mad_pct_30s": 0.77,
+            "p95_max_delta_mad_pct_30s": 2.47,
+            "mean_recovery_latency_5pct_sec": 0.18,
+            "p95_recovery_latency_5pct_sec": 0.0,
+            "pct_exceeding_5pct_at_recovery": 0.9
+          },
+          "rail_drop": {
+            "mean_max_delta_med_pct_30s": 0.54,
+            "p95_max_delta_med_pct_30s": 3.42,
+            "mean_max_delta_mad_pct_30s": 0.78,
+            "p95_max_delta_mad_pct_30s": 2.59,
+            "mean_recovery_latency_5pct_sec": 0.0,
+            "p95_recovery_latency_5pct_sec": 0.0,
+            "pct_exceeding_5pct_at_recovery": 0.0
+          },
+          "lead_off": {
+            "mean_max_delta_med_pct_30s": 0.49,
+            "p95_max_delta_med_pct_30s": 3.2,
+            "mean_max_delta_mad_pct_30s": 0.84,
+            "p95_max_delta_mad_pct_30s": 2.56,
+            "mean_recovery_latency_5pct_sec": 1.3,
+            "p95_recovery_latency_5pct_sec": 0.0,
+            "pct_exceeding_5pct_at_recovery": 1.9
+          }
+        },
+        "blanking_active_post_warmup_pct": 0.0,
+        "simulated_post_warmup_seizure_windows_blanked_pct": 0.0,
         "rejection_assessment": "No detectable reduction vs unfrozen (36.4 vs 39.2, overlapping CIs [34.1, 38.9] vs [36.1, 42.7]); baseline freeze alone does not suppress active-burst alerts without alarm gating"
       },
       "freeze_contact": {
+        "contact_rail_alarm_blanking_enabled": false,
         "per_seed_induced_false_alarms": [
           40,
           40,
@@ -5384,9 +6853,41 @@
             "window_engagement_pct": 100.0
           }
         },
+        "clean_counterfactual_drift_and_recovery": {
+          "pop": {
+            "mean_max_delta_med_pct_30s": 6.13,
+            "p95_max_delta_med_pct_30s": 43.11,
+            "mean_max_delta_mad_pct_30s": 13.18,
+            "p95_max_delta_mad_pct_30s": 37.61,
+            "mean_recovery_latency_5pct_sec": 542.3,
+            "p95_recovery_latency_5pct_sec": 900.0,
+            "pct_exceeding_5pct_at_recovery": 63.4
+          },
+          "rail_drop": {
+            "mean_max_delta_med_pct_30s": 6.82,
+            "p95_max_delta_med_pct_30s": 43.29,
+            "mean_max_delta_mad_pct_30s": 14.21,
+            "p95_max_delta_mad_pct_30s": 37.27,
+            "mean_recovery_latency_5pct_sec": 571.86,
+            "p95_recovery_latency_5pct_sec": 900.0,
+            "pct_exceeding_5pct_at_recovery": 66.2
+          },
+          "lead_off": {
+            "mean_max_delta_med_pct_30s": 6.18,
+            "p95_max_delta_med_pct_30s": 43.56,
+            "mean_max_delta_mad_pct_30s": 13.98,
+            "p95_max_delta_mad_pct_30s": 35.63,
+            "mean_recovery_latency_5pct_sec": 586.52,
+            "p95_recovery_latency_5pct_sec": 900.0,
+            "pct_exceeding_5pct_at_recovery": 68.1
+          }
+        },
+        "blanking_active_post_warmup_pct": 0.0,
+        "simulated_post_warmup_seizure_windows_blanked_pct": 0.0,
         "rejection_assessment": "No detectable reduction vs unfrozen (39.8 vs 39.2, overlapping CIs [36.4, 42.7] vs [36.1, 42.7]); baseline freeze alone does not suppress active-burst alerts without alarm gating"
       },
       "freeze_both": {
+        "contact_rail_alarm_blanking_enabled": false,
         "per_seed_induced_false_alarms": [
           34,
           37,
@@ -5492,18 +6993,802 @@
             "events_engaged": 210,
             "events_total": 210,
             "event_engagement_pct": 100.0,
-            "windows_engaged": 3139,
+            "windows_engaged": 3138,
             "windows_total": 3150,
-            "window_engagement_pct": 99.7
+            "window_engagement_pct": 99.6
           }
         },
+        "clean_counterfactual_drift_and_recovery": {
+          "pop": {
+            "mean_max_delta_med_pct_30s": 2.11,
+            "p95_max_delta_med_pct_30s": 11.11,
+            "mean_max_delta_mad_pct_30s": 16.18,
+            "p95_max_delta_mad_pct_30s": 65.17,
+            "mean_recovery_latency_5pct_sec": 221.83,
+            "p95_recovery_latency_5pct_sec": 900.0,
+            "pct_exceeding_5pct_at_recovery": 26.3
+          },
+          "rail_drop": {
+            "mean_max_delta_med_pct_30s": 2.21,
+            "p95_max_delta_med_pct_30s": 10.97,
+            "mean_max_delta_mad_pct_30s": 14.63,
+            "p95_max_delta_mad_pct_30s": 64.6,
+            "mean_recovery_latency_5pct_sec": 229.33,
+            "p95_recovery_latency_5pct_sec": 900.0,
+            "pct_exceeding_5pct_at_recovery": 26.7
+          },
+          "lead_off": {
+            "mean_max_delta_med_pct_30s": 1.82,
+            "p95_max_delta_med_pct_30s": 9.58,
+            "mean_max_delta_mad_pct_30s": 14.81,
+            "p95_max_delta_mad_pct_30s": 53.86,
+            "mean_recovery_latency_5pct_sec": 179.59,
+            "p95_recovery_latency_5pct_sec": 900.0,
+            "pct_exceeding_5pct_at_recovery": 22.9
+          }
+        },
+        "blanking_active_post_warmup_pct": 0.0,
+        "simulated_post_warmup_seizure_windows_blanked_pct": 0.0,
         "rejection_assessment": "No detectable reduction vs unfrozen (36.0 vs 39.2, overlapping CIs [34.0, 38.8] vs [36.1, 42.7]); baseline freeze alone does not suppress active-burst alerts without alarm gating"
+      },
+      "unfrozen_with_contact_blanking": {
+        "contact_rail_alarm_blanking_enabled": true,
+        "per_seed_induced_false_alarms": [
+          27,
+          21,
+          33,
+          20,
+          20
+        ],
+        "mean_induced_false_alarms": 24.2,
+        "induced_false_alarms_95ci": [
+          20.0,
+          32.4
+        ],
+        "per_event_type_induced_false_alarms": {
+          "pop": {
+            "per_seed": [
+              27,
+              21,
+              33,
+              20,
+              20
+            ],
+            "mean": 24.2,
+            "ci_95": [
+              20.0,
+              32.4
+            ]
+          },
+          "rail_drop": {
+            "per_seed": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "mean": 0.0,
+            "ci_95": [
+              0.0,
+              0.0
+            ]
+          },
+          "lead_off": {
+            "per_seed": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "mean": 0.0,
+            "ci_95": [
+              0.0,
+              0.0
+            ]
+          },
+          "total": {
+            "per_seed": [
+              27,
+              21,
+              33,
+              20,
+              20
+            ],
+            "mean": 24.2,
+            "ci_95": [
+              20.0,
+              32.4
+            ]
+          },
+          "background": {
+            "per_seed": [
+              7,
+              7,
+              7,
+              7,
+              9
+            ],
+            "mean": 7.4,
+            "ci_95": [
+              7.0,
+              8.8
+            ]
+          }
+        },
+        "freeze_engagement_rates": {
+          "pop": {
+            "events_engaged": 0,
+            "events_total": 350,
+            "event_engagement_pct": 0.0,
+            "windows_engaged": 0,
+            "windows_total": 2450,
+            "window_engagement_pct": 0.0
+          },
+          "rail_drop": {
+            "events_engaged": 0,
+            "events_total": 210,
+            "event_engagement_pct": 0.0,
+            "windows_engaged": 0,
+            "windows_total": 1470,
+            "window_engagement_pct": 0.0
+          },
+          "lead_off": {
+            "events_engaged": 0,
+            "events_total": 210,
+            "event_engagement_pct": 0.0,
+            "windows_engaged": 0,
+            "windows_total": 3150,
+            "window_engagement_pct": 0.0
+          }
+        },
+        "clean_counterfactual_drift_and_recovery": {
+          "pop": {
+            "mean_max_delta_med_pct_30s": 10.91,
+            "p95_max_delta_med_pct_30s": 53.49,
+            "mean_max_delta_mad_pct_30s": 21.61,
+            "p95_max_delta_mad_pct_30s": 44.47,
+            "mean_recovery_latency_5pct_sec": 779.23,
+            "p95_recovery_latency_5pct_sec": 900.0,
+            "pct_exceeding_5pct_at_recovery": 90.0
+          },
+          "rail_drop": {
+            "mean_max_delta_med_pct_30s": 11.71,
+            "p95_max_delta_med_pct_30s": 53.25,
+            "mean_max_delta_mad_pct_30s": 21.89,
+            "p95_max_delta_mad_pct_30s": 43.06,
+            "mean_recovery_latency_5pct_sec": 792.82,
+            "p95_recovery_latency_5pct_sec": 900.0,
+            "pct_exceeding_5pct_at_recovery": 90.0
+          },
+          "lead_off": {
+            "mean_max_delta_med_pct_30s": 10.03,
+            "p95_max_delta_med_pct_30s": 53.03,
+            "mean_max_delta_mad_pct_30s": 21.89,
+            "p95_max_delta_mad_pct_30s": 45.15,
+            "mean_recovery_latency_5pct_sec": 813.62,
+            "p95_recovery_latency_5pct_sec": 900.0,
+            "pct_exceeding_5pct_at_recovery": 93.8
+          }
+        },
+        "blanking_active_post_warmup_pct": 0.569,
+        "simulated_post_warmup_seizure_windows_blanked_pct": 0.07,
+        "rejection_assessment": "Statistically separated reduction vs unfrozen (24.2 [20.0, 32.4] vs 39.2 [36.1, 42.7])"
+      },
+      "freeze_contact_with_blanking": {
+        "contact_rail_alarm_blanking_enabled": true,
+        "per_seed_induced_false_alarms": [
+          29,
+          26,
+          33,
+          23,
+          22
+        ],
+        "mean_induced_false_alarms": 26.6,
+        "induced_false_alarms_95ci": [
+          22.1,
+          32.6
+        ],
+        "per_event_type_induced_false_alarms": {
+          "pop": {
+            "per_seed": [
+              29,
+              26,
+              33,
+              23,
+              22
+            ],
+            "mean": 26.6,
+            "ci_95": [
+              22.1,
+              32.6
+            ]
+          },
+          "rail_drop": {
+            "per_seed": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "mean": 0.0,
+            "ci_95": [
+              0.0,
+              0.0
+            ]
+          },
+          "lead_off": {
+            "per_seed": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "mean": 0.0,
+            "ci_95": [
+              0.0,
+              0.0
+            ]
+          },
+          "total": {
+            "per_seed": [
+              29,
+              26,
+              33,
+              23,
+              22
+            ],
+            "mean": 26.6,
+            "ci_95": [
+              22.1,
+              32.6
+            ]
+          },
+          "background": {
+            "per_seed": [
+              8,
+              7,
+              8,
+              7,
+              10
+            ],
+            "mean": 8.0,
+            "ci_95": [
+              7.0,
+              9.8
+            ]
+          }
+        },
+        "freeze_engagement_rates": {
+          "pop": {
+            "events_engaged": 13,
+            "events_total": 350,
+            "event_engagement_pct": 3.7,
+            "windows_engaged": 67,
+            "windows_total": 2450,
+            "window_engagement_pct": 2.7
+          },
+          "rail_drop": {
+            "events_engaged": 210,
+            "events_total": 210,
+            "event_engagement_pct": 100.0,
+            "windows_engaged": 1470,
+            "windows_total": 1470,
+            "window_engagement_pct": 100.0
+          },
+          "lead_off": {
+            "events_engaged": 210,
+            "events_total": 210,
+            "event_engagement_pct": 100.0,
+            "windows_engaged": 3150,
+            "windows_total": 3150,
+            "window_engagement_pct": 100.0
+          }
+        },
+        "clean_counterfactual_drift_and_recovery": {
+          "pop": {
+            "mean_max_delta_med_pct_30s": 6.13,
+            "p95_max_delta_med_pct_30s": 43.11,
+            "mean_max_delta_mad_pct_30s": 13.18,
+            "p95_max_delta_mad_pct_30s": 37.61,
+            "mean_recovery_latency_5pct_sec": 542.3,
+            "p95_recovery_latency_5pct_sec": 900.0,
+            "pct_exceeding_5pct_at_recovery": 63.4
+          },
+          "rail_drop": {
+            "mean_max_delta_med_pct_30s": 6.82,
+            "p95_max_delta_med_pct_30s": 43.29,
+            "mean_max_delta_mad_pct_30s": 14.21,
+            "p95_max_delta_mad_pct_30s": 37.27,
+            "mean_recovery_latency_5pct_sec": 571.86,
+            "p95_recovery_latency_5pct_sec": 900.0,
+            "pct_exceeding_5pct_at_recovery": 66.2
+          },
+          "lead_off": {
+            "mean_max_delta_med_pct_30s": 6.18,
+            "p95_max_delta_med_pct_30s": 43.56,
+            "mean_max_delta_mad_pct_30s": 13.98,
+            "p95_max_delta_mad_pct_30s": 35.63,
+            "mean_recovery_latency_5pct_sec": 586.52,
+            "p95_recovery_latency_5pct_sec": 900.0,
+            "pct_exceeding_5pct_at_recovery": 68.1
+          }
+        },
+        "blanking_active_post_warmup_pct": 0.569,
+        "simulated_post_warmup_seizure_windows_blanked_pct": 0.07,
+        "rejection_assessment": "Statistically separated reduction vs unfrozen (26.6 [22.1, 32.6] vs 39.2 [36.1, 42.7])"
+      },
+      "freeze_both_with_blanking": {
+        "contact_rail_alarm_blanking_enabled": true,
+        "per_seed_induced_false_alarms": [
+          27,
+          31,
+          33,
+          27,
+          26
+        ],
+        "mean_induced_false_alarms": 28.8,
+        "induced_false_alarms_95ci": [
+          26.1,
+          32.8
+        ],
+        "per_event_type_induced_false_alarms": {
+          "pop": {
+            "per_seed": [
+              27,
+              31,
+              33,
+              27,
+              26
+            ],
+            "mean": 28.8,
+            "ci_95": [
+              26.1,
+              32.8
+            ]
+          },
+          "rail_drop": {
+            "per_seed": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "mean": 0.0,
+            "ci_95": [
+              0.0,
+              0.0
+            ]
+          },
+          "lead_off": {
+            "per_seed": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "mean": 0.0,
+            "ci_95": [
+              0.0,
+              0.0
+            ]
+          },
+          "total": {
+            "per_seed": [
+              27,
+              31,
+              33,
+              27,
+              26
+            ],
+            "mean": 28.8,
+            "ci_95": [
+              26.1,
+              32.8
+            ]
+          },
+          "background": {
+            "per_seed": [
+              25,
+              17,
+              17,
+              22,
+              14
+            ],
+            "mean": 19.0,
+            "ci_95": [
+              14.3,
+              24.7
+            ]
+          }
+        },
+        "freeze_engagement_rates": {
+          "pop": {
+            "events_engaged": 312,
+            "events_total": 350,
+            "event_engagement_pct": 89.1,
+            "windows_engaged": 2177,
+            "windows_total": 2450,
+            "window_engagement_pct": 88.9
+          },
+          "rail_drop": {
+            "events_engaged": 210,
+            "events_total": 210,
+            "event_engagement_pct": 100.0,
+            "windows_engaged": 1467,
+            "windows_total": 1470,
+            "window_engagement_pct": 99.8
+          },
+          "lead_off": {
+            "events_engaged": 210,
+            "events_total": 210,
+            "event_engagement_pct": 100.0,
+            "windows_engaged": 3138,
+            "windows_total": 3150,
+            "window_engagement_pct": 99.6
+          }
+        },
+        "clean_counterfactual_drift_and_recovery": {
+          "pop": {
+            "mean_max_delta_med_pct_30s": 2.11,
+            "p95_max_delta_med_pct_30s": 11.11,
+            "mean_max_delta_mad_pct_30s": 16.18,
+            "p95_max_delta_mad_pct_30s": 65.17,
+            "mean_recovery_latency_5pct_sec": 221.83,
+            "p95_recovery_latency_5pct_sec": 900.0,
+            "pct_exceeding_5pct_at_recovery": 26.3
+          },
+          "rail_drop": {
+            "mean_max_delta_med_pct_30s": 2.21,
+            "p95_max_delta_med_pct_30s": 10.97,
+            "mean_max_delta_mad_pct_30s": 14.63,
+            "p95_max_delta_mad_pct_30s": 64.6,
+            "mean_recovery_latency_5pct_sec": 229.33,
+            "p95_recovery_latency_5pct_sec": 900.0,
+            "pct_exceeding_5pct_at_recovery": 26.7
+          },
+          "lead_off": {
+            "mean_max_delta_med_pct_30s": 1.82,
+            "p95_max_delta_med_pct_30s": 9.58,
+            "mean_max_delta_mad_pct_30s": 14.81,
+            "p95_max_delta_mad_pct_30s": 53.86,
+            "mean_recovery_latency_5pct_sec": 179.59,
+            "p95_recovery_latency_5pct_sec": 900.0,
+            "pct_exceeding_5pct_at_recovery": 22.9
+          }
+        },
+        "blanking_active_post_warmup_pct": 0.569,
+        "simulated_post_warmup_seizure_windows_blanked_pct": 0.07,
+        "rejection_assessment": "Statistically separated reduction vs unfrozen (28.8 [26.1, 32.8] vs 39.2 [36.1, 42.7])"
       }
     }
   },
+  "clinical_blanking_overlap_audit": {
+    "audit_type": "REAL_CLINICAL_SEIZURE_WINDOW_BLANKING_COST_AUDIT",
+    "description": "Measures true clinical seizure-window loss when ElectrodeContactStateMachine(warmup=60, settle=2) is driven by contact/rail cues only (AD8232FrontEndModel 12-bit rail saturation <=124/>=3971 + BIDS impd) vs physical accelerometer veto_mask across all 7 clinical SeizeIT2 recordings and 14 seizures.",
+    "cohort_summary": {
+      "total_windows": 200946,
+      "post_warmup_windows": 200526,
+      "contact_rail_blanked_all_windows": 3350,
+      "contact_rail_blanked_post_warmup_windows": 2930,
+      "contact_rail_blanked_post_warmup_pct": 1.4612,
+      "raw_rail_saturated_windows": 2586,
+      "bids_impd_windows": 391,
+      "physical_accel_veto_windows": 3716
+    },
+    "clinical_seizure_window_overlap": {
+      "total_seizure_windows": 1454,
+      "post_warmup_seizure_windows": 1427,
+      "contact_rail_only": {
+        "blanked_all_seizure_windows": 60,
+        "blanked_all_seizure_pct": 4.127,
+        "blanked_post_warmup_seizure_windows": 33,
+        "blanked_post_warmup_seizure_pct": 2.313,
+        "raw_rail_saturated_seizure_windows": 58,
+        "bids_impd_seizure_windows": 0
+      },
+      "physical_accelerometer_veto_mask": {
+        "vetoed_seizure_windows": 158,
+        "vetoed_seizure_pct": 10.867
+      },
+      "combined_contact_rail_plus_accel_post_warmup": {
+        "blanked_post_warmup_seizure_windows": 186,
+        "blanked_post_warmup_seizure_pct": 13.034
+      }
+    },
+    "per_recording_stats": {
+      "sub-001_ses-01_task-szMonitoring_run-02_eeg": {
+        "total_windows": 19813,
+        "post_warmup_windows": 19753,
+        "contact_rail_blanked_all_windows": 79,
+        "contact_rail_blanked_post_warmup_windows": 19,
+        "contact_rail_blanked_post_warmup_pct": 0.096,
+        "raw_rail_saturated_windows": 14,
+        "bids_impd_windows": 0,
+        "physical_accel_veto_windows": 0
+      },
+      "sub-001_ses-01_task-szMonitoring_run-07_eeg": {
+        "total_windows": 29515,
+        "post_warmup_windows": 29455,
+        "contact_rail_blanked_all_windows": 73,
+        "contact_rail_blanked_post_warmup_windows": 13,
+        "contact_rail_blanked_post_warmup_pct": 0.044,
+        "raw_rail_saturated_windows": 8,
+        "bids_impd_windows": 0,
+        "physical_accel_veto_windows": 0
+      },
+      "sub-002_ses-01_task-szMonitoring_run-01_eeg": {
+        "total_windows": 11377,
+        "post_warmup_windows": 11317,
+        "contact_rail_blanked_all_windows": 61,
+        "contact_rail_blanked_post_warmup_windows": 1,
+        "contact_rail_blanked_post_warmup_pct": 0.009,
+        "raw_rail_saturated_windows": 0,
+        "bids_impd_windows": 0,
+        "physical_accel_veto_windows": 2579
+      },
+      "sub-002_ses-01_task-szMonitoring_run-02_eeg": {
+        "total_windows": 23991,
+        "post_warmup_windows": 23931,
+        "contact_rail_blanked_all_windows": 103,
+        "contact_rail_blanked_post_warmup_windows": 43,
+        "contact_rail_blanked_post_warmup_pct": 0.18,
+        "raw_rail_saturated_windows": 30,
+        "bids_impd_windows": 0,
+        "physical_accel_veto_windows": 0
+      },
+      "sub-002_ses-01_task-szMonitoring_run-09_eeg": {
+        "total_windows": 28729,
+        "post_warmup_windows": 28669,
+        "contact_rail_blanked_all_windows": 61,
+        "contact_rail_blanked_post_warmup_windows": 1,
+        "contact_rail_blanked_post_warmup_pct": 0.003,
+        "raw_rail_saturated_windows": 0,
+        "bids_impd_windows": 0,
+        "physical_accel_veto_windows": 0
+      },
+      "sub-004_ses-01_task-szMonitoring_run-01_eeg": {
+        "total_windows": 66597,
+        "post_warmup_windows": 66537,
+        "contact_rail_blanked_all_windows": 115,
+        "contact_rail_blanked_post_warmup_windows": 55,
+        "contact_rail_blanked_post_warmup_pct": 0.083,
+        "raw_rail_saturated_windows": 38,
+        "bids_impd_windows": 0,
+        "physical_accel_veto_windows": 0
+      },
+      "sub-011_ses-01_task-szMonitoring_run-02_eeg": {
+        "total_windows": 20924,
+        "post_warmup_windows": 20864,
+        "contact_rail_blanked_all_windows": 2858,
+        "contact_rail_blanked_post_warmup_windows": 2798,
+        "contact_rail_blanked_post_warmup_pct": 13.411,
+        "raw_rail_saturated_windows": 2496,
+        "bids_impd_windows": 391,
+        "physical_accel_veto_windows": 1137
+      }
+    },
+    "per_seizure_breakdown": [
+      {
+        "sz_global_id": 1,
+        "patient_id": "sub-001",
+        "rec_id": "sub-001_ses-01_task-szMonitoring_run-07_eeg",
+        "start_sec": 16300.0,
+        "end_sec": 16443.0,
+        "total_seizure_windows": 144,
+        "post_warmup_seizure_windows": 144,
+        "contact_rail_blanked_all_windows": 0,
+        "contact_rail_blanked_post_warmup_windows": 0,
+        "rail_saturated_windows": 0,
+        "bids_impd_windows": 0,
+        "accel_veto_windows": 0,
+        "combined_blanked_post_warmup_windows": 0
+      },
+      {
+        "sz_global_id": 2,
+        "patient_id": "sub-002",
+        "rec_id": "sub-002_ses-01_task-szMonitoring_run-01_eeg",
+        "start_sec": 4046.0,
+        "end_sec": 4066.0,
+        "total_seizure_windows": 21,
+        "post_warmup_seizure_windows": 21,
+        "contact_rail_blanked_all_windows": 0,
+        "contact_rail_blanked_post_warmup_windows": 0,
+        "rail_saturated_windows": 0,
+        "bids_impd_windows": 0,
+        "accel_veto_windows": 21,
+        "combined_blanked_post_warmup_windows": 21
+      },
+      {
+        "sz_global_id": 3,
+        "patient_id": "sub-002",
+        "rec_id": "sub-002_ses-01_task-szMonitoring_run-01_eeg",
+        "start_sec": 10629.0,
+        "end_sec": 10810.0,
+        "total_seizure_windows": 182,
+        "post_warmup_seizure_windows": 182,
+        "contact_rail_blanked_all_windows": 0,
+        "contact_rail_blanked_post_warmup_windows": 0,
+        "rail_saturated_windows": 0,
+        "bids_impd_windows": 0,
+        "accel_veto_windows": 132,
+        "combined_blanked_post_warmup_windows": 132
+      },
+      {
+        "sz_global_id": 4,
+        "patient_id": "sub-002",
+        "rec_id": "sub-002_ses-01_task-szMonitoring_run-02_eeg",
+        "start_sec": 5224.0,
+        "end_sec": 5336.0,
+        "total_seizure_windows": 113,
+        "post_warmup_seizure_windows": 113,
+        "contact_rail_blanked_all_windows": 0,
+        "contact_rail_blanked_post_warmup_windows": 0,
+        "rail_saturated_windows": 0,
+        "bids_impd_windows": 0,
+        "accel_veto_windows": 0,
+        "combined_blanked_post_warmup_windows": 0
+      },
+      {
+        "sz_global_id": 5,
+        "patient_id": "sub-002",
+        "rec_id": "sub-002_ses-01_task-szMonitoring_run-02_eeg",
+        "start_sec": 13745.0,
+        "end_sec": 13925.0,
+        "total_seizure_windows": 181,
+        "post_warmup_seizure_windows": 181,
+        "contact_rail_blanked_all_windows": 7,
+        "contact_rail_blanked_post_warmup_windows": 7,
+        "rail_saturated_windows": 5,
+        "bids_impd_windows": 0,
+        "accel_veto_windows": 0,
+        "combined_blanked_post_warmup_windows": 7
+      },
+      {
+        "sz_global_id": 6,
+        "patient_id": "sub-002",
+        "rec_id": "sub-002_ses-01_task-szMonitoring_run-09_eeg",
+        "start_sec": 16790.0,
+        "end_sec": 16849.0,
+        "total_seizure_windows": 60,
+        "post_warmup_seizure_windows": 60,
+        "contact_rail_blanked_all_windows": 0,
+        "contact_rail_blanked_post_warmup_windows": 0,
+        "rail_saturated_windows": 0,
+        "bids_impd_windows": 0,
+        "accel_veto_windows": 0,
+        "combined_blanked_post_warmup_windows": 0
+      },
+      {
+        "sz_global_id": 7,
+        "patient_id": "sub-002",
+        "rec_id": "sub-002_ses-01_task-szMonitoring_run-09_eeg",
+        "start_sec": 22216.0,
+        "end_sec": 22334.0,
+        "total_seizure_windows": 119,
+        "post_warmup_seizure_windows": 119,
+        "contact_rail_blanked_all_windows": 0,
+        "contact_rail_blanked_post_warmup_windows": 0,
+        "rail_saturated_windows": 0,
+        "bids_impd_windows": 0,
+        "accel_veto_windows": 0,
+        "combined_blanked_post_warmup_windows": 0
+      },
+      {
+        "sz_global_id": 8,
+        "patient_id": "sub-002",
+        "rec_id": "sub-002_ses-01_task-szMonitoring_run-09_eeg",
+        "start_sec": 27736.0,
+        "end_sec": 27836.0,
+        "total_seizure_windows": 101,
+        "post_warmup_seizure_windows": 101,
+        "contact_rail_blanked_all_windows": 0,
+        "contact_rail_blanked_post_warmup_windows": 0,
+        "rail_saturated_windows": 0,
+        "bids_impd_windows": 0,
+        "accel_veto_windows": 0,
+        "combined_blanked_post_warmup_windows": 0
+      },
+      {
+        "sz_global_id": 9,
+        "patient_id": "sub-002",
+        "rec_id": "sub-002_ses-01_task-szMonitoring_run-09_eeg",
+        "start_sec": 28456.0,
+        "end_sec": 28617.0,
+        "total_seizure_windows": 162,
+        "post_warmup_seizure_windows": 162,
+        "contact_rail_blanked_all_windows": 0,
+        "contact_rail_blanked_post_warmup_windows": 0,
+        "rail_saturated_windows": 0,
+        "bids_impd_windows": 0,
+        "accel_veto_windows": 0,
+        "combined_blanked_post_warmup_windows": 0
+      },
+      {
+        "sz_global_id": 10,
+        "patient_id": "sub-004",
+        "rec_id": "sub-004_ses-01_task-szMonitoring_run-01_eeg",
+        "start_sec": 1359.0,
+        "end_sec": 1401.0,
+        "total_seizure_windows": 43,
+        "post_warmup_seizure_windows": 43,
+        "contact_rail_blanked_all_windows": 0,
+        "contact_rail_blanked_post_warmup_windows": 0,
+        "rail_saturated_windows": 0,
+        "bids_impd_windows": 0,
+        "accel_veto_windows": 0,
+        "combined_blanked_post_warmup_windows": 0
+      },
+      {
+        "sz_global_id": 11,
+        "patient_id": "sub-004",
+        "rec_id": "sub-004_ses-01_task-szMonitoring_run-01_eeg",
+        "start_sec": 8300.0,
+        "end_sec": 8381.0,
+        "total_seizure_windows": 82,
+        "post_warmup_seizure_windows": 82,
+        "contact_rail_blanked_all_windows": 0,
+        "contact_rail_blanked_post_warmup_windows": 0,
+        "rail_saturated_windows": 0,
+        "bids_impd_windows": 0,
+        "accel_veto_windows": 0,
+        "combined_blanked_post_warmup_windows": 0
+      },
+      {
+        "sz_global_id": 12,
+        "patient_id": "sub-004",
+        "rec_id": "sub-004_ses-01_task-szMonitoring_run-01_eeg",
+        "start_sec": 19956.0,
+        "end_sec": 20062.0,
+        "total_seizure_windows": 107,
+        "post_warmup_seizure_windows": 107,
+        "contact_rail_blanked_all_windows": 0,
+        "contact_rail_blanked_post_warmup_windows": 0,
+        "rail_saturated_windows": 0,
+        "bids_impd_windows": 0,
+        "accel_veto_windows": 0,
+        "combined_blanked_post_warmup_windows": 0
+      },
+      {
+        "sz_global_id": 13,
+        "patient_id": "sub-004",
+        "rec_id": "sub-004_ses-01_task-szMonitoring_run-01_eeg",
+        "start_sec": 26559.0,
+        "end_sec": 26644.0,
+        "total_seizure_windows": 86,
+        "post_warmup_seizure_windows": 86,
+        "contact_rail_blanked_all_windows": 0,
+        "contact_rail_blanked_post_warmup_windows": 0,
+        "rail_saturated_windows": 0,
+        "bids_impd_windows": 0,
+        "accel_veto_windows": 0,
+        "combined_blanked_post_warmup_windows": 0
+      },
+      {
+        "sz_global_id": 14,
+        "patient_id": "sub-011",
+        "rec_id": "sub-011_ses-01_task-szMonitoring_run-02_eeg",
+        "start_sec": 33.0,
+        "end_sec": 85.0,
+        "total_seizure_windows": 53,
+        "post_warmup_seizure_windows": 26,
+        "contact_rail_blanked_all_windows": 53,
+        "contact_rail_blanked_post_warmup_windows": 26,
+        "rail_saturated_windows": 53,
+        "bids_impd_windows": 0,
+        "accel_veto_windows": 5,
+        "combined_blanked_post_warmup_windows": 26
+      }
+    ]
+  },
   "hardware_sram_and_cycle_audit": {
-    "status": "STRUCT-DERIVED_MEMORY_AND_ANALYTICAL_CYCLE_ESTIMATES",
-    "notice": "Normalizer memory footprint is struct-derived from C struct definitions in firmware/aura_ad8232_firmware/aura_ad8232_pipeline.h (sizeof(P2Estimator)=92 B / 0x5c, 4 estimators=368 B; full StreamingNormalizer g_normalizer_state=396 B / 0x18c verified via arm-none-eabi-gcc ELF/map and nm). Cycle numbers represent analytical instruction-set model estimates on Cortex-M4F, not physical silicon bench measurements.",
+    "status": "ARM_ELF_NM_SIZE_VERIFIED_STRUCTS_AND_ANALYTICAL_CYCLE_ESTIMATES",
+    "notice": "Static struct SRAM sizes are derived directly from C definitions in firmware/aura_ad8232_firmware/aura_ad8232_pipeline.h and verified via ARM Cortex-M4F arm-none-eabi-gcc ELF/map/nm/size artifacts in docs/verification/ (sizeof(P2Estimator)=92 B / 0x5c, 4 estimators=368 B; full StreamingNormalizer g_normalizer_state=396 B / 0x18c). Cycle numbers represent analytical instruction-set model estimates on Cortex-M4F, not physical silicon bench measurements.",
     "p2_raw_quantile_estimators_ram_bytes": 368,
     "p2_full_streaming_normalizer_ram_bytes": 396,
     "fifo_buffer_normalizer_ram_bytes": 7200,
@@ -5512,6 +7797,13 @@
     "analytical_estimate_ops_per_step": {
       "p2_update_cycles_dual_ch": 168,
       "fifo_median_cycles_dual_ch": 1820
+    },
+    "verification_artifacts": {
+      "arm_toolchain_version.txt": "arm-none-eabi-gcc.exe (GNU Tools for Arm Embedded Processors 9-2019-q4-major) 9.2.1 20191025 (release) [ARM/arm-9-branch revision 277599]\nCopyright (C) 2019 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.",
+      "build_command.txt": "# Cortex-M4F Firmware Test Harness Compile Check:\narm-none-eabi-gcc -std=c99 -Wall -Wextra -O3 -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -Ifirmware/aura_ad8232_firmware -c tests/test_c_firmware_harness.c -o test_c_firmware_harness.o\n\n# Cortex-M4F ELF & Linker Map Size Verification Build:\narm-none-eabi-gcc -std=c99 -Wall -Wextra -O3 -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard --specs=nosys.specs -Ifirmware/aura_ad8232_firmware -c size_test.c -o size_test.o\narm-none-eabi-gcc -std=c99 -Wall -Wextra -O3 -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard --specs=nosys.specs size_test.o -Wl,-Map=size_test.map -o size_test.elf\narm-none-eabi-nm -S --size-sort size_test.elf\narm-none-eabi-size size_test.elf",
+      "normalizer_nm_output.txt": "# arm-none-eabi-nm -S --size-sort size_test.elf (filtered for AURA state globals + full sorted symbol table)\n00019af0 00000001 B __lock___arc4random_mutex\n00019b00 00000001 B __lock___at_quick_exit_mutex\n00019aec 00000001 B __lock___atexit_recursive_mutex\n00019b04 00000001 B __lock___dd_hash_mutex\n00019af4 00000001 B __lock___env_recursive_mutex\n00019afc 00000001 B __lock___malloc_recursive_mutex\n00019b0c 00000001 B __lock___sfp_recursive_mutex\n00019af8 00000001 B __lock___sinit_recursive_mutex\n00019b08 00000001 B __lock___tz_mutex\n000198a0 00000001 b completed.10274\n00009398 00000002 T __retarget_lock_acquire\n0000939c 00000002 T __retarget_lock_acquire_recursive\n00009390 00000002 T __retarget_lock_close\n00009394 00000002 T __retarget_lock_close_recursive\n00009388 00000002 T __retarget_lock_init\n0000938c 00000002 T __retarget_lock_init_recursive\n000093a8 00000002 T __retarget_lock_release\n000093ac 00000002 T __retarget_lock_release_recursive\n0000943c 00000002 T _exit\n00019898 00000004 D __atexit_recursive_mutex\n000093a0 00000004 T __retarget_lock_try_acquire\n000093a4 00000004 T __retarget_lock_try_acquire_recursive\n0000944c 00000004 R _global_impure_ptr\n0001946c 00000004 D _impure_ptr\n00009350 0000000c T atexit\n0000881c 00000014 t register_fini\n000198a4 00000018 b object.10279\n0000800c 00000020 T exit\n00019940 00000020 B g_leaky_bucket_governor_q16\n0001991c 00000024 B g_evidence_accumulator\n0000935c 0000002c T __libc_fini_array\n00009068 00000048 T __libc_init_array\n000198c0 0000005c B g_p2_estimator\n000093b0 0000008c T __register_exitproc\n000091e4 000000a0 T memset\n00009284 000000cc T __call_exitprocs\n000090b0 00000134 T memcpy\n00008ef4 00000174 t p2_get_estimate.part.0\n00019960 0000018c B g_normalizer_state\n00019470 00000428 d impure_data\n000088e4 00000610 t p2_update\n0000802c 000007f0 T main",
+      "normalizer_size_output.txt": "# arm-none-eabi-size size_test.elf\ntext\t   data\t    bss\t    dec\t    hex\tfilename\n   5212\t   1088\t    624\t   6924\t   1b0c\tsize_test.elf",
+      "normalizer_size_map_excerpt.txt": "# GNU ld .map symbol size excerpt (arm-none-eabi-gcc 9.2.1 20191025, Cortex-M4F -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard):\n# g_normalizer_state:          0x18c = 396 bytes (< 512 bytes)\n# g_p2_estimator:              0x5c  =  92 bytes (4x = 368 bytes)\n# g_evidence_accumulator:      0x24  =  36 bytes\n# g_leaky_bucket_governor_q16: 0x20  =  32 bytes\n\ng_p2_estimator      0x5c              size_test.o\ng_evidence_accumulator\n                    0x24              size_test.o\ng_leaky_bucket_governor_q16\n                    0x20              size_test.o\ng_normalizer_state  0x18c             size_test.o\n                0x000198c0                g_p2_estimator\n                0x0001991c                g_evidence_accumulator\n                0x00019940                g_leaky_bucket_governor_q16\n                0x00019960                g_normalizer_state"
     }
   },
   "all_seizures_reference": [

@@ -1,4 +1,9 @@
 {
+  "execution_metadata": {
+    "harness_git_commit": "b1fc6f7579eecab5115f57b1056e7a65c6513539",
+    "warmup_exclusion_sec": 60.0,
+    "archived_prior_json": "optimization/archive/logesparan_baseline_results_b6283de.json"
+  },
   "logesparan_or_voting": {
     "overall_sensitivity": 28.57142857142857,
     "caught_count": 4,

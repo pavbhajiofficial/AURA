@@ -1,4 +1,9 @@
 {
+  "execution_metadata": {
+    "harness_git_commit": "b1fc6f7579eecab5115f57b1056e7a65c6513539",
+    "warmup_exclusion_sec": 60.0,
+    "archived_prior_json": "optimization/archive/reproducibility_audit_report_b481dcd.json"
+  },
   "status": "AUDIT_PASSED_NUMERICAL_PARITY_VERIFIED",
   "live_numerical_parity_check": {
     "test_recording": "sub-002_ses-01_task-szMonitoring_run-01_eeg.edf",
@@ -8,7 +13,7 @@
     "parity_passed": true
   },
   "dataset": "SeizeIT2 (OpenNeuro ds005873, Creative Commons CC0 1.0 Universal)",
-  "audit_timestamp": "2026-10-26T18:49:43.034568",
+  "audit_timestamp": "2026-11-09T23:10:20.029037",
   "total_recording_hours": 55.824,
   "total_clinical_seizures": 14,
   "total_feature_windows": 400128,
@@ -221,6 +226,11 @@
       "sha256": "d8e074bc5730143f8ecd04179376550b8479cd07560bc28328d894d2a87fecff",
       "size_mb": 99.02
     },
+    "seizeit2_72d_bilateral.npz": {
+      "path": "data_pipeline/features_out\\seizeit2_72d_bilateral.npz",
+      "sha256": "8682bdc93d103cae6219f4e42523f75baf1f84b973b217703afa59c7aa3d6497",
+      "size_mb": 50.26
+    },
     "X_seq.npy": {
       "path": "data_pipeline/features_out\\X_seq.npy",
       "sha256": "bd2aa64fcc6ca1cbd75c6f801df67b5bec1cdaa358774069c17bcaf01fa61915",
@@ -240,6 +250,28 @@
       "path": "data_pipeline/features_out\\norm_stats.npz",
       "sha256": "bb0c86fea015fb14ede88740f1a85a9134e47389c3401c3541614d29342bc6aa",
       "size_mb": 0.0
+    }
+  },
+  "verification_artifacts": {
+    "docs/verification/arm_toolchain_version.txt": {
+      "exists": true,
+      "sha256": "a1bc92de30a4f5c1e04eb8ae8e994219c455bdad010de4334ee07c596f6fa483"
+    },
+    "docs/verification/build_command.txt": {
+      "exists": true,
+      "sha256": "afb7a71053cdbf3103927532b44277d05c22fbdb7ab928b497a1c10dc3ffec12"
+    },
+    "docs/verification/normalizer_nm_output.txt": {
+      "exists": true,
+      "sha256": "8555afc5c0397f49b99a456994a268812a33e39522d67cabeb3101632d436525"
+    },
+    "docs/verification/normalizer_size_output.txt": {
+      "exists": true,
+      "sha256": "6f9f41c288d098a575bb05b98ce628e6cf30a885336cbba796443adc6fa97c90"
+    },
+    "docs/verification/normalizer_size_map_excerpt.txt": {
+      "exists": true,
+      "sha256": "cc5eb44c9b29a0aea75976f8a164926e90fd5855315bb2fc4f38a67a474fea8b"
     }
   },
   "recording_window_breakdown": {

@@ -1,4 +1,9 @@
 {
+  "execution_metadata": {
+    "harness_git_commit": "b1fc6f7579eecab5115f57b1056e7a65c6513539",
+    "warmup_exclusion_sec": 60.0,
+    "archived_prior_json": "optimization/archive/prior_art_comparison_report_b6283de.json"
+  },
   "logesparan_or": {
     "overall_sensitivity": 28.57142857142857,
     "caught_count": 4,
@@ -361,6 +366,12 @@
       50.0
     ],
     "p_value_paired": 0.059,
+    "exact_mcnemar_p_value": 0.625,
+    "exact_sign_test_p_value": 0.625,
+    "discordant_pairs": {
+      "aura_only_b": 3,
+      "logesparan_only_c": 1
+    },
     "overlapping_intervals": true
   }
 }

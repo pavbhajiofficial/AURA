@@ -1,4 +1,10 @@
 {
+  "execution_metadata": {
+    "harness_git_commit": "b1fc6f7579eecab5115f57b1056e7a65c6513539",
+    "warmup_exclusion_sec": 60.0,
+    "mad_floor_log10_ll": 0.0001,
+    "archived_prior_json": "optimization/archive/missed_seizure_diagnosis_b481dcd.json"
+  },
   "summary": {
     "sz_foc_ia_m_tonic": {
       "count": 1,
@@ -30,7 +36,7 @@
     },
     "sz_foc_a_m_hyperkinetic": {
       "count": 1,
-      "hits": 0,
+      "hits": 1,
       "contrasts": [
         4.18
       ]
@@ -73,7 +79,7 @@
       },
       "causal_trace": {
         "detector_peak_ll": 10.0,
-        "detector_peak_p2": 1.24,
+        "detector_peak_p2": 1.62,
         "max_consecutive_sec_above_th": 144,
         "refractory_lockout": false
       },
@@ -107,7 +113,7 @@
       },
       "causal_trace": {
         "detector_peak_ll": 4.61,
-        "detector_peak_p2": 2.011,
+        "detector_peak_p2": 2.372,
         "max_consecutive_sec_above_th": 4,
         "refractory_lockout": false
       },
@@ -141,7 +147,7 @@
       },
       "causal_trace": {
         "detector_peak_ll": 10.0,
-        "detector_peak_p2": 5.452,
+        "detector_peak_p2": 6.087,
         "max_consecutive_sec_above_th": 102,
         "refractory_lockout": true
       },
@@ -175,18 +181,18 @@
       },
       "causal_trace": {
         "detector_peak_ll": 3.881,
-        "detector_peak_p2": 4.652,
+        "detector_peak_p2": 5.592,
         "max_consecutive_sec_above_th": 0,
         "refractory_lockout": false
       },
       "detection_outcomes": {
         "line_length_calibrated": false,
-        "streaming_p2": false,
+        "streaming_p2": true,
         "band_energy": false,
         "aura_fastgrnn": false,
-        "overall_status": "MISS"
+        "overall_status": "HIT"
       },
-      "failure_mechanism": "MISS: Cross-Patient Threshold Transfer (Patient peak=3.88 is prominent, but pooled LOPO threshold=3.96 was driven up by sub-001 daytime artifacts)"
+      "failure_mechanism": "HIT (Streaming P^2): Caught by P^2 dynamic tracking; missed by Static LL (Refractory lockout from preceding false alarm)"
     },
     {
       "seizure_index": 5,
@@ -209,7 +215,7 @@
       },
       "causal_trace": {
         "detector_peak_ll": 10.0,
-        "detector_peak_p2": 6.625,
+        "detector_peak_p2": 7.325,
         "max_consecutive_sec_above_th": 25,
         "refractory_lockout": false
       },
@@ -243,7 +249,7 @@
       },
       "causal_trace": {
         "detector_peak_ll": 10.0,
-        "detector_peak_p2": 6.341,
+        "detector_peak_p2": 6.993,
         "max_consecutive_sec_above_th": 24,
         "refractory_lockout": false
       },
@@ -277,7 +283,7 @@
       },
       "causal_trace": {
         "detector_peak_ll": 10.0,
-        "detector_peak_p2": 7.914,
+        "detector_peak_p2": 8.581,
         "max_consecutive_sec_above_th": 82,
         "refractory_lockout": true
       },
@@ -311,7 +317,7 @@
       },
       "causal_trace": {
         "detector_peak_ll": 7.89,
-        "detector_peak_p2": 4.389,
+        "detector_peak_p2": 4.69,
         "max_consecutive_sec_above_th": 11,
         "refractory_lockout": false
       },
@@ -345,7 +351,7 @@
       },
       "causal_trace": {
         "detector_peak_ll": 4.231,
-        "detector_peak_p2": 2.208,
+        "detector_peak_p2": 2.385,
         "max_consecutive_sec_above_th": 3,
         "refractory_lockout": false
       },
@@ -379,7 +385,7 @@
       },
       "causal_trace": {
         "detector_peak_ll": 4.962,
-        "detector_peak_p2": 0.79,
+        "detector_peak_p2": 1.199,
         "max_consecutive_sec_above_th": 6,
         "refractory_lockout": false
       },
@@ -413,7 +419,7 @@
       },
       "causal_trace": {
         "detector_peak_ll": 5.189,
-        "detector_peak_p2": 3.391,
+        "detector_peak_p2": 2.53,
         "max_consecutive_sec_above_th": 7,
         "refractory_lockout": true
       },
@@ -447,7 +453,7 @@
       },
       "causal_trace": {
         "detector_peak_ll": 3.192,
-        "detector_peak_p2": 2.673,
+        "detector_peak_p2": 2.634,
         "max_consecutive_sec_above_th": 0,
         "refractory_lockout": true
       },
@@ -481,7 +487,7 @@
       },
       "causal_trace": {
         "detector_peak_ll": 0.791,
-        "detector_peak_p2": 0.987,
+        "detector_peak_p2": 0.888,
         "max_consecutive_sec_above_th": 0,
         "refractory_lockout": false
       },
@@ -515,7 +521,7 @@
       },
       "causal_trace": {
         "detector_peak_ll": 1.743,
-        "detector_peak_p2": 1.415,
+        "detector_peak_p2": 0.964,
         "max_consecutive_sec_above_th": 0,
         "refractory_lockout": false
       },
@@ -596,7 +602,7 @@
   "conclusions": [
     "Focal Impaired Awareness Motor Hyperkinetic seizures (sz_foc_ia_m_hyperkinetic) produce robust high-contrast line-length surges (mean contrast 6.52x, peak Z up to 88.9). Calibrated line-length detects 5 of 6 (83.3%) across operating variants.",
     "High-contrast seizures were missed under pooled LOPO not due to lack of electrographic signal, but due to causal refractory lockout from preceding false alarms (e.g., Sz 3, Sz 7, Sz 11) and cross-patient threshold transfer where sub-001 daytime artifacts elevated the pooled threshold.",
-    "Patient-specific Oracle thresholding at <= 48 FA/24h detects 6 of 14 seizures (42.9%), demonstrating a +14.3% sensitivity recovery when thresholds are matched to individual patient noise floors rather than transferred across patients.",
+    "Patient-specific Oracle thresholding at <= 48 FA/24h detects 6 of 14 seizures (42.9%), demonstrating the gap when thresholds are transferred across patients vs matched per patient.",
     "Focal Aware Non-Motor seizures (sz_foc_a_nm and sz_foc_a_nm_behavior) produce subtle local discharges that do not propagate across the 3.5 cm behind-the-ear dipole, requiring complementary non-EEG autonomic surveillance."
   ]
 }

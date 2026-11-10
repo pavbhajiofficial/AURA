@@ -2,62 +2,62 @@
   "10.0": {
     "1.0": {
       "threshold": 5.05,
-      "candidate_alarms": 124,
-      "emitted_alarms": 11,
-      "false_alarms": 10,
-      "achieved_far_24h": 4.32,
-      "hits": 1,
-      "sensitivity_pct": 7.1,
+      "candidate_alarms": 368,
+      "emitted_alarms": 14,
+      "false_alarms": 12,
+      "achieved_far_24h": 5.18,
+      "hits": 2,
+      "sensitivity_pct": 14.3,
       "budget_status": "HELD"
     },
     "2.0": {
       "threshold": 5.05,
-      "candidate_alarms": 121,
-      "emitted_alarms": 15,
-      "false_alarms": 13,
-      "achieved_far_24h": 5.61,
+      "candidate_alarms": 365,
+      "emitted_alarms": 19,
+      "false_alarms": 17,
+      "achieved_far_24h": 7.34,
       "hits": 2,
       "sensitivity_pct": 14.3,
       "budget_status": "HELD"
     },
     "3.0": {
       "threshold": 5.05,
-      "candidate_alarms": 107,
-      "emitted_alarms": 18,
-      "false_alarms": 15,
-      "achieved_far_24h": 6.48,
-      "hits": 3,
-      "sensitivity_pct": 21.4,
+      "candidate_alarms": 347,
+      "emitted_alarms": 24,
+      "false_alarms": 20,
+      "achieved_far_24h": 8.64,
+      "hits": 4,
+      "sensitivity_pct": 28.6,
       "budget_status": "HELD"
     }
   },
   "24.0": {
     "1.0": {
       "threshold": 3.973,
-      "candidate_alarms": 247,
-      "emitted_alarms": 25,
-      "false_alarms": 23,
-      "achieved_far_24h": 9.93,
+      "candidate_alarms": 606,
+      "emitted_alarms": 29,
+      "false_alarms": 27,
+      "achieved_far_24h": 11.66,
       "hits": 2,
       "sensitivity_pct": 14.3,
       "budget_status": "HELD"
     },
     "2.0": {
       "threshold": 3.973,
-      "candidate_alarms": 214,
-      "emitted_alarms": 37,
-      "false_alarms": 34,
-      "achieved_far_24h": 14.68,
+      "candidate_alarms": 573,
+      "emitted_alarms": 40,
+      "false_alarms": 37,
+      "achieved_far_24h": 15.98,
       "hits": 3,
       "sensitivity_pct": 21.4,
       "budget_status": "HELD"
     },
     "3.0": {
       "threshold": 3.973,
-      "candidate_alarms": 197,
-      "emitted_alarms": 44,
-      "false_alarms": 39,
-      "achieved_far_24h": 16.84,
+      "candidate_alarms": 546,
+      "emitted_alarms": 47,
+      "false_alarms": 42,
+      "achieved_far_24h": 18.14,
       "hits": 4,
       "sensitivity_pct": 28.6,
       "budget_status": "HELD"
@@ -66,33 +66,39 @@
   "48.0": {
     "1.0": {
       "threshold": 3.143,
-      "candidate_alarms": 512,
-      "emitted_alarms": 50,
-      "false_alarms": 49,
-      "achieved_far_24h": 21.16,
-      "hits": 1,
-      "sensitivity_pct": 7.1,
+      "candidate_alarms": 980,
+      "emitted_alarms": 59,
+      "false_alarms": 57,
+      "achieved_far_24h": 24.62,
+      "hits": 2,
+      "sensitivity_pct": 14.3,
       "budget_status": "HELD"
     },
     "2.0": {
       "threshold": 3.143,
-      "candidate_alarms": 465,
-      "emitted_alarms": 71,
-      "false_alarms": 67,
-      "achieved_far_24h": 28.93,
-      "hits": 3,
-      "sensitivity_pct": 21.4,
+      "candidate_alarms": 935,
+      "emitted_alarms": 85,
+      "false_alarms": 80,
+      "achieved_far_24h": 34.55,
+      "hits": 4,
+      "sensitivity_pct": 28.6,
       "budget_status": "HELD"
     },
     "3.0": {
       "threshold": 3.143,
-      "candidate_alarms": 444,
-      "emitted_alarms": 80,
-      "false_alarms": 74,
-      "achieved_far_24h": 31.96,
+      "candidate_alarms": 907,
+      "emitted_alarms": 96,
+      "false_alarms": 91,
+      "achieved_far_24h": 39.3,
       "hits": 4,
       "sensitivity_pct": 28.6,
       "budget_status": "HELD"
     }
+  },
+  "_metadata": {
+    "harness_git_commit": "b1fc6f7579eecab5115f57b1056e7a65c6513539",
+    "warmup_exclusion_sec": 60.0,
+    "mad_floor_log10_ll": 0.0001,
+    "archived_prior_json": "optimization/archive/leaky_bucket_governor_results_b481dcd.json"
   }
 }
