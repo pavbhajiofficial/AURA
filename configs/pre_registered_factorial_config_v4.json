@@ -1,0 +1,203 @@
+{
+  "pre_registration_metadata": {
+    "title": "AURA Tier 0 Factorial Pre-Registration Protocol v4 (Task 1 FIFO vs P2 Precondition, SlidingBlockP2 Matched-Horizon Estimator, LOPO Blanking Factorial, and Expanded SeizeIT2 Cohort K=13)",
+    "date_utc": "2026-11-17",
+    "supersedes_config": "configs/pre_registered_factorial_config_v3.json",
+    "evaluation_cohort": "SeizeIT2 BTE Wearable (OpenNeuro ds005873, CC0 1.0 Universal)",
+    "cohort_patients_primary": ["sub-001", "sub-002", "sub-004", "sub-011"],
+    "cohort_patients_expanded": [
+      "sub-001", "sub-002", "sub-004", "sub-011",
+      "sub-013", "sub-036", "sub-037", "sub-041",
+      "sub-051", "sub-053", "sub-058", "sub-067", "sub-108"
+    ],
+    "evaluation_protocol": "Leave-One-Patient-Out (Patient-Clustered Folds)",
+    "warmup_exclusion_sec": 60.0,
+    "warmup_exclusion_rule": "Alarms firing at t < 60.0 s (or prior to estimator initialization) never count as seizure detections and always count as false alarms.",
+    "designated_baseline_arm": "FIFO_unclamped_no_freeze",
+    "designated_primary_comparators": [
+      "FIFO_unclamped_no_freeze",
+      "FIFO_clamped_no_freeze"
+    ],
+    "designated_proposed_arm": "SlidingBlockP2_unclamped_both_k5_timeout30s",
+    "designated_proposed_clamped_arm": "SlidingBlockP2_clamped_both_k5_timeout30s",
+    "target_fixed_fa_budgets_24h": [5.0, 10.0, 24.0],
+    "blanking_conditions": ["blanking_off", "blanking_on"],
+    "pre_ictal_tolerance_sec": 30.0,
+    "governor_burst_capacity": 2.0,
+    "accumulator_params": {
+      "decay": 0.90,
+      "drift": 0.30,
+      "notification_refractory_sec": 60.0
+    }
+  },
+  "task1_trace_precondition": {
+    "metric": "Pearson correlation r >= 0.95 for both running median and running MAD against FIFO900 on real clinical recordings post-warmup (t >= 60.0 s) across all recordings and channels",
+    "precondition_threshold_r": 0.95,
+    "estimators": {
+      "P2_cumulative": {
+        "status": "FAILED",
+        "description": "Infinite-horizon cumulative P^2 quantile estimator. Fails adaptation precondition due to lack of forgetting (MAD r in [-0.23, 0.02]). Classified as DIFFERENT_ESTIMATOR.",
+        "role_classification": "DIFFERENT_ESTIMATOR"
+      },
+      "SlidingBlockP2": {
+        "status": "PASSED",
+        "description": "Fixed-horizon sliding-block P^2 quantile estimator (10 blocks x 90s = 900s horizon). Matches FIFO900 with median r in [0.993, 0.999] and MAD r in [0.977, 0.996]. Classified as FAIR_MEMORY_SAVING_EQUIVALENT.",
+        "role_classification": "FAIR_MEMORY_SAVING_EQUIVALENT",
+        "num_blocks": 10,
+        "block_len": 90,
+        "sram_bytes": 644,
+        "sram_reduction_factor_vs_fifo": 11.18
+      }
+    }
+  },
+  "task2_warmup_decomposition_protocol": {
+    "evaluation_only_effect": "Score frozen archived thresholds with warmup_sec=60.0 rule applied without modifying thresholds.",
+    "recalibration_effect": "Re-select thresholds on training folds under warmup_sec=60.0 rule, then evaluate test patients.",
+    "per_seizure_accounting": "Enumerate and classify every flipped seizure (hit -> miss or miss -> hit) across all runs."
+  },
+  "task3_blanking_factorial_protocol": {
+    "budgets_24h": [5.0, 10.0, 24.0],
+    "blanking_modes": [false, true],
+    "metrics": [
+      "sensitivity",
+      "test_far_24h",
+      "actual_seizures_lost_to_blanking",
+      "synthetic_pop_fa_rate",
+      "synthetic_rail_drop_fa_rate",
+      "synthetic_lead_off_fa_rate",
+      "freeze_incremental_benefit_with_blanking"
+    ]
+  },
+  "task6_expanded_cohort_protocol": {
+    "n_patients": 13,
+    "license": "OpenNeuro ds005873 (CC0 1.0 Universal)",
+    "permutation_floor_p_value": 0.000244140625,
+    "hypothesis_testing": [
+      "Exact McNemar test paired across all seizures",
+      "Patient-clustered bootstrap 95% CI of sensitivity difference (1000 resamples)",
+      "Exact Wilcoxon signed-rank test on patient-level sensitivity differences"
+    ]
+  },
+  "factorial_arms": [
+    {
+      "arm_id": "FIFO_unclamped_no_freeze",
+      "estimator": "FIFO",
+      "clamp": false,
+      "clamp_limit": null,
+      "freeze_mode": "none",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "role": "PRIMARY_COMPARATOR_UNCLAMPED"
+    },
+    {
+      "arm_id": "FIFO_clamped_no_freeze",
+      "estimator": "FIFO",
+      "clamp": true,
+      "clamp_limit": 10.0,
+      "freeze_mode": "none",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "role": "PRIMARY_COMPARATOR_CLAMPED"
+    },
+    {
+      "arm_id": "SlidingBlockP2_unclamped_no_freeze",
+      "estimator": "SlidingBlockP2",
+      "clamp": false,
+      "clamp_limit": null,
+      "freeze_mode": "none",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "role": "MATCHED_EQUIVALENT_UNCLAMPED_NO_FREEZE"
+    },
+    {
+      "arm_id": "SlidingBlockP2_clamped_no_freeze",
+      "estimator": "SlidingBlockP2",
+      "clamp": true,
+      "clamp_limit": 10.0,
+      "freeze_mode": "none",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "role": "MATCHED_EQUIVALENT_CLAMPED_NO_FREEZE"
+    },
+    {
+      "arm_id": "SlidingBlockP2_clamped_outlier_k5",
+      "estimator": "SlidingBlockP2",
+      "clamp": true,
+      "clamp_limit": 10.0,
+      "freeze_mode": "outlier",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "role": "MATCHED_EQUIVALENT_OUTLIER_NO_TIMEOUT"
+    },
+    {
+      "arm_id": "SlidingBlockP2_clamped_contact_freeze",
+      "estimator": "SlidingBlockP2",
+      "clamp": true,
+      "clamp_limit": 10.0,
+      "freeze_mode": "contact",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "role": "MATCHED_EQUIVALENT_CONTACT_ONLY"
+    },
+    {
+      "arm_id": "SlidingBlockP2_clamped_both_k5_notimeout",
+      "estimator": "SlidingBlockP2",
+      "clamp": true,
+      "clamp_limit": 10.0,
+      "freeze_mode": "both",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "role": "MATCHED_EQUIVALENT_BOTH_NO_TIMEOUT"
+    },
+    {
+      "arm_id": "SlidingBlockP2_clamped_both_k5_timeout30s",
+      "estimator": "SlidingBlockP2",
+      "clamp": true,
+      "clamp_limit": 10.0,
+      "freeze_mode": "both",
+      "outlier_k": 5.0,
+      "max_freeze_sec": 30,
+      "role": "MATCHED_EQUIVALENT_CLAMPED_TIMEOUT"
+    },
+    {
+      "arm_id": "SlidingBlockP2_unclamped_both_k5_timeout30s",
+      "estimator": "SlidingBlockP2",
+      "clamp": false,
+      "clamp_limit": null,
+      "freeze_mode": "both",
+      "outlier_k": 5.0,
+      "max_freeze_sec": 30,
+      "role": "PROPOSED_AURA_MATCHED_EQUIVALENT"
+    },
+    {
+      "arm_id": "P2_clamped_no_freeze",
+      "estimator": "P2",
+      "clamp": true,
+      "clamp_limit": 10.0,
+      "freeze_mode": "none",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "role": "DIFFERENT_ESTIMATOR_CUMULATIVE_CLAMPED"
+    },
+    {
+      "arm_id": "P2_clamped_both_k5_timeout30s",
+      "estimator": "P2",
+      "clamp": true,
+      "clamp_limit": 10.0,
+      "freeze_mode": "both",
+      "outlier_k": 5.0,
+      "max_freeze_sec": 30,
+      "role": "DIFFERENT_ESTIMATOR_CUMULATIVE_CLAMPED_TIMEOUT"
+    },
+    {
+      "arm_id": "P2_unclamped_both_k5_timeout30s",
+      "estimator": "P2",
+      "clamp": false,
+      "clamp_limit": null,
+      "freeze_mode": "both",
+      "outlier_k": 5.0,
+      "max_freeze_sec": 30,
+      "role": "DIFFERENT_ESTIMATOR_CUMULATIVE_UNCLAMPED_TIMEOUT"
+    }
+  ]
+}

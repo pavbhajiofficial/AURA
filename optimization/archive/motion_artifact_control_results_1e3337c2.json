@@ -1,0 +1,138 @@
+{
+  "accelerometer_analysis": {
+    "sub-002_run-01": {
+      "seizures": [
+        [
+          3998.0,
+          4021.0
+        ],
+        [
+          5693.0,
+          5772.0
+        ]
+      ],
+      "duration_hours": 3.1611,
+      "acc_only_best_threshold": 0.049,
+      "acc_only_hits": 0,
+      "acc_only_total_sz": 2,
+      "acc_only_fa_24h": 37.961469108854516,
+      "acc_std_during_non_motor_sz1": 0.007216326426714659,
+      "acc_std_during_hyperkinetic_sz2": 0.0007384150521829724,
+      "acc_std_during_baseline": 0.002999801654368639
+    }
+  },
+  "spectral_stats": [
+    {
+      "recording": "sub-001_ses-01_task-szMonitoring_run-07_eeg",
+      "seizure_idx": 1,
+      "duration_sec": 143.0,
+      "low_freq_eeg_ratio_sz_vs_bg": 1.0957074999025167,
+      "high_freq_emg_ratio_sz_vs_bg": 0.9417824176091434,
+      "low_to_high_ratio_during_sz": 1.1357984007932598
+    },
+    {
+      "recording": "sub-002_ses-01_task-szMonitoring_run-01_eeg",
+      "seizure_idx": 1,
+      "duration_sec": 20.0,
+      "low_freq_eeg_ratio_sz_vs_bg": 1.277378649827505,
+      "high_freq_emg_ratio_sz_vs_bg": 1.6081801074541364,
+      "low_to_high_ratio_during_sz": 1.0826597838795349
+    },
+    {
+      "recording": "sub-002_ses-01_task-szMonitoring_run-01_eeg",
+      "seizure_idx": 2,
+      "duration_sec": 181.0,
+      "low_freq_eeg_ratio_sz_vs_bg": 1.4601734969965943,
+      "high_freq_emg_ratio_sz_vs_bg": 2.099379477268683,
+      "low_to_high_ratio_during_sz": 0.9460949054821483
+    },
+    {
+      "recording": "sub-002_ses-01_task-szMonitoring_run-02_eeg",
+      "seizure_idx": 1,
+      "duration_sec": 112.0,
+      "low_freq_eeg_ratio_sz_vs_bg": 1.2816210179969356,
+      "high_freq_emg_ratio_sz_vs_bg": 1.5849588316684289,
+      "low_to_high_ratio_during_sz": 1.067019843688329
+    },
+    {
+      "recording": "sub-002_ses-01_task-szMonitoring_run-02_eeg",
+      "seizure_idx": 2,
+      "duration_sec": 180.0,
+      "low_freq_eeg_ratio_sz_vs_bg": 1.923334417332865,
+      "high_freq_emg_ratio_sz_vs_bg": 2.864578881635992,
+      "low_to_high_ratio_during_sz": 0.8858101786889475
+    },
+    {
+      "recording": "sub-002_ses-01_task-szMonitoring_run-09_eeg",
+      "seizure_idx": 1,
+      "duration_sec": 59.0,
+      "low_freq_eeg_ratio_sz_vs_bg": 1.1571055000072523,
+      "high_freq_emg_ratio_sz_vs_bg": 1.6191215630006284,
+      "low_to_high_ratio_during_sz": 1.0833323825170862
+    },
+    {
+      "recording": "sub-002_ses-01_task-szMonitoring_run-09_eeg",
+      "seizure_idx": 2,
+      "duration_sec": 118.0,
+      "low_freq_eeg_ratio_sz_vs_bg": 1.5378848740309858,
+      "high_freq_emg_ratio_sz_vs_bg": 3.1666404331765468,
+      "low_to_high_ratio_during_sz": 0.7403133001757748
+    },
+    {
+      "recording": "sub-002_ses-01_task-szMonitoring_run-09_eeg",
+      "seizure_idx": 3,
+      "duration_sec": 100.0,
+      "low_freq_eeg_ratio_sz_vs_bg": 1.631839531502759,
+      "high_freq_emg_ratio_sz_vs_bg": 3.0327454982696667,
+      "low_to_high_ratio_during_sz": 0.818157615985606
+    },
+    {
+      "recording": "sub-002_ses-01_task-szMonitoring_run-09_eeg",
+      "seizure_idx": 4,
+      "duration_sec": 161.0,
+      "low_freq_eeg_ratio_sz_vs_bg": 1.736352203380484,
+      "high_freq_emg_ratio_sz_vs_bg": 3.1947665598958523,
+      "low_to_high_ratio_during_sz": 0.8291107170640499
+    },
+    {
+      "recording": "sub-004_ses-01_task-szMonitoring_run-01_eeg",
+      "seizure_idx": 1,
+      "duration_sec": 42.0,
+      "low_freq_eeg_ratio_sz_vs_bg": 0.9994807481466897,
+      "high_freq_emg_ratio_sz_vs_bg": 0.8048907395513892,
+      "low_to_high_ratio_during_sz": 1.350779850018906
+    },
+    {
+      "recording": "sub-004_ses-01_task-szMonitoring_run-01_eeg",
+      "seizure_idx": 2,
+      "duration_sec": 81.0,
+      "low_freq_eeg_ratio_sz_vs_bg": 2.812781236051032,
+      "high_freq_emg_ratio_sz_vs_bg": 2.287945273206497,
+      "low_to_high_ratio_during_sz": 1.334586326776298
+    },
+    {
+      "recording": "sub-004_ses-01_task-szMonitoring_run-01_eeg",
+      "seizure_idx": 3,
+      "duration_sec": 106.0,
+      "low_freq_eeg_ratio_sz_vs_bg": 1.2063277058550748,
+      "high_freq_emg_ratio_sz_vs_bg": 1.2277709482081234,
+      "low_to_high_ratio_during_sz": 1.0693828653467345
+    },
+    {
+      "recording": "sub-004_ses-01_task-szMonitoring_run-01_eeg",
+      "seizure_idx": 4,
+      "duration_sec": 85.0,
+      "low_freq_eeg_ratio_sz_vs_bg": 1.3461460251146637,
+      "high_freq_emg_ratio_sz_vs_bg": 1.4590288206932218,
+      "low_to_high_ratio_during_sz": 1.0047301997261189
+    },
+    {
+      "recording": "sub-011_ses-01_task-szMonitoring_run-02_eeg",
+      "seizure_idx": 1,
+      "duration_sec": 52.0,
+      "low_freq_eeg_ratio_sz_vs_bg": 7.760796127432337,
+      "high_freq_emg_ratio_sz_vs_bg": 4.872383001330642,
+      "low_to_high_ratio_during_sz": 2.7112635033734636
+    }
+  ]
+}

@@ -1,8 +1,27 @@
 {
+  "provenance": {
+    "timestamp_utc": "2026-11-16T20:26:57Z",
+    "harness_script": "C:/Users/kurap/OneDrive/Desktop/Semester 3/Embedded Systems Architecture/AURA/AURA/scripts/audit_reproducibility.py",
+    "harness_script_sha256": "82d6ddb0e305a813f338543345e84843bb567050905b6b90e2d8d5bcaeab7168",
+    "pre_registration_config": "configs/pre_registered_factorial_config_v4.json",
+    "pre_registration_config_sha256": "3e0349723535ebbc164fe7dd9eb4e6e501de530fa34ff18ed41058f14bc749c1",
+    "artifact_sha256": {
+      "optimization/provenance.py": "02ac661ed16b63d2bb566092b74f38c791eca9c93bd6b373482483677331c84a",
+      "optimization/eval_utils.py": "66654e9c910bac7e4dafef5cb248ba076e23716d9973cd47f16c6d3297f4f38d",
+      "optimization/evidence_accumulator.py": "18af7860901c7007a9e4fb042e759031ae0dd8c5bbc372dd21d998af08de8023",
+      "optimization/streaming_calibration.py": "9141ca954499ea1fac42e9bb27db44a36d9e0e0639123f1063b043c55a9148f8",
+      "firmware/aura_ad8232_firmware/aura_ad8232_pipeline.h": "398bf457b72dab9c3af31e2b1715de2678d106b6dafa4ae826e16f25a8781a42"
+    }
+  },
   "execution_metadata": {
-    "harness_git_commit": "b1fc6f7579eecab5115f57b1056e7a65c6513539",
+    "harness_script": "scripts/audit_reproducibility.py",
+    "harness_script_sha256": "82d6ddb0e305a813f338543345e84843bb567050905b6b90e2d8d5bcaeab7168",
+    "pre_registration_config_sha256": "3e0349723535ebbc164fe7dd9eb4e6e501de530fa34ff18ed41058f14bc749c1",
     "warmup_exclusion_sec": 60.0,
-    "archived_prior_json": "optimization/archive/reproducibility_audit_report_b481dcd.json"
+    "archived_prior_results": {
+      "archived_path": "optimization/archive/reproducibility_audit_report_c2ee6b4a.json",
+      "archived_sha256": "c2ee6b4a88afa3baf8a564cb6cd5ecf75441756682665a057038476fc66fd2a0"
+    }
   },
   "status": "AUDIT_PASSED_NUMERICAL_PARITY_VERIFIED",
   "live_numerical_parity_check": {
@@ -13,7 +32,7 @@
     "parity_passed": true
   },
   "dataset": "SeizeIT2 (OpenNeuro ds005873, Creative Commons CC0 1.0 Universal)",
-  "audit_timestamp": "2026-11-09T23:10:20.029037",
+  "audit_timestamp": "2026-11-17T01:56:57.364207",
   "total_recording_hours": 55.824,
   "total_clinical_seizures": 14,
   "total_feature_windows": 400128,
@@ -259,19 +278,23 @@
     },
     "docs/verification/build_command.txt": {
       "exists": true,
-      "sha256": "afb7a71053cdbf3103927532b44277d05c22fbdb7ab928b497a1c10dc3ffec12"
+      "sha256": "dc4b58ddb9dc91c002bf4e5df2eea542c8f5cf621774be217e43744cd22b9497"
     },
     "docs/verification/normalizer_nm_output.txt": {
       "exists": true,
-      "sha256": "8555afc5c0397f49b99a456994a268812a33e39522d67cabeb3101632d436525"
+      "sha256": "2105c58349fedac88db35887b7a9a20f014ac08774103fafb37e5f7ba4a93982"
     },
     "docs/verification/normalizer_size_output.txt": {
       "exists": true,
-      "sha256": "6f9f41c288d098a575bb05b98ce628e6cf30a885336cbba796443adc6fa97c90"
+      "sha256": "3aef3eac8647ca9020cff9e2bc5f0f8d129fe699ba142bc56445b90febe4bb5e"
     },
     "docs/verification/normalizer_size_map_excerpt.txt": {
       "exists": true,
       "sha256": "cc5eb44c9b29a0aea75976f8a164926e90fd5855315bb2fc4f38a67a474fea8b"
+    },
+    "docs/verification/arduino_sketch_sizes.txt": {
+      "exists": true,
+      "sha256": "d8f028febf33d24507d1ac2cb7666a9796c602a84da921037def62661f917be5"
     }
   },
   "recording_window_breakdown": {

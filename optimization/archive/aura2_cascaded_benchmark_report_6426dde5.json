@@ -1,0 +1,126 @@
+{
+  "execution_metadata": {
+    "harness_git_commit": "b1fc6f7579eecab5115f57b1056e7a65c6513539",
+    "warmup_exclusion_sec": 60.0,
+    "archived_prior_json": "optimization/archive/aura2_cascaded_benchmark_report_b6283de.json"
+  },
+  "benchmark_name": "AURA-2 Cascaded LOPO Benchmark",
+  "sensitive_tier1_threshold": 53.85,
+  "pre_registered_acceptance_criteria": {
+    "min_fa_reduction_pct": 40.0,
+    "min_seizure_retention_pct": 100.0,
+    "max_duty_fraction_pct": 5.0
+  },
+  "tier1_alone": {
+    "seizures_caught": 9,
+    "total_seizures": 14,
+    "sensitivity_pct": 64.3,
+    "false_alarms": 257,
+    "fa_per_24h": 110.49,
+    "folds": {
+      "sub-001": {
+        "hits": 1,
+        "sz": 1,
+        "fa": 187,
+        "fa_24h": 327.49827705031015
+      },
+      "sub-002": {
+        "hits": 7,
+        "sz": 8,
+        "fa": 23,
+        "fa_24h": 30.998658471905905
+      },
+      "sub-004": {
+        "hits": 1,
+        "sz": 4,
+        "fa": 46,
+        "fa_24h": 59.67567567567568
+      },
+      "sub-011": {
+        "hits": 0,
+        "sz": 1,
+        "fa": 1,
+        "fa_24h": 4.128637645147417
+      }
+    }
+  },
+  "aura2_fastgrnn": {
+    "seizures_caught": 2,
+    "total_seizures": 14,
+    "sensitivity_pct": 14.3,
+    "seizure_retention_pct": 22.2,
+    "false_alarms": 46,
+    "fa_per_24h": 19.78,
+    "fa_reduction_pct": 82.1,
+    "avg_executed_steps": 4.43,
+    "early_exit_mac_savings_pct": 44.6,
+    "active_duty_fraction_pct": 0.1344,
+    "folds": {
+      "sub-001": {
+        "hits": 1,
+        "sz": 1,
+        "fa": 29,
+        "fa_24h": 50.788502858069485
+      },
+      "sub-002": {
+        "hits": 1,
+        "sz": 8,
+        "fa": 5,
+        "fa_24h": 6.738838798240414
+      },
+      "sub-004": {
+        "hits": 0,
+        "sz": 4,
+        "fa": 12,
+        "fa_24h": 15.567567567567568
+      },
+      "sub-011": {
+        "hits": 0,
+        "sz": 1,
+        "fa": 0,
+        "fa_24h": 0.0
+      }
+    }
+  },
+  "aura2_gru": {
+    "seizures_caught": 0,
+    "total_seizures": 14,
+    "sensitivity_pct": 0.0,
+    "seizure_retention_pct": 0.0,
+    "false_alarms": 20,
+    "fa_per_24h": 8.6,
+    "fa_reduction_pct": 92.2,
+    "folds": {
+      "sub-001": {
+        "hits": 0,
+        "sz": 1,
+        "fa": 10,
+        "fa_24h": 17.513276847610165
+      },
+      "sub-002": {
+        "hits": 0,
+        "sz": 8,
+        "fa": 2,
+        "fa_24h": 2.6955355192961656
+      },
+      "sub-004": {
+        "hits": 0,
+        "sz": 4,
+        "fa": 8,
+        "fa_24h": 10.378378378378379
+      },
+      "sub-011": {
+        "hits": 0,
+        "sz": 1,
+        "fa": 0,
+        "fa_24h": 0.0
+      }
+    }
+  },
+  "decision_rule_verdict": {
+    "passed_fa_reduction": true,
+    "passed_retention": false,
+    "passed_duty_fraction": true,
+    "overall_verdict": "RETIRED"
+  }
+}

@@ -1,0 +1,136 @@
+{
+  "bench_tests": {
+    "is_physical_measurement": false,
+    "test_type": "Software Model Emulation Test (Simulated AD8232 Front-End Chain)",
+    "shorted_noise_rms_uv": 1.83,
+    "shorted_noise_pp_uv": 14.65,
+    "dc_bias_counts": 2047.5,
+    "gain_accuracy_pct": 100.1,
+    "dc_offset_rejection": {
+      "input_offset_mv": 300.0,
+      "settled_midscale_counts": 2048.0,
+      "rail_saturations": 0
+    },
+    "filter_attenuation_db": {
+      "0.2_hz_hpf_rejection": -16.0,
+      "10.0_hz_passband": -0.01,
+      "50.0_hz_analog_attenuation": -6.0,
+      "60.0_hz_analog_attenuation": -9.7,
+      "50.0_hz_digital_notch_attenuation": -57.2,
+      "50.0_hz_total_system_attenuation": -63.2
+    }
+  },
+  "clean_baseline": {
+    "10.0": {
+      "achieved_far": 38.44,
+      "hits": 4,
+      "sens_pct": 28.6
+    },
+    "24.0": {
+      "achieved_far": 38.44,
+      "hits": 4,
+      "sens_pct": 28.6
+    },
+    "48.0": {
+      "achieved_far": 38.44,
+      "hits": 4,
+      "sens_pct": 28.6
+    },
+    "72.0": {
+      "achieved_far": 38.44,
+      "hits": 4,
+      "sens_pct": 28.6
+    }
+  },
+  "genuine_ad8232_emulated": {
+    "10.0": {
+      "achieved_far": 50.63,
+      "hits": 4,
+      "sens_pct": 28.6
+    },
+    "24.0": {
+      "achieved_far": 50.63,
+      "hits": 4,
+      "sens_pct": 28.6
+    },
+    "48.0": {
+      "achieved_far": 50.63,
+      "hits": 4,
+      "sens_pct": 28.6
+    },
+    "72.0": {
+      "achieved_far": 50.63,
+      "hits": 4,
+      "sens_pct": 28.6
+    }
+  },
+  "parameter_sensitivity_grid": {
+    "noise_levels_uv_rms": {
+      "2.2_uv (ideal_ad8233)": {
+        "achieved_far_at_48": 46.8,
+        "hits": 4,
+        "sensitivity_pct": 28.6,
+        "fa_shift_vs_clean": "+8.36/24h"
+      },
+      "2.8_uv (typical_ad8232)": {
+        "achieved_far_at_48": 50.63,
+        "hits": 4,
+        "sensitivity_pct": 28.6,
+        "fa_shift_vs_clean": "+12.19/24h"
+      },
+      "3.7_uv (degraded_contact)": {
+        "achieved_far_at_48": 58.15,
+        "hits": 4,
+        "sensitivity_pct": 28.6,
+        "fa_shift_vs_clean": "+19.71/24h"
+      }
+    },
+    "gain_error_pct": {
+      "-5.0% (1045 V/V)": {
+        "achieved_far_at_48": 50.63,
+        "hits": 4,
+        "sensitivity_pct": 28.6,
+        "impact": "Zero sensitivity shift (line-length ratio cancels scale)"
+      },
+      "0.0% (1100 V/V)": {
+        "achieved_far_at_48": 50.63,
+        "hits": 4,
+        "sensitivity_pct": 28.6,
+        "impact": "Nominal reference"
+      },
+      "+5.0% (1155 V/V)": {
+        "achieved_far_at_48": 50.63,
+        "hits": 4,
+        "sensitivity_pct": 28.6,
+        "impact": "Zero sensitivity shift (line-length ratio cancels scale)"
+      }
+    },
+    "adc_resolutions": {
+      "10_bit": {
+        "achieved_far_at_48": 51.84,
+        "hits": 4,
+        "sensitivity_pct": 28.6,
+        "quant_noise_uv": 0.23
+      },
+      "12_bit": {
+        "achieved_far_at_48": 50.63,
+        "hits": 4,
+        "sensitivity_pct": 28.6,
+        "quant_noise_uv": 0.058
+      },
+      "14_bit": {
+        "achieved_far_at_48": 50.41,
+        "hits": 4,
+        "sensitivity_pct": 28.6,
+        "quant_noise_uv": 0.015
+      }
+    }
+  },
+  "honest_evaluation_finding": {
+    "clean_far_24h": 38.44,
+    "emulated_far_24h": 50.63,
+    "false_alarm_penalty_pct": 31.7,
+    "sensitivity_retention": "4 of 14 seizures (28.6%) detected across both clean and emulated conditions",
+    "conclusion": "Line-length feature extraction retains 4/14 hits (28.6%) across all noise levels (2.2-3.7 uV_RMS), gain errors (+-5%), and ADC resolutions (10-14 bits). However, front-end analog filtering (0.5-40 Hz) and 2.8 uV noise incur a +31.7% false-alarm penalty (50.63 vs 38.44 FA/24h) compared to unaltered clean EEG. Claims of 'parity' must honestly disclose this elevated false-alarm burden."
+  }
+}

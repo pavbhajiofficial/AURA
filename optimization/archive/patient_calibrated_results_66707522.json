@@ -1,0 +1,1029 @@
+{
+  "execution_metadata": {
+    "harness_git_commit": "b1fc6f7579eecab5115f57b1056e7a65c6513539",
+    "warmup_exclusion_sec": 60.0,
+    "mad_floor_log10_ll": 0.0001,
+    "archived_prior_json": "optimization/archive/patient_calibrated_results_b481dcd.json"
+  },
+  "benchmark_name": "patient_calibrated_froc_matched_benchmark",
+  "dataset_summary": {
+    "num_patients": 4,
+    "patient_ids": [
+      "sub-001",
+      "sub-002",
+      "sub-004",
+      "sub-011"
+    ],
+    "total_hours": 55.57,
+    "total_clinical_seizures": 14,
+    "cumulative_hit_window_hours": 0.5167
+  },
+  "matched_far_benchmark": {
+    "Line-Length Baseline": {
+      "10.0": {
+        "target_far_24h": 10.0,
+        "achieved_far_24h": 32.39,
+        "discrete_hits": 4,
+        "total_seizures": 14,
+        "discrete_sensitivity_pct": 28.6,
+        "interpolated_sensitivity_pct": 8.8,
+        "clustered_95ci": [
+          0.0,
+          54.5
+        ],
+        "unadj_poisson_p": 0.0057,
+        "unadj_shift_p": 0.0045,
+        "expected_null_hits": 0.67,
+        "threshold": 4.853,
+        "holm_poisson_p": 0.1419,
+        "holm_shift_p": 0.099
+      },
+      "24.0": {
+        "target_far_24h": 24.0,
+        "achieved_far_24h": 32.39,
+        "discrete_hits": 4,
+        "total_seizures": 14,
+        "discrete_sensitivity_pct": 28.6,
+        "interpolated_sensitivity_pct": 21.2,
+        "clustered_95ci": [
+          0.0,
+          54.5
+        ],
+        "unadj_poisson_p": 0.0057,
+        "unadj_shift_p": 0.0045,
+        "expected_null_hits": 0.67,
+        "threshold": 4.853,
+        "holm_poisson_p": 0.1419,
+        "holm_shift_p": 0.099
+      },
+      "48.0": {
+        "target_far_24h": 48.0,
+        "achieved_far_24h": 47.94,
+        "discrete_hits": 3,
+        "total_seizures": 14,
+        "discrete_sensitivity_pct": 21.4,
+        "interpolated_sensitivity_pct": 35.7,
+        "clustered_95ci": [
+          0.0,
+          50.0
+        ],
+        "unadj_poisson_p": 0.0863,
+        "unadj_shift_p": 0.0655,
+        "expected_null_hits": 0.95,
+        "threshold": 3.9578,
+        "holm_poisson_p": 1.0,
+        "holm_shift_p": 0.9825
+      },
+      "72.0": {
+        "target_far_24h": 72.0,
+        "achieved_far_24h": 67.37,
+        "discrete_hits": 4,
+        "total_seizures": 14,
+        "discrete_sensitivity_pct": 28.6,
+        "interpolated_sensitivity_pct": 35.7,
+        "clustered_95ci": [
+          0.0,
+          36.0
+        ],
+        "unadj_poisson_p": 0.0596,
+        "unadj_shift_p": 0.0485,
+        "expected_null_hits": 1.46,
+        "threshold": 3.2865,
+        "holm_poisson_p": 1.0,
+        "holm_shift_p": 0.8245
+      }
+    },
+    "Streaming P2 Line-Length": {
+      "10.0": {
+        "target_far_24h": 10.0,
+        "achieved_far_24h": 9.93,
+        "discrete_hits": 0,
+        "total_seizures": 14,
+        "discrete_sensitivity_pct": 0.0,
+        "interpolated_sensitivity_pct": 0.0,
+        "clustered_95ci": [
+          0.0,
+          0.0
+        ],
+        "unadj_poisson_p": 1.0,
+        "unadj_shift_p": 1.0,
+        "expected_null_hits": 0.0,
+        "threshold": 7.5671,
+        "holm_poisson_p": 1.0,
+        "holm_shift_p": 1.0
+      },
+      "24.0": {
+        "target_far_24h": 24.0,
+        "achieved_far_24h": 23.32,
+        "discrete_hits": 4,
+        "total_seizures": 14,
+        "discrete_sensitivity_pct": 28.6,
+        "interpolated_sensitivity_pct": 28.6,
+        "clustered_95ci": [
+          0.0,
+          48.0
+        ],
+        "unadj_poisson_p": 0.0018,
+        "unadj_shift_p": 0.002,
+        "expected_null_hits": 0.48,
+        "threshold": 4.5975,
+        "holm_poisson_p": 0.0462,
+        "holm_shift_p": 0.052
+      },
+      "48.0": {
+        "target_far_24h": 48.0,
+        "achieved_far_24h": 47.07,
+        "discrete_hits": 4,
+        "total_seizures": 14,
+        "discrete_sensitivity_pct": 28.6,
+        "interpolated_sensitivity_pct": 28.6,
+        "clustered_95ci": [
+          0.0,
+          48.0
+        ],
+        "unadj_poisson_p": 0.0198,
+        "unadj_shift_p": 0.0055,
+        "expected_null_hits": 0.82,
+        "threshold": 3.524,
+        "holm_poisson_p": 0.436,
+        "holm_shift_p": 0.1045
+      },
+      "72.0": {
+        "target_far_24h": 72.0,
+        "achieved_far_24h": 69.96,
+        "discrete_hits": 5,
+        "total_seizures": 14,
+        "discrete_sensitivity_pct": 35.7,
+        "interpolated_sensitivity_pct": 35.7,
+        "clustered_95ci": [
+          0.0,
+          60.0
+        ],
+        "unadj_poisson_p": 0.0189,
+        "unadj_shift_p": 0.0045,
+        "expected_null_hits": 1.22,
+        "threshold": 2.9873,
+        "holm_poisson_p": 0.4339,
+        "holm_shift_p": 0.099
+      }
+    },
+    "Two-Stage Cascade (LL + Verifier)": {
+      "10.0": {
+        "target_far_24h": 10.0,
+        "achieved_far_24h": 9.5,
+        "discrete_hits": 1,
+        "total_seizures": 14,
+        "discrete_sensitivity_pct": 7.1,
+        "interpolated_sensitivity_pct": 7.1,
+        "clustered_95ci": [
+          0.0,
+          12.0
+        ],
+        "unadj_poisson_p": 0.185,
+        "unadj_shift_p": 0.2269,
+        "expected_null_hits": 0.25,
+        "threshold": 0.9897,
+        "holm_poisson_p": 1.0,
+        "holm_shift_p": 1.0
+      },
+      "24.0": {
+        "target_far_24h": 24.0,
+        "achieved_far_24h": 21.59,
+        "discrete_hits": 1,
+        "total_seizures": 14,
+        "discrete_sensitivity_pct": 7.1,
+        "interpolated_sensitivity_pct": 7.1,
+        "clustered_95ci": [
+          0.0,
+          12.0
+        ],
+        "unadj_poisson_p": 0.3718,
+        "unadj_shift_p": 0.3573,
+        "expected_null_hits": 0.4,
+        "threshold": 0.9773,
+        "holm_poisson_p": 1.0,
+        "holm_shift_p": 1.0
+      },
+      "48.0": {
+        "target_far_24h": 48.0,
+        "achieved_far_24h": 47.94,
+        "discrete_hits": 2,
+        "total_seizures": 14,
+        "discrete_sensitivity_pct": 14.3,
+        "interpolated_sensitivity_pct": 14.3,
+        "clustered_95ci": [
+          0.0,
+          24.0
+        ],
+        "unadj_poisson_p": 0.276,
+        "unadj_shift_p": 0.1884,
+        "expected_null_hits": 0.8,
+        "threshold": 0.0612,
+        "holm_poisson_p": 1.0,
+        "holm_shift_p": 1.0
+      },
+      "72.0": {
+        "target_far_24h": 72.0,
+        "achieved_far_24h": 51.82,
+        "discrete_hits": 2,
+        "total_seizures": 14,
+        "discrete_sensitivity_pct": 14.3,
+        "interpolated_sensitivity_pct": 14.3,
+        "clustered_95ci": [
+          0.0,
+          50.0
+        ],
+        "unadj_poisson_p": 0.3067,
+        "unadj_shift_p": 0.1484,
+        "expected_null_hits": 0.72,
+        "threshold": 0.7271,
+        "holm_poisson_p": 1.0,
+        "holm_shift_p": 1.0
+      }
+    },
+    "AD8232 Emulated Line-Length": {
+      "10.0": {
+        "target_far_24h": 10.0,
+        "achieved_far_24h": 31.53,
+        "discrete_hits": 5,
+        "total_seizures": 14,
+        "discrete_sensitivity_pct": 35.7,
+        "interpolated_sensitivity_pct": 11.3,
+        "clustered_95ci": [
+          0.0,
+          63.6
+        ],
+        "unadj_poisson_p": 0.0007,
+        "unadj_shift_p": 0.0005,
+        "expected_null_hits": 0.6,
+        "threshold": 6.3549,
+        "holm_poisson_p": 0.0192,
+        "holm_shift_p": 0.014
+      },
+      "24.0": {
+        "target_far_24h": 24.0,
+        "achieved_far_24h": 31.53,
+        "discrete_hits": 5,
+        "total_seizures": 14,
+        "discrete_sensitivity_pct": 35.7,
+        "interpolated_sensitivity_pct": 27.2,
+        "clustered_95ci": [
+          0.0,
+          63.6
+        ],
+        "unadj_poisson_p": 0.0007,
+        "unadj_shift_p": 0.0005,
+        "expected_null_hits": 0.6,
+        "threshold": 6.3549,
+        "holm_poisson_p": 0.0192,
+        "holm_shift_p": 0.014
+      },
+      "48.0": {
+        "target_far_24h": 48.0,
+        "achieved_far_24h": 47.5,
+        "discrete_hits": 3,
+        "total_seizures": 14,
+        "discrete_sensitivity_pct": 21.4,
+        "interpolated_sensitivity_pct": 35.7,
+        "clustered_95ci": [
+          0.0,
+          50.0
+        ],
+        "unadj_poisson_p": 0.0845,
+        "unadj_shift_p": 0.057,
+        "expected_null_hits": 0.9,
+        "threshold": 4.5875,
+        "holm_poisson_p": 1.0,
+        "holm_shift_p": 0.912
+      },
+      "72.0": {
+        "target_far_24h": 72.0,
+        "achieved_far_24h": 69.53,
+        "discrete_hits": 4,
+        "total_seizures": 14,
+        "discrete_sensitivity_pct": 28.6,
+        "interpolated_sensitivity_pct": 35.7,
+        "clustered_95ci": [
+          0.0,
+          36.0
+        ],
+        "unadj_poisson_p": 0.0652,
+        "unadj_shift_p": 0.037,
+        "expected_null_hits": 1.37,
+        "threshold": 3.7039,
+        "holm_poisson_p": 1.0,
+        "holm_shift_p": 0.666
+      }
+    },
+    "Band-Energy Baseline": {
+      "10.0": {
+        "target_far_24h": 10.0,
+        "achieved_far_24h": 49.23,
+        "discrete_hits": 4,
+        "total_seizures": 14,
+        "discrete_sensitivity_pct": 28.6,
+        "interpolated_sensitivity_pct": 5.8,
+        "clustered_95ci": [
+          0.0,
+          54.5
+        ],
+        "unadj_poisson_p": 0.0229,
+        "unadj_shift_p": 0.003,
+        "expected_null_hits": 0.73,
+        "threshold": 10.0,
+        "holm_poisson_p": 0.4805,
+        "holm_shift_p": 0.075
+      },
+      "24.0": {
+        "target_far_24h": 24.0,
+        "achieved_far_24h": 49.23,
+        "discrete_hits": 4,
+        "total_seizures": 14,
+        "discrete_sensitivity_pct": 28.6,
+        "interpolated_sensitivity_pct": 13.9,
+        "clustered_95ci": [
+          0.0,
+          54.5
+        ],
+        "unadj_poisson_p": 0.0229,
+        "unadj_shift_p": 0.003,
+        "expected_null_hits": 0.73,
+        "threshold": 10.0,
+        "holm_poisson_p": 0.4805,
+        "holm_shift_p": 0.075
+      },
+      "48.0": {
+        "target_far_24h": 48.0,
+        "achieved_far_24h": 49.23,
+        "discrete_hits": 4,
+        "total_seizures": 14,
+        "discrete_sensitivity_pct": 28.6,
+        "interpolated_sensitivity_pct": 27.9,
+        "clustered_95ci": [
+          0.0,
+          54.5
+        ],
+        "unadj_poisson_p": 0.0229,
+        "unadj_shift_p": 0.003,
+        "expected_null_hits": 0.73,
+        "threshold": 10.0,
+        "holm_poisson_p": 0.4805,
+        "holm_shift_p": 0.075
+      },
+      "72.0": {
+        "target_far_24h": 72.0,
+        "achieved_far_24h": 71.26,
+        "discrete_hits": 4,
+        "total_seizures": 14,
+        "discrete_sensitivity_pct": 28.6,
+        "interpolated_sensitivity_pct": 42.9,
+        "clustered_95ci": [
+          0.0,
+          54.5
+        ],
+        "unadj_poisson_p": 0.07,
+        "unadj_shift_p": 0.0695,
+        "expected_null_hits": 1.68,
+        "threshold": 4.1073,
+        "holm_poisson_p": 1.0,
+        "holm_shift_p": 0.9825
+      }
+    },
+    "Logistic Regression": {
+      "10.0": {
+        "target_far_24h": 10.0,
+        "achieved_far_24h": 6.91,
+        "discrete_hits": 1,
+        "total_seizures": 14,
+        "discrete_sensitivity_pct": 7.1,
+        "interpolated_sensitivity_pct": 8.2,
+        "clustered_95ci": [
+          0.0,
+          12.0
+        ],
+        "unadj_poisson_p": 0.1382,
+        "unadj_shift_p": 0.1079,
+        "expected_null_hits": 0.11,
+        "threshold": 1.0,
+        "holm_poisson_p": 1.0,
+        "holm_shift_p": 1.0
+      },
+      "24.0": {
+        "target_far_24h": 24.0,
+        "achieved_far_24h": 6.91,
+        "discrete_hits": 1,
+        "total_seizures": 14,
+        "discrete_sensitivity_pct": 7.1,
+        "interpolated_sensitivity_pct": 13.0,
+        "clustered_95ci": [
+          0.0,
+          12.0
+        ],
+        "unadj_poisson_p": 0.1382,
+        "unadj_shift_p": 0.1079,
+        "expected_null_hits": 0.11,
+        "threshold": 1.0,
+        "holm_poisson_p": 1.0,
+        "holm_shift_p": 1.0
+      },
+      "48.0": {
+        "target_far_24h": 48.0,
+        "achieved_far_24h": 47.5,
+        "discrete_hits": 2,
+        "total_seizures": 14,
+        "discrete_sensitivity_pct": 14.3,
+        "interpolated_sensitivity_pct": 28.6,
+        "clustered_95ci": [
+          0.0,
+          50.0
+        ],
+        "unadj_poisson_p": 0.2726,
+        "unadj_shift_p": 0.2359,
+        "expected_null_hits": 0.94,
+        "threshold": 0.9998,
+        "holm_poisson_p": 1.0,
+        "holm_shift_p": 1.0
+      },
+      "72.0": {
+        "target_far_24h": 72.0,
+        "achieved_far_24h": 71.69,
+        "discrete_hits": 3,
+        "total_seizures": 14,
+        "discrete_sensitivity_pct": 21.4,
+        "interpolated_sensitivity_pct": 28.6,
+        "clustered_95ci": [
+          0.0,
+          50.0
+        ],
+        "unadj_poisson_p": 0.2021,
+        "unadj_shift_p": 0.1504,
+        "expected_null_hits": 1.52,
+        "threshold": 0.9974,
+        "holm_poisson_p": 1.0,
+        "holm_shift_p": 1.0
+      }
+    },
+    "AURA FastGRNN": {
+      "10.0": {
+        "target_far_24h": 10.0,
+        "achieved_far_24h": 9.07,
+        "discrete_hits": 0,
+        "total_seizures": 14,
+        "discrete_sensitivity_pct": 0.0,
+        "interpolated_sensitivity_pct": 0.0,
+        "clustered_95ci": [
+          0.0,
+          0.0
+        ],
+        "unadj_poisson_p": 1.0,
+        "unadj_shift_p": 1.0,
+        "expected_null_hits": 0.0,
+        "threshold": 0.999,
+        "holm_poisson_p": 1.0,
+        "holm_shift_p": 1.0
+      },
+      "24.0": {
+        "target_far_24h": 24.0,
+        "achieved_far_24h": 22.89,
+        "discrete_hits": 0,
+        "total_seizures": 14,
+        "discrete_sensitivity_pct": 0.0,
+        "interpolated_sensitivity_pct": 0.0,
+        "clustered_95ci": [
+          0.0,
+          0.0
+        ],
+        "unadj_poisson_p": 1.0,
+        "unadj_shift_p": 1.0,
+        "expected_null_hits": 0.0,
+        "threshold": 0.9984,
+        "holm_poisson_p": 1.0,
+        "holm_shift_p": 1.0
+      },
+      "48.0": {
+        "target_far_24h": 48.0,
+        "achieved_far_24h": 47.94,
+        "discrete_hits": 1,
+        "total_seizures": 14,
+        "discrete_sensitivity_pct": 7.1,
+        "interpolated_sensitivity_pct": 7.2,
+        "clustered_95ci": [
+          0.0,
+          12.0
+        ],
+        "unadj_poisson_p": 0.6437,
+        "unadj_shift_p": 0.6897,
+        "expected_null_hits": 1.02,
+        "threshold": 0.9932,
+        "holm_poisson_p": 1.0,
+        "holm_shift_p": 1.0
+      },
+      "72.0": {
+        "target_far_24h": 72.0,
+        "achieved_far_24h": 69.53,
+        "discrete_hits": 2,
+        "total_seizures": 14,
+        "discrete_sensitivity_pct": 14.3,
+        "interpolated_sensitivity_pct": 14.3,
+        "clustered_95ci": [
+          0.0,
+          50.0
+        ],
+        "unadj_poisson_p": 0.4411,
+        "unadj_shift_p": 0.4348,
+        "expected_null_hits": 1.43,
+        "threshold": 0.9826,
+        "holm_poisson_p": 1.0,
+        "holm_shift_p": 1.0
+      }
+    }
+  },
+  "true_fastgrnn_ablation": [
+    {
+      "stage_name": "Stage 1: FastGRNN Raw (Ch0 Uncalibrated)",
+      "target_far_24h": 48.0,
+      "achieved_far_24h": 40.16,
+      "discrete_hits": 0,
+      "discrete_sensitivity_pct": 0.0,
+      "interpolated_sensitivity_pct": 6.8,
+      "poisson_p": 1.0,
+      "shift_p": 1.0,
+      "threshold": 0.1227
+    },
+    {
+      "stage_name": "Stage 2: FastGRNN + 15-min Calibration (Ch0)",
+      "target_far_24h": 48.0,
+      "achieved_far_24h": 44.05,
+      "discrete_hits": 1,
+      "discrete_sensitivity_pct": 7.1,
+      "interpolated_sensitivity_pct": 14.3,
+      "poisson_p": 0.6126,
+      "shift_p": 0.5002,
+      "threshold": 0.972
+    },
+    {
+      "stage_name": "Stage 3: FastGRNN + Dual-Ch + ASI (No Veto)",
+      "target_far_24h": 48.0,
+      "achieved_far_24h": 45.78,
+      "discrete_hits": 1,
+      "discrete_sensitivity_pct": 7.1,
+      "interpolated_sensitivity_pct": 7.1,
+      "poisson_p": 0.6267,
+      "shift_p": 0.6382,
+      "threshold": 0.9951
+    },
+    {
+      "stage_name": "Stage 4: Proposed AURA FastGRNN (with ACC Veto)",
+      "target_far_24h": 48.0,
+      "achieved_far_24h": 47.94,
+      "discrete_hits": 1,
+      "discrete_sensitivity_pct": 7.1,
+      "interpolated_sensitivity_pct": 7.2,
+      "poisson_p": 0.6437,
+      "shift_p": 0.6897,
+      "threshold": 0.9932
+    },
+    {
+      "stage_name": "Stage 5: Calibrated Dual-Ch Line-Length Control",
+      "target_far_24h": 48.0,
+      "achieved_far_24h": 47.94,
+      "discrete_hits": 3,
+      "discrete_sensitivity_pct": 21.4,
+      "interpolated_sensitivity_pct": 35.7,
+      "poisson_p": 0.0863,
+      "shift_p": 0.0655,
+      "threshold": 3.9578
+    },
+    {
+      "stage_name": "Stage 6: Two-Stage Cascade (LL + Verifier)",
+      "target_far_24h": 48.0,
+      "achieved_far_24h": 47.94,
+      "discrete_hits": 2,
+      "discrete_sensitivity_pct": 14.3,
+      "interpolated_sensitivity_pct": 14.3,
+      "poisson_p": 0.276,
+      "shift_p": 0.1884,
+      "threshold": 0.0612
+    }
+  ],
+  "seizure_duration_analysis": {
+    "short_seizures_under_60s": {
+      "LL": 1,
+      "TwoStage": 0,
+      "BandEn": 1,
+      "FastGRNN": 0,
+      "total": 4
+    },
+    "long_seizures_60s_plus": {
+      "LL": 2,
+      "TwoStage": 2,
+      "BandEn": 3,
+      "FastGRNN": 1,
+      "total": 10
+    }
+  },
+  "per_patient_disparity": {
+    "sub-001": {
+      "total_hours": 13.68,
+      "total_seizures": 1,
+      "models_at_48fa_matched": {
+        "Line-Length Baseline": {
+          "detected_seizures": 1,
+          "sensitivity_pct": 100.0,
+          "false_alarms": 50,
+          "fa_per_24h": 87.69
+        },
+        "Streaming P2 Line-Length": {
+          "detected_seizures": 0,
+          "sensitivity_pct": 0.0,
+          "false_alarms": 46,
+          "fa_per_24h": 80.67
+        },
+        "Two-Stage Cascade (LL + Verifier)": {
+          "detected_seizures": 0,
+          "sensitivity_pct": 0.0,
+          "false_alarms": 55,
+          "fa_per_24h": 96.46
+        },
+        "AD8232 Emulated Line-Length": {
+          "detected_seizures": 1,
+          "sensitivity_pct": 100.0,
+          "false_alarms": 45,
+          "fa_per_24h": 78.92
+        },
+        "Band-Energy Baseline": {
+          "detected_seizures": 1,
+          "sensitivity_pct": 100.0,
+          "false_alarms": 99,
+          "fa_per_24h": 173.62
+        },
+        "Logistic Regression": {
+          "detected_seizures": 1,
+          "sensitivity_pct": 100.0,
+          "false_alarms": 68,
+          "fa_per_24h": 119.26
+        },
+        "AURA FastGRNN": {
+          "detected_seizures": 0,
+          "sensitivity_pct": 0.0,
+          "false_alarms": 68,
+          "fa_per_24h": 119.26
+        }
+      }
+    },
+    "sub-002": {
+      "total_hours": 17.66,
+      "total_seizures": 8,
+      "models_at_48fa_matched": {
+        "Line-Length Baseline": {
+          "detected_seizures": 2,
+          "sensitivity_pct": 25.0,
+          "false_alarms": 44,
+          "fa_per_24h": 59.78
+        },
+        "Streaming P2 Line-Length": {
+          "detected_seizures": 4,
+          "sensitivity_pct": 50.0,
+          "false_alarms": 22,
+          "fa_per_24h": 29.89
+        },
+        "Two-Stage Cascade (LL + Verifier)": {
+          "detected_seizures": 2,
+          "sensitivity_pct": 25.0,
+          "false_alarms": 31,
+          "fa_per_24h": 42.12
+        },
+        "AD8232 Emulated Line-Length": {
+          "detected_seizures": 2,
+          "sensitivity_pct": 25.0,
+          "false_alarms": 37,
+          "fa_per_24h": 50.27
+        },
+        "Band-Energy Baseline": {
+          "detected_seizures": 3,
+          "sensitivity_pct": 37.5,
+          "false_alarms": 15,
+          "fa_per_24h": 20.38
+        },
+        "Logistic Regression": {
+          "detected_seizures": 1,
+          "sensitivity_pct": 12.5,
+          "false_alarms": 42,
+          "fa_per_24h": 57.06
+        },
+        "AURA FastGRNN": {
+          "detected_seizures": 1,
+          "sensitivity_pct": 12.5,
+          "false_alarms": 42,
+          "fa_per_24h": 57.06
+        }
+      }
+    },
+    "sub-004": {
+      "total_hours": 18.43,
+      "total_seizures": 4,
+      "models_at_48fa_matched": {
+        "Line-Length Baseline": {
+          "detected_seizures": 0,
+          "sensitivity_pct": 0.0,
+          "false_alarms": 16,
+          "fa_per_24h": 20.84
+        },
+        "Streaming P2 Line-Length": {
+          "detected_seizures": 0,
+          "sensitivity_pct": 0.0,
+          "false_alarms": 40,
+          "fa_per_24h": 52.09
+        },
+        "Two-Stage Cascade (LL + Verifier)": {
+          "detected_seizures": 0,
+          "sensitivity_pct": 0.0,
+          "false_alarms": 23,
+          "fa_per_24h": 29.95
+        },
+        "AD8232 Emulated Line-Length": {
+          "detected_seizures": 0,
+          "sensitivity_pct": 0.0,
+          "false_alarms": 28,
+          "fa_per_24h": 36.46
+        },
+        "Band-Energy Baseline": {
+          "detected_seizures": 0,
+          "sensitivity_pct": 0.0,
+          "false_alarms": 0,
+          "fa_per_24h": 0.0
+        },
+        "Logistic Regression": {
+          "detected_seizures": 0,
+          "sensitivity_pct": 0.0,
+          "false_alarms": 0,
+          "fa_per_24h": 0.0
+        },
+        "AURA FastGRNN": {
+          "detected_seizures": 0,
+          "sensitivity_pct": 0.0,
+          "false_alarms": 1,
+          "fa_per_24h": 1.3
+        }
+      }
+    },
+    "sub-011": {
+      "total_hours": 5.79,
+      "total_seizures": 1,
+      "models_at_48fa_matched": {
+        "Line-Length Baseline": {
+          "detected_seizures": 0,
+          "sensitivity_pct": 0.0,
+          "false_alarms": 1,
+          "fa_per_24h": 4.14
+        },
+        "Streaming P2 Line-Length": {
+          "detected_seizures": 0,
+          "sensitivity_pct": 0.0,
+          "false_alarms": 1,
+          "fa_per_24h": 4.14
+        },
+        "Two-Stage Cascade (LL + Verifier)": {
+          "detected_seizures": 0,
+          "sensitivity_pct": 0.0,
+          "false_alarms": 2,
+          "fa_per_24h": 8.28
+        },
+        "AD8232 Emulated Line-Length": {
+          "detected_seizures": 0,
+          "sensitivity_pct": 0.0,
+          "false_alarms": 0,
+          "fa_per_24h": 0.0
+        },
+        "Band-Energy Baseline": {
+          "detected_seizures": 0,
+          "sensitivity_pct": 0.0,
+          "false_alarms": 0,
+          "fa_per_24h": 0.0
+        },
+        "Logistic Regression": {
+          "detected_seizures": 0,
+          "sensitivity_pct": 0.0,
+          "false_alarms": 0,
+          "fa_per_24h": 0.0
+        },
+        "AURA FastGRNN": {
+          "detected_seizures": 0,
+          "sensitivity_pct": 0.0,
+          "false_alarms": 0,
+          "fa_per_24h": 0.0
+        }
+      }
+    }
+  },
+  "per_seizure_manifest": [
+    {
+      "seizure_index": 1,
+      "patient_id": "sub-001",
+      "recording": "sub-001_ses-01_task-szMonitoring_run-07_eeg",
+      "onset_sec": 16300.0,
+      "offset_sec": 16443.0,
+      "duration_sec": 143.0,
+      "veto_mode": "none",
+      "caught_by_linelength_48fa": true,
+      "caught_by_twostage_48fa": false,
+      "caught_by_bandenergy_48fa": true,
+      "caught_by_fastgrnn_48fa": false
+    },
+    {
+      "seizure_index": 2,
+      "patient_id": "sub-002",
+      "recording": "sub-002_ses-01_task-szMonitoring_run-01_eeg",
+      "onset_sec": 4046.0,
+      "offset_sec": 4066.0,
+      "duration_sec": 20.0,
+      "veto_mode": "physical_acc",
+      "caught_by_linelength_48fa": false,
+      "caught_by_twostage_48fa": false,
+      "caught_by_bandenergy_48fa": false,
+      "caught_by_fastgrnn_48fa": false
+    },
+    {
+      "seizure_index": 3,
+      "patient_id": "sub-002",
+      "recording": "sub-002_ses-01_task-szMonitoring_run-01_eeg",
+      "onset_sec": 10629.0,
+      "offset_sec": 10810.0,
+      "duration_sec": 181.0,
+      "veto_mode": "physical_acc",
+      "caught_by_linelength_48fa": false,
+      "caught_by_twostage_48fa": false,
+      "caught_by_bandenergy_48fa": true,
+      "caught_by_fastgrnn_48fa": false
+    },
+    {
+      "seizure_index": 4,
+      "patient_id": "sub-002",
+      "recording": "sub-002_ses-01_task-szMonitoring_run-02_eeg",
+      "onset_sec": 5224.0,
+      "offset_sec": 5336.0,
+      "duration_sec": 112.0,
+      "veto_mode": "none",
+      "caught_by_linelength_48fa": false,
+      "caught_by_twostage_48fa": false,
+      "caught_by_bandenergy_48fa": false,
+      "caught_by_fastgrnn_48fa": false
+    },
+    {
+      "seizure_index": 5,
+      "patient_id": "sub-002",
+      "recording": "sub-002_ses-01_task-szMonitoring_run-02_eeg",
+      "onset_sec": 13745.0,
+      "offset_sec": 13925.0,
+      "duration_sec": 180.0,
+      "veto_mode": "none",
+      "caught_by_linelength_48fa": true,
+      "caught_by_twostage_48fa": true,
+      "caught_by_bandenergy_48fa": false,
+      "caught_by_fastgrnn_48fa": false
+    },
+    {
+      "seizure_index": 6,
+      "patient_id": "sub-002",
+      "recording": "sub-002_ses-01_task-szMonitoring_run-09_eeg",
+      "onset_sec": 16790.0,
+      "offset_sec": 16849.0,
+      "duration_sec": 59.0,
+      "veto_mode": "none",
+      "caught_by_linelength_48fa": true,
+      "caught_by_twostage_48fa": false,
+      "caught_by_bandenergy_48fa": true,
+      "caught_by_fastgrnn_48fa": false
+    },
+    {
+      "seizure_index": 7,
+      "patient_id": "sub-002",
+      "recording": "sub-002_ses-01_task-szMonitoring_run-09_eeg",
+      "onset_sec": 22216.0,
+      "offset_sec": 22334.0,
+      "duration_sec": 118.0,
+      "veto_mode": "none",
+      "caught_by_linelength_48fa": false,
+      "caught_by_twostage_48fa": false,
+      "caught_by_bandenergy_48fa": true,
+      "caught_by_fastgrnn_48fa": false
+    },
+    {
+      "seizure_index": 8,
+      "patient_id": "sub-002",
+      "recording": "sub-002_ses-01_task-szMonitoring_run-09_eeg",
+      "onset_sec": 27736.0,
+      "offset_sec": 27836.0,
+      "duration_sec": 100.0,
+      "veto_mode": "none",
+      "caught_by_linelength_48fa": false,
+      "caught_by_twostage_48fa": true,
+      "caught_by_bandenergy_48fa": false,
+      "caught_by_fastgrnn_48fa": true
+    },
+    {
+      "seizure_index": 9,
+      "patient_id": "sub-002",
+      "recording": "sub-002_ses-01_task-szMonitoring_run-09_eeg",
+      "onset_sec": 28456.0,
+      "offset_sec": 28617.0,
+      "duration_sec": 161.0,
+      "veto_mode": "none",
+      "caught_by_linelength_48fa": false,
+      "caught_by_twostage_48fa": false,
+      "caught_by_bandenergy_48fa": false,
+      "caught_by_fastgrnn_48fa": false
+    },
+    {
+      "seizure_index": 10,
+      "patient_id": "sub-004",
+      "recording": "sub-004_ses-01_task-szMonitoring_run-01_eeg",
+      "onset_sec": 1359.0,
+      "offset_sec": 1401.0,
+      "duration_sec": 42.0,
+      "veto_mode": "none",
+      "caught_by_linelength_48fa": false,
+      "caught_by_twostage_48fa": false,
+      "caught_by_bandenergy_48fa": false,
+      "caught_by_fastgrnn_48fa": false
+    },
+    {
+      "seizure_index": 11,
+      "patient_id": "sub-004",
+      "recording": "sub-004_ses-01_task-szMonitoring_run-01_eeg",
+      "onset_sec": 8300.0,
+      "offset_sec": 8381.0,
+      "duration_sec": 81.0,
+      "veto_mode": "none",
+      "caught_by_linelength_48fa": false,
+      "caught_by_twostage_48fa": false,
+      "caught_by_bandenergy_48fa": false,
+      "caught_by_fastgrnn_48fa": false
+    },
+    {
+      "seizure_index": 12,
+      "patient_id": "sub-004",
+      "recording": "sub-004_ses-01_task-szMonitoring_run-01_eeg",
+      "onset_sec": 19956.0,
+      "offset_sec": 20062.0,
+      "duration_sec": 106.0,
+      "veto_mode": "none",
+      "caught_by_linelength_48fa": false,
+      "caught_by_twostage_48fa": false,
+      "caught_by_bandenergy_48fa": false,
+      "caught_by_fastgrnn_48fa": false
+    },
+    {
+      "seizure_index": 13,
+      "patient_id": "sub-004",
+      "recording": "sub-004_ses-01_task-szMonitoring_run-01_eeg",
+      "onset_sec": 26559.0,
+      "offset_sec": 26644.0,
+      "duration_sec": 85.0,
+      "veto_mode": "none",
+      "caught_by_linelength_48fa": false,
+      "caught_by_twostage_48fa": false,
+      "caught_by_bandenergy_48fa": false,
+      "caught_by_fastgrnn_48fa": false
+    },
+    {
+      "seizure_index": 14,
+      "patient_id": "sub-011",
+      "recording": "sub-011_ses-01_task-szMonitoring_run-02_eeg",
+      "onset_sec": 33.0,
+      "offset_sec": 85.0,
+      "duration_sec": 52.0,
+      "veto_mode": "physical_acc",
+      "caught_by_linelength_48fa": false,
+      "caught_by_twostage_48fa": false,
+      "caught_by_bandenergy_48fa": false,
+      "caught_by_fastgrnn_48fa": false
+    }
+  ],
+  "ad8232_hardware_specifications": {
+    "analog_passband": "0.5 Hz - 40.0 Hz (2-pole HPF + 2-pole LPF)",
+    "nominal_gain": 1100.0,
+    "input_noise_rms_uv": 2.2,
+    "adc_resolution_bits": 12,
+    "input_referred_lsb_uv": 0.732,
+    "linear_output_range_volts": [
+      0.1,
+      3.2
+    ],
+    "module_current_ua": 170.0,
+    "dual_channel_power_uw": 1122.0
+  },
+  "streaming_p2_memory_evaluation": {
+    "buffered_15min_ram_bytes_per_scalar": 3600,
+    "streaming_p2_ram_bytes_per_scalar": 40,
+    "ram_savings_pct": 98.89,
+    "correlation_with_buffered_baseline": 0.8875
+  },
+  "veto_diagnostic": {
+    "status": "EMG proxy retired; physical accelerometer active on recordings with .mov.edf",
+    "physical_accelerometer_recordings": [
+      "sub-002_ses-01_task-szMonitoring_run-01",
+      "sub-011_ses-01_task-szMonitoring_run-02"
+    ]
+  }
+}

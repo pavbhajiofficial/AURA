@@ -1,0 +1,348 @@
+{
+  "metadata": {
+    "harness_git_commit": "b1fc6f7579eecab5115f57b1056e7a65c6513539",
+    "evaluation_cohort": "SeizeIT2 BTE Wearable (OpenNeuro ds005873)",
+    "target_fa_budget_24h": 24.0,
+    "warmup_exclusion_sec": 60.0,
+    "mad_floor": 1.0,
+    "archived_prior_json": "optimization/archive/task3_detector_improvements_01e546d.json"
+  },
+  "part1_tier1_feature_ablation": {
+    "baseline": {
+      "pooled_hits": 4,
+      "pooled_seizures": 14,
+      "pooled_sensitivity": 28.6,
+      "pooled_fa": 24,
+      "pooled_fa_24h": 10.32,
+      "fold_results": {
+        "sub-001": {
+          "selected_threshold": 136.6576889307371,
+          "test_hits": 0,
+          "test_sz": 1,
+          "test_sensitivity": 0.0,
+          "test_fa": 9,
+          "test_hours": 13.703888888888887,
+          "test_fa_24h": 15.761949162849152
+        },
+        "sub-002": {
+          "selected_threshold": 164.66254307646096,
+          "test_hits": 3,
+          "test_sz": 8,
+          "test_sensitivity": 37.5,
+          "test_fa": 3,
+          "test_hours": 17.807222222222222,
+          "test_fa_24h": 4.043303278944249
+        },
+        "sub-004": {
+          "selected_threshold": 137.1793738600787,
+          "test_hits": 1,
+          "test_sz": 4,
+          "test_sensitivity": 25.0,
+          "test_fa": 12,
+          "test_hours": 18.5,
+          "test_fa_24h": 15.567567567567568
+        },
+        "sub-011": {
+          "selected_threshold": 141.3065615876142,
+          "test_hits": 0,
+          "test_sz": 1,
+          "test_sensitivity": 0.0,
+          "test_fa": 0,
+          "test_hours": 5.813055555555556,
+          "test_fa_24h": 0.0
+        }
+      },
+      "caught_map": {
+        "sub-001_ses-01_task-szMonitoring_run-07_eeg_sz1": false,
+        "sub-002_ses-01_task-szMonitoring_run-01_eeg_sz1": false,
+        "sub-002_ses-01_task-szMonitoring_run-01_eeg_sz2": false,
+        "sub-002_ses-01_task-szMonitoring_run-02_eeg_sz1": false,
+        "sub-002_ses-01_task-szMonitoring_run-02_eeg_sz2": false,
+        "sub-002_ses-01_task-szMonitoring_run-09_eeg_sz1": true,
+        "sub-002_ses-01_task-szMonitoring_run-09_eeg_sz2": true,
+        "sub-002_ses-01_task-szMonitoring_run-09_eeg_sz3": true,
+        "sub-002_ses-01_task-szMonitoring_run-09_eeg_sz4": false,
+        "sub-004_ses-01_task-szMonitoring_run-01_eeg_sz1": false,
+        "sub-004_ses-01_task-szMonitoring_run-01_eeg_sz2": true,
+        "sub-004_ses-01_task-szMonitoring_run-01_eeg_sz3": false,
+        "sub-004_ses-01_task-szMonitoring_run-01_eeg_sz4": false,
+        "sub-011_ses-01_task-szMonitoring_run-02_eeg_sz1": false
+      }
+    },
+    "high_low_ratio": {
+      "pooled_hits": 5,
+      "pooled_seizures": 14,
+      "pooled_sensitivity": 35.7,
+      "pooled_fa": 21,
+      "pooled_fa_24h": 9.03,
+      "fold_results": {
+        "sub-001": {
+          "selected_threshold": 142.838819493911,
+          "test_hits": 0,
+          "test_sz": 1,
+          "test_sensitivity": 0.0,
+          "test_fa": 9,
+          "test_hours": 13.703888888888887,
+          "test_fa_24h": 15.761949162849152
+        },
+        "sub-002": {
+          "selected_threshold": 130.7677493752872,
+          "test_hits": 5,
+          "test_sz": 8,
+          "test_sensitivity": 62.5,
+          "test_fa": 6,
+          "test_hours": 17.807222222222222,
+          "test_fa_24h": 8.086606557888498
+        },
+        "sub-004": {
+          "selected_threshold": 248.01274807021204,
+          "test_hits": 0,
+          "test_sz": 4,
+          "test_sensitivity": 0.0,
+          "test_fa": 6,
+          "test_hours": 18.5,
+          "test_fa_24h": 7.783783783783784
+        },
+        "sub-011": {
+          "selected_threshold": 141.34731638358633,
+          "test_hits": 0,
+          "test_sz": 1,
+          "test_sensitivity": 0.0,
+          "test_fa": 0,
+          "test_hours": 5.813055555555556,
+          "test_fa_24h": 0.0
+        }
+      },
+      "caught_map": {
+        "sub-001_ses-01_task-szMonitoring_run-07_eeg_sz1": false,
+        "sub-002_ses-01_task-szMonitoring_run-01_eeg_sz1": false,
+        "sub-002_ses-01_task-szMonitoring_run-01_eeg_sz2": true,
+        "sub-002_ses-01_task-szMonitoring_run-02_eeg_sz1": false,
+        "sub-002_ses-01_task-szMonitoring_run-02_eeg_sz2": true,
+        "sub-002_ses-01_task-szMonitoring_run-09_eeg_sz1": true,
+        "sub-002_ses-01_task-szMonitoring_run-09_eeg_sz2": true,
+        "sub-002_ses-01_task-szMonitoring_run-09_eeg_sz3": true,
+        "sub-002_ses-01_task-szMonitoring_run-09_eeg_sz4": false,
+        "sub-004_ses-01_task-szMonitoring_run-01_eeg_sz1": false,
+        "sub-004_ses-01_task-szMonitoring_run-01_eeg_sz2": false,
+        "sub-004_ses-01_task-szMonitoring_run-01_eeg_sz3": false,
+        "sub-004_ses-01_task-szMonitoring_run-01_eeg_sz4": false,
+        "sub-011_ses-01_task-szMonitoring_run-02_eeg_sz1": false
+      }
+    },
+    "interchannel_ratio": {
+      "pooled_hits": 5,
+      "pooled_seizures": 14,
+      "pooled_sensitivity": 35.7,
+      "pooled_fa": 29,
+      "pooled_fa_24h": 12.47,
+      "fold_results": {
+        "sub-001": {
+          "selected_threshold": 140.45266391978635,
+          "test_hits": 0,
+          "test_sz": 1,
+          "test_sensitivity": 0.0,
+          "test_fa": 10,
+          "test_hours": 13.703888888888887,
+          "test_fa_24h": 17.513276847610168
+        },
+        "sub-002": {
+          "selected_threshold": 143.09166722914767,
+          "test_hits": 4,
+          "test_sz": 8,
+          "test_sensitivity": 50.0,
+          "test_fa": 5,
+          "test_hours": 17.807222222222222,
+          "test_fa_24h": 6.738838798240414
+        },
+        "sub-004": {
+          "selected_threshold": 126.7056499041389,
+          "test_hits": 1,
+          "test_sz": 4,
+          "test_sensitivity": 25.0,
+          "test_fa": 14,
+          "test_hours": 18.5,
+          "test_fa_24h": 18.16216216216216
+        },
+        "sub-011": {
+          "selected_threshold": 150.69127387304866,
+          "test_hits": 0,
+          "test_sz": 1,
+          "test_sensitivity": 0.0,
+          "test_fa": 0,
+          "test_hours": 5.813055555555556,
+          "test_fa_24h": 0.0
+        }
+      },
+      "caught_map": {
+        "sub-001_ses-01_task-szMonitoring_run-07_eeg_sz1": false,
+        "sub-002_ses-01_task-szMonitoring_run-01_eeg_sz1": false,
+        "sub-002_ses-01_task-szMonitoring_run-01_eeg_sz2": true,
+        "sub-002_ses-01_task-szMonitoring_run-02_eeg_sz1": false,
+        "sub-002_ses-01_task-szMonitoring_run-02_eeg_sz2": true,
+        "sub-002_ses-01_task-szMonitoring_run-09_eeg_sz1": true,
+        "sub-002_ses-01_task-szMonitoring_run-09_eeg_sz2": false,
+        "sub-002_ses-01_task-szMonitoring_run-09_eeg_sz3": true,
+        "sub-002_ses-01_task-szMonitoring_run-09_eeg_sz4": false,
+        "sub-004_ses-01_task-szMonitoring_run-01_eeg_sz1": false,
+        "sub-004_ses-01_task-szMonitoring_run-01_eeg_sz2": true,
+        "sub-004_ses-01_task-szMonitoring_run-01_eeg_sz3": false,
+        "sub-004_ses-01_task-szMonitoring_run-01_eeg_sz4": false,
+        "sub-011_ses-01_task-szMonitoring_run-02_eeg_sz1": false
+      }
+    },
+    "line_length_rhythmicity": {
+      "pooled_hits": 4,
+      "pooled_seizures": 14,
+      "pooled_sensitivity": 28.6,
+      "pooled_fa": 24,
+      "pooled_fa_24h": 10.32,
+      "fold_results": {
+        "sub-001": {
+          "selected_threshold": 148.45683610848835,
+          "test_hits": 0,
+          "test_sz": 1,
+          "test_sensitivity": 0.0,
+          "test_fa": 9,
+          "test_hours": 13.703888888888887,
+          "test_fa_24h": 15.761949162849152
+        },
+        "sub-002": {
+          "selected_threshold": 220.39557009349463,
+          "test_hits": 3,
+          "test_sz": 8,
+          "test_sensitivity": 37.5,
+          "test_fa": 3,
+          "test_hours": 17.807222222222222,
+          "test_fa_24h": 4.043303278944249
+        },
+        "sub-004": {
+          "selected_threshold": 151.57048043733445,
+          "test_hits": 1,
+          "test_sz": 4,
+          "test_sensitivity": 25.0,
+          "test_fa": 12,
+          "test_hours": 18.5,
+          "test_fa_24h": 15.567567567567568
+        },
+        "sub-011": {
+          "selected_threshold": 144.62103459952863,
+          "test_hits": 0,
+          "test_sz": 1,
+          "test_sensitivity": 0.0,
+          "test_fa": 0,
+          "test_hours": 5.813055555555556,
+          "test_fa_24h": 0.0
+        }
+      },
+      "caught_map": {
+        "sub-001_ses-01_task-szMonitoring_run-07_eeg_sz1": false,
+        "sub-002_ses-01_task-szMonitoring_run-01_eeg_sz1": false,
+        "sub-002_ses-01_task-szMonitoring_run-01_eeg_sz2": false,
+        "sub-002_ses-01_task-szMonitoring_run-02_eeg_sz1": false,
+        "sub-002_ses-01_task-szMonitoring_run-02_eeg_sz2": false,
+        "sub-002_ses-01_task-szMonitoring_run-09_eeg_sz1": true,
+        "sub-002_ses-01_task-szMonitoring_run-09_eeg_sz2": true,
+        "sub-002_ses-01_task-szMonitoring_run-09_eeg_sz3": true,
+        "sub-002_ses-01_task-szMonitoring_run-09_eeg_sz4": false,
+        "sub-004_ses-01_task-szMonitoring_run-01_eeg_sz1": false,
+        "sub-004_ses-01_task-szMonitoring_run-01_eeg_sz2": true,
+        "sub-004_ses-01_task-szMonitoring_run-01_eeg_sz3": false,
+        "sub-004_ses-01_task-szMonitoring_run-01_eeg_sz4": false,
+        "sub-011_ses-01_task-szMonitoring_run-02_eeg_sz1": false
+      }
+    }
+  },
+  "part1_decision_summary": {
+    "high_low_ratio": {
+      "delta_sensitivity_pct": 4.05,
+      "delta_sensitivity_95ci": [
+        -23.08,
+        24.0
+      ],
+      "decision": "DROP",
+      "reason": "95% CI [-23.08, 24.00] covers zero (delta=4.05%)"
+    },
+    "interchannel_ratio": {
+      "delta_sensitivity_pct": 5.79,
+      "delta_sensitivity_95ci": [
+        0.0,
+        12.0
+      ],
+      "decision": "DROP",
+      "reason": "95% CI [0.00, 12.00] covers zero (delta=5.79%)"
+    },
+    "line_length_rhythmicity": {
+      "delta_sensitivity_pct": 0.0,
+      "delta_sensitivity_95ci": [
+        0.0,
+        0.0
+      ],
+      "decision": "DROP",
+      "reason": "95% CI [0.00, 0.00] covers zero (delta=0.00%)"
+    }
+  },
+  "part2_second_stage_verifier": {
+    "evaluation_cohort_notice": "Evaluated strictly on recordings with synchronized accelerometry (sub-002 run-01, sub-011 run-02).",
+    "missing_feature_handling": "Recordings without synchronized accelerometry (sub-001 run-02, run-07; sub-002 run-02, run-09; sub-004 run-01) quarantined and excluded without imputation.",
+    "n_total_triggers_evaluated": 1,
+    "n_triggers_quarantined_missing_accel": 27,
+    "n_true_seizure_triggers": 0,
+    "n_false_alarm_triggers": 1,
+    "polarity_a_emg_veto": {
+      "hypothesis": "High EMG suppresses triggers: Score = Rhythmicity / (EMG_ratio + 0.1)",
+      "verifier_auc": 0.5,
+      "verifier_auc_95ci": [
+        0.5,
+        0.5
+      ],
+      "fixed_retention_points": {}
+    },
+    "polarity_b_ictal_confirmation": {
+      "hypothesis": "High EMG confirms triggers: Score = (EMG_ratio + 0.1) * Rhythmicity",
+      "verifier_auc": 0.5,
+      "verifier_auc_95ci": [
+        0.5,
+        0.5
+      ],
+      "fixed_retention_points": {}
+    },
+    "conclusion": "Based on this rule set on these synchronized-accelerometer recordings (n=1 candidate triggers), Polarity A achieved ROC AUC 0.500 (95% CI [0.500, 0.500]) and Polarity B achieved ROC AUC 0.500 (95% CI [0.500, 0.500]); no second-stage EMG/rhythmicity rule generalizes across patients without small-sample caveat."
+  },
+  "part3_self_calibrating_threshold": {
+    "global_threshold_far_mean": 8.18,
+    "global_threshold_far_std": 6.92,
+    "global_threshold_max_exceedance": 0.0,
+    "self_calibrating_far_mean": 20.6,
+    "self_calibrating_far_std": 9.59,
+    "self_calibrating_max_exceedance": 4.02,
+    "per_patient_comparison": {
+      "sub-001": {
+        "global_threshold_far_24h": 15.76,
+        "self_calibrating_far_24h": 28.02,
+        "budget_exceeded_global": false,
+        "budget_exceeded_self_calib": true
+      },
+      "sub-002": {
+        "global_threshold_far_24h": 2.7,
+        "self_calibrating_far_24h": 25.61,
+        "budget_exceeded_global": false,
+        "budget_exceeded_self_calib": true
+      },
+      "sub-004": {
+        "global_threshold_far_24h": 14.27,
+        "self_calibrating_far_24h": 24.65,
+        "budget_exceeded_global": false,
+        "budget_exceeded_self_calib": true
+      },
+      "sub-011": {
+        "global_threshold_far_24h": 0.0,
+        "self_calibrating_far_24h": 4.13,
+        "budget_exceeded_global": false,
+        "budget_exceeded_self_calib": false
+      }
+    },
+    "cohort_caveat": "Evaluated on 4-patient ambulatory cohort (55.8 hours). Numbers reflect this dataset only.",
+    "conclusion": "Within this 4-patient ambulatory cohort (55.8 hours), fixed quantile calibration maintained FAR 8.18 +- 6.92 vs self-calibrating 20.60 +- 9.59 FA/24h (max budget exceedance 0.00 vs +4.02 FA/24h)."
+  }
+}

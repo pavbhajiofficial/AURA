@@ -1,0 +1,37 @@
+AURA Arduino Core Firmware Sketch Build & Size Verification
+============================================================
+Toolchain: Arduino CLI 1.5.1 with Seeeduino:nrf52 1.1.13 BSP
+Compiler: GNU Arm Embedded Toolchain 9-2019-q4-major (arm-none-eabi-gcc 9.2.1)
+Target Board: Seeed Studio XIAO nRF52840 (FQBN: Seeeduino:nrf52:xiaonRF52840)
+Microcontroller: Nordic Semiconductor nRF52840 (ARM Cortex-M4F @ 64 MHz, 1 MB Flash, 256 KB RAM)
+Date of Compilation: 2026-11-17
+
+SCOPE DISTINCTION:
+------------------
+1. Standalone Algorithm Size Test (size_test.c):
+   - Isolates the core AURA normalizer data structures and execution routines on bare-metal Cortex-M4F:
+     * StreamingNormalizer: 396 bytes static RAM
+     * SlidingBlockP2Normalizer: 644 bytes static RAM (11.18x reduction vs 7,200 bytes FIFO)
+   - See size_test.map, normalizer_nm_output.txt, and normalizer_size_output.txt.
+
+2. Full Firmware Sketches (compiled below with Seeed/Nordic Arduino core, SoftDevice S140, BLE stack, TinyUSB):
+
+A. aura_ad8232_firmware (firmware/aura_ad8232_firmware/aura_ad8232_firmware.ino)
+-------------------------------------------------------------------------------
+Command:
+arduino-cli compile --fqbn Seeeduino:nrf52:xiaonRF52840 firmware/aura_ad8232_firmware
+
+Reported Usage:
+- Flash (Program Storage Space): 57,912 bytes (7% of 811,008 bytes max)
+- RAM (Global Variables / Dynamic Memory): 28,888 bytes (12% of 237,568 bytes max)
+- Remaining RAM for Local Stack & Heap: 208,680 bytes
+
+B. aura_edge_inference (firmware/aura_edge_inference/aura_edge_inference.ino)
+----------------------------------------------------------------------------
+Command:
+arduino-cli compile --fqbn Seeeduino:nrf52:xiaonRF52840 firmware/aura_edge_inference
+
+Reported Usage:
+- Flash (Program Storage Space): 165,084 bytes (20% of 811,008 bytes max)
+- RAM (Global Variables / Dynamic Memory): 20,716 bytes (8% of 237,568 bytes max)
+- Remaining RAM for Local Stack & Heap: 216,852 bytes

@@ -1,0 +1,68 @@
+{
+  "AURA FastGRNN (Lazy Wavelet Exit)": {
+    "params": 3084,
+    "avg_cycles": 57633.73168411037,
+    "dynamic_exit": true,
+    "shared_state": true,
+    "sensitivity": 0.4223194748358862,
+    "false_positives": 53877.0,
+    "fp_rate": 0.23393658871240872,
+    "auroc": 0.6613918028494523,
+    "auprc": 0.006159911068080847
+  },
+  "e-Glass Hierarchical Cascade": {
+    "params": 150,
+    "avg_cycles": 53405.55613701237,
+    "dynamic_exit": true,
+    "shared_state": false,
+    "sensitivity": 0.3785557986870897,
+    "false_positives": 24804.0,
+    "fp_rate": 0.10770019018175818,
+    "auroc": 0.6924765526013805,
+    "auprc": 0.009809827547222283
+  },
+  "Tiny 1D-CNN": {
+    "params": 782,
+    "avg_cycles": 64412.0,
+    "dynamic_exit": false,
+    "shared_state": false,
+    "sensitivity": 0.43544857768052514,
+    "false_positives": 33096.0,
+    "fp_rate": 0.1437044627582434,
+    "auroc": 0.7328318055812377,
+    "auprc": 0.010937959336742437
+  },
+  "Standard GRU (H=16)": {
+    "params": 1090,
+    "avg_cycles": 66012.0,
+    "dynamic_exit": false,
+    "shared_state": false,
+    "sensitivity": 0.40809628008752735,
+    "false_positives": 30309.0,
+    "fp_rate": 0.1316031714327894,
+    "auroc": 0.7198258216862692,
+    "auprc": 0.010276112414653456
+  },
+  "FastRNN (H=32)": {
+    "params": 1252,
+    "avg_cycles": 63772.0,
+    "dynamic_exit": false,
+    "shared_state": false,
+    "sensitivity": 0.2789934354485777,
+    "false_positives": 30705.0,
+    "fp_rate": 0.13332262294512517,
+    "auroc": 0.6886242000249274,
+    "auprc": 0.006699090634494205
+  },
+  "Decision Tree Cascade": {
+    "params": 350,
+    "avg_cycles": 46639.843482397715,
+    "dynamic_exit": true,
+    "shared_state": false,
+    "sensitivity": 0.3687089715536105,
+    "false_positives": 27063.0,
+    "fp_rate": 0.11750887949076447,
+    "auroc": 0.6829696309662868,
+    "auprc": 0.008091211748333504
+  }
+}

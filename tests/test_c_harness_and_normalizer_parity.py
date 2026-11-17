@@ -41,6 +41,11 @@ def resolve_arm_gcc_path():
                     return cand
             if os.path.exists(env_val):
                 return env_val
+    cand_arduino = os.path.expandvars(
+        r"%LOCALAPPDATA%\Arduino15\packages\Seeeduino\tools\arm-none-eabi-gcc\9-2019q4\bin\arm-none-eabi-gcc.exe"
+    )
+    if os.path.exists(cand_arduino):
+        return cand_arduino
     return shutil.which("arm-none-eabi-gcc")
 
 
@@ -254,12 +259,19 @@ class TestCFirmwareHarnessAndParity(unittest.TestCase):
 #include "aura_ad8232_pipeline.h"
 
 StreamingNormalizer g_normalizer_state;
+SlidingBlockP2Normalizer g_sbp2_normalizer_state;
 
 int main(void) {
     normalizer_init_streaming(&g_normalizer_state, 60);
     float z0, z1;
     normalizer_step_streaming(&g_normalizer_state, 100.0f, 100.0f, &z0, &z1, false);
-    return (int)(z0 + z1);
+
+    sliding_block_p2_init(&g_sbp2_normalizer_state, 60);
+    float sb_z0, sb_z1;
+    SlidingBlockP2NormalizerDebug sb_dbg;
+    sliding_block_p2_step_debug(&g_sbp2_normalizer_state, 100.0f, 100.0f, &sb_z0, &sb_z1, false, &sb_dbg);
+
+    return (int)(z0 + z1 + sb_z0 + sb_z1);
 }
 """)
             elf_path = os.path.join(tmpdir, "size_test.elf")
@@ -297,6 +309,18 @@ int main(void) {
             struct_bytes = int(m.group(1), 16)
             self.assertEqual(struct_bytes, 396)
             self.assertLess(struct_bytes, 512)
+
+            # Extract hex size of g_sbp2_normalizer_state from linker map
+            m_sbp2 = re.search(
+                r"(?:\.bss\.g_sbp2_normalizer_state\s+0x[0-9a-fA-F]+\s+|g_sbp2_normalizer_state\s+)(0x[0-9a-fA-F]+)",
+                map_content,
+            )
+            self.assertIsNotNone(
+                m_sbp2, "Could not parse g_sbp2_normalizer_state size from linker map"
+            )
+            sbp2_struct_bytes = int(m_sbp2.group(1), 16)
+            self.assertEqual(sbp2_struct_bytes, 644)
+            self.assertLess(sbp2_struct_bytes, 768)
 
             arm_size_path = resolve_arm_size_path(arm_gcc_path)
             if arm_size_path:
@@ -433,6 +457,125 @@ int main(void) {{
                 self.assertLess(dm, 1e-3, f"Post-warmup med disparity ch{ch} t={t}: {dm}")
                 self.assertLess(ds, 1e-3, f"Post-warmup mad disparity ch{ch} t={t}: {ds}")
                 self.assertLess(dz, 1e-3, f"Post-warmup z disparity ch{ch} t={t}: {dz}")
+
+        self.assertLess(max_post_z_diff, 1e-3)
+
+    def test_04b_python_vs_c_sliding_block_p2_parity(self):
+        """Dump per-step debug states for SlidingBlockP2Normalizer and verify parity (< 1e-3)."""
+        mode, gcc_or_reason = detect_host_gcc()
+        if mode is None:
+            reason = f"Host gcc unavailable for parity runner: {gcc_or_reason}"
+            print(f"[SKIP] test_04b_python_vs_c_sliding_block_p2_parity: {reason}")
+            self.skipTest(reason)
+
+        sys.path.insert(0, os.path.join(ROOT_DIR, "optimization"))
+        from ablation_normalizer_tier0 import SlidingBlockP2Normalizer
+
+        np.random.seed(42)
+        n_steps = 250
+        warmup_windows = 10
+        stream_ch0 = 50.0 + np.random.randn(n_steps) * 5.0
+        stream_ch1 = 50.0 + np.random.randn(n_steps) * 5.0
+        stream_ch0[80:110] += 200.0
+        stream_ch1[80:110] += 200.0
+
+        py_norm = SlidingBlockP2Normalizer(
+            num_blocks=10,
+            block_len=90,
+            clamp=False,
+            freeze_mode="both",
+            outlier_k=5.0,
+            max_freeze_sec=15,
+            warmup_windows=warmup_windows,
+        )
+        py_logs = []
+        for t in range(n_steps):
+            _, dbg = py_norm.update_and_transform_debug(
+                [stream_ch0[t], stream_ch1[t]], contact_flag=False
+            )
+            py_logs.append(dbg)
+
+        with tempfile.TemporaryDirectory(prefix="aura_sbp2_parity_") as tmpdir:
+            c_runner_src = os.path.join(tmpdir, "sbp2_parity_runner.c")
+            out_json_path = os.path.join(tmpdir, "c_sbp2_debug_output.json")
+            c_fopen_path = (
+                to_wsl_path(out_json_path)
+                if mode == "wsl"
+                else out_json_path.replace(os.sep, "/")
+            )
+
+            with open(c_runner_src, "w", encoding="utf-8", newline="\n") as f:
+                f.write(f"""
+#include <stdio.h>
+#include <stdbool.h>
+#include "aura_ad8232_pipeline.h"
+
+int main(void) {{
+    SlidingBlockP2Normalizer norm;
+    sliding_block_p2_init_ext(&norm, {warmup_windows}, 90, false, 10.0f, 5.0f, 15);
+
+    static const float ch0[{n_steps}] = {{ {', '.join(f'{v:.6f}f' for v in stream_ch0)} }};
+    static const float ch1[{n_steps}] = {{ {', '.join(f'{v:.6f}f' for v in stream_ch1)} }};
+
+    FILE* out = fopen("{c_fopen_path}", "w");
+    if (!out) return 2;
+    fprintf(out, "[");
+    for (int t = 0; t < {n_steps}; t++) {{
+        float z0, z1;
+        SlidingBlockP2NormalizerDebug dbg;
+        sliding_block_p2_step_debug(&norm, ch0[t], ch1[t], &z0, &z1, false, &dbg);
+        fprintf(out,
+                "{{\\"t\\": %d, \\"med\\": [%.6f, %.6f], \\"mad\\": [%.6f, %.6f], "
+                "\\"z\\": [%.6f, %.6f], \\"frozen\\": %s, \\"frozen_windows\\": %d, \\"window_count\\": %d}}%s",
+                t, dbg.med[0], dbg.med[1], dbg.mad[0], dbg.mad[1],
+                dbg.z[0], dbg.z[1], dbg.frozen ? "true" : "false",
+                dbg.frozen_windows, dbg.window_count,
+                (t == {n_steps - 1}) ? "" : ", ");
+    }}
+    fprintf(out, "]\\n");
+    fclose(out);
+    return 0;
+}}
+""")
+
+            res_run = self._compile_and_run_c(
+                c_runner_src,
+                PIPELINE_H_DIR,
+                ["-Wall", "-Wextra", "-O2"],
+                "sbp2_parity_dbg",
+            )
+            self.assertEqual(
+                res_run.returncode, 0, f"SlidingBlockP2 Parity runner execution failed:\n{res_run.stderr}"
+            )
+
+            with open(out_json_path, "r", encoding="utf-8") as f:
+                c_logs = json.load(f)
+
+        self.assertEqual(len(c_logs), n_steps)
+
+        # 1. Warm-up verification
+        for t in range(warmup_windows):
+            p, c = py_logs[t], c_logs[t]
+            self.assertEqual(p["z"], [0.0, 0.0])
+            self.assertEqual(c["z"], [0.0, 0.0])
+            self.assertFalse(p["frozen"])
+            self.assertEqual(p["frozen"], c["frozen"])
+
+        # 2. Post-warm-up verification
+        max_post_z_diff = 0.0
+        for t in range(warmup_windows, n_steps):
+            p, c = py_logs[t], c_logs[t]
+            self.assertEqual(p["frozen"], c["frozen"])
+            self.assertEqual(p["frozen_windows"], c["frozen_windows"])
+            self.assertEqual(p["window_count"], c["window_count"])
+            for ch in range(2):
+                dm = abs(p["med"][ch] - c["med"][ch])
+                ds = abs(p["mad"][ch] - c["mad"][ch])
+                dz = abs(p["z"][ch] - c["z"][ch])
+                max_post_z_diff = max(max_post_z_diff, dz)
+                self.assertLess(dm, 1e-3, f"SBP2 Post-warmup med disparity ch{ch} t={t}: {dm}")
+                self.assertLess(ds, 1e-3, f"SBP2 Post-warmup mad disparity ch{ch} t={t}: {ds}")
+                self.assertLess(dz, 1e-3, f"SBP2 Post-warmup z disparity ch{ch} t={t}: {dz}")
 
         self.assertLess(max_post_z_diff, 1e-3)
 

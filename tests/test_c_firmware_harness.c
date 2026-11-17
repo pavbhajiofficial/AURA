@@ -483,6 +483,54 @@ static bool test_leaky_bucket_governor_q16(void) {
 }
 
 // ==============================================================================
+// Test 10: Fixed-Horizon Sliding-Block P^2 Normalizer (900-Window Horizon)
+// ==============================================================================
+static bool test_sliding_block_p2_normalizer_c(void) {
+    printf("--- Running Test 10: Fixed-Horizon Sliding-Block P^2 Normalizer ---\n");
+
+    HARNESS_ASSERT(sizeof(SlidingBlockP2Normalizer) == 644U, "SlidingBlockP2Normalizer struct size must equal 644 bytes");
+    HARNESS_ASSERT(sizeof(SlidingBlockP2Normalizer) < 768U, "SlidingBlockP2Normalizer must stay compact (<768 B)");
+
+    SlidingBlockP2Normalizer norm;
+    sliding_block_p2_init(&norm, 10); // 10-window warmup, 10 x 90-window blocks = 900s horizon
+
+    float z0 = 0.0f, z1 = 0.0f;
+    // Feed 900 windows at baseline ~100.0f (10 full blocks)
+    for (int i = 0; i < 900; i++) {
+        float v = 100.0f + (float)(i % 5) - 2.0f;
+        sliding_block_p2_step(&norm, v, v, &z0, &z1, false);
+    }
+    HARNESS_ASSERT(norm.block_count == 10, "Must fill all 10 sliding blocks after 900 windows");
+    HARNESS_ASSERT_NEAR(norm.med[0], 100.0f, 1.5f, "Initial 900-window median must match ~100.0");
+
+    // Verify outlier freeze and 30s timeout safeguard on SlidingBlockP2Normalizer
+    sliding_block_p2_step(&norm, 1000.0f, 1000.0f, &z0, &z1, false);
+    HARNESS_ASSERT(z0 > 5.0f, "Outlier spike z0 must exceed threshold 5.0");
+    HARNESS_ASSERT(norm.frozen_windows == 1, "SlidingBlockP2 must freeze on outlier > 5.0");
+    for (int i = 0; i < 29; i++) {
+        sliding_block_p2_step(&norm, 1000.0f, 1000.0f, &z0, &z1, false);
+    }
+    HARNESS_ASSERT(norm.frozen_windows == 30, "SlidingBlockP2 must cap freeze at 30 windows");
+    sliding_block_p2_step(&norm, 1000.0f, 1000.0f, &z0, &z1, false);
+    HARNESS_ASSERT(norm.frozen_windows == 0, "SlidingBlockP2 30s timeout must reset frozen_windows");
+
+    // Verify finite-horizon forgetting when baseline shifts from 100.0f to 500.0f over 900 windows
+    sliding_block_p2_init_ext(&norm, 10, 90, false, 10.0f, 0.0f, 30);
+    for (int i = 0; i < 900; i++) {
+        float v = 100.0f + (float)(i % 5) - 2.0f;
+        sliding_block_p2_step(&norm, v, v, &z0, &z1, false);
+    }
+    for (int i = 0; i < 900; i++) {
+        float v = 500.0f + (float)(i % 5) - 2.0f;
+        sliding_block_p2_step(&norm, v, v, &z0, &z1, false);
+    }
+    HARNESS_ASSERT_NEAR(norm.med[0], 500.0f, 2.0f, "SlidingBlockP2 must forget stale 100.0 baseline after 900 windows");
+
+    printf("  -> [PASSED] SlidingBlockP2Normalizer (644 B) finite-horizon forgetting & freeze verified.\n\n");
+    return true;
+}
+
+// ==============================================================================
 // Main Test Runner
 // ==============================================================================
 int main(void) {
@@ -500,6 +548,7 @@ int main(void) {
     ok = ok && test_evidence_accumulator_c();
     ok = ok && test_streaming_normalizer_c();
     ok = ok && test_leaky_bucket_governor_q16();
+    ok = ok && test_sliding_block_p2_normalizer_c();
 
     printf("================================================================================\n");
     if (ok) {

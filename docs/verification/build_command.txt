@@ -1,8 +1,15 @@
-# Cortex-M4F Firmware Test Harness Compile Check:
-arm-none-eabi-gcc -std=c99 -Wall -Wextra -O3 -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -Ifirmware/aura_ad8232_firmware -c tests/test_c_firmware_harness.c -o test_c_firmware_harness.o
+AURA Firmware Normalizer Size Verification Build Command
+=========================================================
+Target Architecture: ARM Cortex-M4F (Nordic nRF52840, Seeed Studio XIAO BLE)
+Toolchain: GNU Arm Embedded Toolchain 9-2019-q4-major (arm-none-eabi-gcc 9.2.1)
 
-# Cortex-M4F ELF & Linker Map Size Verification Build:
-arm-none-eabi-gcc -std=c99 -Wall -Wextra -O3 -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard --specs=nosys.specs -Ifirmware/aura_ad8232_firmware -c size_test.c -o size_test.o
-arm-none-eabi-gcc -std=c99 -Wall -Wextra -O3 -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard --specs=nosys.specs size_test.o -Wl,-Map=size_test.map -o size_test.elf
-arm-none-eabi-nm -S --size-sort size_test.elf
-arm-none-eabi-size size_test.elf
+NOTE ON HARNESS SCOPE:
+The memory and binary size numbers in this directory (size_test.map, normalizer_nm_output.txt,
+and normalizer_size_output.txt) are generated from a standalone size_test harness that isolates
+the AURA normalization and streaming pipeline algorithms (StreamingNormalizer: 396 bytes,
+SlidingBlockP2Normalizer: 644 bytes).
+Full firmware sketch builds (including the Nordic SoftDevice, Arduino core, BLE stack,
+and peripheral drivers) are documented separately in arduino_sketch_sizes.txt and BUILD_NOTES.md.
+
+Command:
+C:\Users\kurap\AppData\Local\Arduino15\packages\Seeeduino\tools\arm-none-eabi-gcc\9-2019q4\bin\arm-none-eabi-gcc.exe -std=c99 -O3 -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard --specs=nosys.specs -IC:\Users\kurap\OneDrive\Desktop\Semester 3\Embedded Systems Architecture\AURA\AURA\firmware\aura_ad8232_firmware C:\Users\kurap\OneDrive\Desktop\Semester 3\Embedded Systems Architecture\AURA\AURA\scratch\size_test.c -Wl,-Map=C:\Users\kurap\OneDrive\Desktop\Semester 3\Embedded Systems Architecture\AURA\AURA\docs\verification\size_test.map -o C:\Users\kurap\OneDrive\Desktop\Semester 3\Embedded Systems Architecture\AURA\AURA\docs\verification\size_test.elf

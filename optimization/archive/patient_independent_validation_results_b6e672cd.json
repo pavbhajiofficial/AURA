@@ -1,0 +1,67 @@
+{
+  "execution_metadata": {
+    "harness_git_commit": "b1fc6f7579eecab5115f57b1056e7a65c6513539",
+    "warmup_exclusion_sec": 60.0,
+    "archived_prior_json": "optimization/archive/patient_independent_validation_results_b481dcd.json"
+  },
+  "patients_evaluated": [
+    "sub-001",
+    "sub-002",
+    "sub-004",
+    "sub-011"
+  ],
+  "evaluation_protocol": "4-fold leave-one-patient-out (LOPO) across all 14 clinical seizures (warmup_sec=60s)",
+  "total_clinical_seizures": 14,
+  "total_recording_hours": 55.57,
+  "target_clinical_budget_fa_per_24h": 5.0,
+  "canonical_event_sensitivity": 0.0,
+  "seizures_caught": 0,
+  "bootstrap_95ci_sensitivity": [
+    0.0,
+    0.0
+  ],
+  "average_fa_per_hour": 0.1979,
+  "average_fa_per_24h": 4.75,
+  "median_delay_sec": null,
+  "exact_poisson_p_value_achieved": 0.0972,
+  "exact_poisson_p_value_target": 0.102,
+  "statistical_significance_verdict": "With warmup_sec=60s enforced across all budgets, achieved FastGRNN FARs range from 4.75 to 7.34 FA/24h with achieved Poisson 1-hit reference p-values 0.0972 to 0.1462; at budget 5.0 FA/24h, FastGRNN caught 0/14 seizures (0.0%).",
+  "published_sota_sensitivity_range": [
+    0.538,
+    0.74
+  ],
+  "published_sota_fa_per_24h_range": [
+    10.0,
+    25.0
+  ],
+  "patient_breakdown": {
+    "sub-001": {
+      "seizures_caught": 0,
+      "total_seizures": 1,
+      "sensitivity": 0.0,
+      "fa_per_24h": 0.0,
+      "threshold": 0.9938
+    },
+    "sub-002": {
+      "seizures_caught": 0,
+      "total_seizures": 8,
+      "sensitivity": 0.0,
+      "fa_per_24h": 0.0,
+      "threshold": 0.9567
+    },
+    "sub-004": {
+      "seizures_caught": 0,
+      "total_seizures": 4,
+      "sensitivity": 0.0,
+      "fa_per_24h": 0.0,
+      "threshold": 0.9953
+    },
+    "sub-011": {
+      "seizures_caught": 0,
+      "total_seizures": 1,
+      "sensitivity": 0.0,
+      "fa_per_24h": 45.56,
+      "threshold": 0.9758
+    }
+  }
+}

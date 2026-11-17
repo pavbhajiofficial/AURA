@@ -1,6 +1,22 @@
 {
+  "provenance": {
+    "timestamp_utc": "2026-11-16T20:26:17Z",
+    "harness_script": "C:/Users/kurap/OneDrive/Desktop/Semester 3/Embedded Systems Architecture/AURA/AURA/optimization/run_warmup_audit.py",
+    "harness_script_sha256": "7be4f2b01d85095d36c80986e34cb20ae57c64321c7c6e015cda75feb65393b4",
+    "pre_registration_config": "configs/pre_registered_factorial_config_v4.json",
+    "pre_registration_config_sha256": "3e0349723535ebbc164fe7dd9eb4e6e501de530fa34ff18ed41058f14bc749c1",
+    "artifact_sha256": {
+      "optimization/provenance.py": "02ac661ed16b63d2bb566092b74f38c791eca9c93bd6b373482483677331c84a",
+      "optimization/eval_utils.py": "66654e9c910bac7e4dafef5cb248ba076e23716d9973cd47f16c6d3297f4f38d",
+      "optimization/evidence_accumulator.py": "18af7860901c7007a9e4fb042e759031ae0dd8c5bbc372dd21d998af08de8023",
+      "optimization/streaming_calibration.py": "9141ca954499ea1fac42e9bb27db44a36d9e0e0639123f1063b043c55a9148f8",
+      "firmware/aura_ad8232_firmware/aura_ad8232_pipeline.h": "398bf457b72dab9c3af31e2b1715de2678d106b6dafa4ae826e16f25a8781a42"
+    }
+  },
   "execution_metadata": {
-    "harness_git_commit": "b1fc6f7579eecab5115f57b1056e7a65c6513539",
+    "harness_script": "optimization/run_warmup_audit.py",
+    "harness_script_sha256": "7be4f2b01d85095d36c80986e34cb20ae57c64321c7c6e015cda75feb65393b4",
+    "pre_registration_config_sha256": "3e0349723535ebbc164fe7dd9eb4e6e501de530fa34ff18ed41058f14bc749c1",
     "warmup_exclusion_sec": 60.0,
     "rule": "Alarms at t < 60.0 s (and before estimator initialization) are excluded from seizure hits and counted as false alarms.",
     "target_early_seizure": {
@@ -17,6 +33,10 @@
         3.0,
         60.0
       ]
+    },
+    "archived_prior_results": {
+      "archived_path": "optimization/archive/warmup_exclusion_audit_d9bc7bb0.json",
+      "archived_sha256": "d9bc7bb006ab8093270d6011b1e0d1a7c4d7d2aeed49a0f27d5d8d90b1ab53f9"
     }
   },
   "comparisons": {

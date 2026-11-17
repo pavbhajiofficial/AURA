@@ -1,0 +1,546 @@
+{
+  "execution_metadata": {
+    "harness_git_commit": "b1fc6f7579eecab5115f57b1056e7a65c6513539",
+    "warmup_exclusion_sec": 60.0,
+    "mad_floor_log10_ll": 0.0001,
+    "archived_prior_json": "optimization/archive/calibration_comparison_results_b481dcd.json"
+  },
+  "linker_sram_breakdown": {
+    "system_buffers": {
+      "sliding_ring_buffer": {
+        "description": "Dual-channel 4-second audio/EEG sample ring buffer (2 ch * 1024 float32)",
+        "bytes": 8192
+      },
+      "feature_extraction_dwt": {
+        "description": "DWT sub-band decompositions and spectral energy work buffers",
+        "bytes": 4096
+      }
+    },
+    "normalizers": {
+      "Static Frozen (15-min)": {
+        "description": "Static 15-minute FIFO buffer storing raw feature window metrics (2 ch * 900 windows * 4 B)",
+        "normalizer_bytes": 7200,
+        "total_system_sram_bytes": 19488,
+        "sram_saving_vs_fifo_bytes": 0,
+        "sram_saving_vs_fifo_pct": 0.0
+      },
+      "P^2 Streaming Quantiles (40 B/ch)": {
+        "description": "5-marker piecewise-parabolic quantile estimator for Median & MAD (2 ch * 10 float32 markers)",
+        "normalizer_bytes": 80,
+        "total_system_sram_bytes": 12368,
+        "sram_saving_vs_fifo_bytes": 7120,
+        "sram_saving_vs_fifo_pct": 36.53
+      },
+      "EWMA Moments (8 B/ch)": {
+        "description": "Exponentially weighted moving mean & variance (2 ch * 2 float32 scalars)",
+        "normalizer_bytes": 16,
+        "total_system_sram_bytes": 12304,
+        "sram_saving_vs_fifo_bytes": 7184,
+        "sram_saving_vs_fifo_pct": 36.86
+      },
+      "Robbins-Monro Sign-Step (8 B/ch)": {
+        "description": "Stochastic sign-step approximation of Median & MAD (2 ch * 2 float32 scalars)",
+        "normalizer_bytes": 16,
+        "total_system_sram_bytes": 12304,
+        "sram_saving_vs_fifo_bytes": 7184,
+        "sram_saving_vs_fifo_pct": 36.86
+      }
+    }
+  },
+  "main_comparison": {
+    "Static Frozen (15-min)": {
+      "specifications": {
+        "ram_bytes_per_ch": 3600,
+        "adapt": "No (Frozen after 15 min)",
+        "complexity": "High RAM FIFO (7.2 KB)",
+        "normalizer_sram_bytes": 7200,
+        "total_system_sram_bytes": 19488,
+        "sram_saving_vs_fifo_pct": 0.0
+      },
+      "budgets": {
+        "10.0": {
+          "achieved_far_24h": 38.44,
+          "hits": 4,
+          "sensitivity_pct": 28.6,
+          "ci_95": [
+            0.0,
+            54.5
+          ],
+          "threshold": 10.0
+        },
+        "24.0": {
+          "achieved_far_24h": 38.44,
+          "hits": 4,
+          "sensitivity_pct": 28.6,
+          "ci_95": [
+            0.0,
+            54.5
+          ],
+          "threshold": 10.0
+        },
+        "48.0": {
+          "achieved_far_24h": 38.44,
+          "hits": 4,
+          "sensitivity_pct": 28.6,
+          "ci_95": [
+            0.0,
+            54.5
+          ],
+          "threshold": 10.0
+        }
+      }
+    },
+    "EWMA Moments (alpha=0.005)": {
+      "specifications": {
+        "ram_bytes_per_ch": 8,
+        "adapt": "Yes (Continuous EWMA)",
+        "complexity": "O(1) 4 MACs",
+        "normalizer_sram_bytes": 16,
+        "total_system_sram_bytes": 12304,
+        "sram_saving_vs_fifo_pct": 36.86
+      },
+      "budgets": {
+        "10.0": {
+          "achieved_far_24h": 17.27,
+          "hits": 1,
+          "sensitivity_pct": 7.1,
+          "ci_95": [
+            0.0,
+            12.0
+          ],
+          "threshold": 10.0
+        },
+        "24.0": {
+          "achieved_far_24h": 23.75,
+          "hits": 1,
+          "sensitivity_pct": 7.1,
+          "ci_95": [
+            0.0,
+            12.0
+          ],
+          "threshold": 8.079
+        },
+        "48.0": {
+          "achieved_far_24h": 47.94,
+          "hits": 1,
+          "sensitivity_pct": 7.1,
+          "ci_95": [
+            0.0,
+            12.0
+          ],
+          "threshold": 4.567
+        }
+      }
+    },
+    "Robbins-Monro Sign-Step (eta=0.005)": {
+      "specifications": {
+        "ram_bytes_per_ch": 8,
+        "adapt": "Yes (Continuous Sign-Step)",
+        "complexity": "O(1) 2 branches + 2 adds",
+        "normalizer_sram_bytes": 16,
+        "total_system_sram_bytes": 12304,
+        "sram_saving_vs_fifo_pct": 36.86
+      },
+      "budgets": {
+        "10.0": {
+          "achieved_far_24h": 34.55,
+          "hits": 2,
+          "sensitivity_pct": 14.3,
+          "ci_95": [
+            0.0,
+            24.0
+          ],
+          "threshold": 10.0
+        },
+        "24.0": {
+          "achieved_far_24h": 34.55,
+          "hits": 2,
+          "sensitivity_pct": 14.3,
+          "ci_95": [
+            0.0,
+            24.0
+          ],
+          "threshold": 10.0
+        },
+        "48.0": {
+          "achieved_far_24h": 47.94,
+          "hits": 3,
+          "sensitivity_pct": 21.4,
+          "ci_95": [
+            0.0,
+            36.0
+          ],
+          "threshold": 7.666
+        }
+      }
+    },
+    "P^2 Streaming Quantiles (40 B/ch)": {
+      "specifications": {
+        "ram_bytes_per_ch": 40,
+        "adapt": "Yes (Continuous P^2 Parabolic)",
+        "complexity": "O(1) 10 parabolic interp",
+        "normalizer_sram_bytes": 80,
+        "total_system_sram_bytes": 12368,
+        "sram_saving_vs_fifo_pct": 36.53
+      },
+      "budgets": {
+        "10.0": {
+          "achieved_far_24h": 9.5,
+          "hits": 0,
+          "sensitivity_pct": 0.0,
+          "ci_95": [
+            0.0,
+            0.0
+          ],
+          "threshold": 7.592
+        },
+        "24.0": {
+          "achieved_far_24h": 23.32,
+          "hits": 4,
+          "sensitivity_pct": 28.6,
+          "ci_95": [
+            0.0,
+            48.0
+          ],
+          "threshold": 4.599
+        },
+        "48.0": {
+          "achieved_far_24h": 47.94,
+          "hits": 4,
+          "sensitivity_pct": 28.6,
+          "ci_95": [
+            0.0,
+            48.0
+          ],
+          "threshold": 3.491
+        }
+      }
+    }
+  },
+  "parameter_sweeps": {
+    "ewma_alpha_sweep": {
+      "0.0005": {
+        "10.0": {
+          "achieved_far_24h": 12.09,
+          "hits": 2,
+          "sensitivity_pct": 14.3,
+          "ci_95": [
+            0.0,
+            24.0
+          ],
+          "threshold": 10.0
+        },
+        "24.0": {
+          "achieved_far_24h": 23.75,
+          "hits": 2,
+          "sensitivity_pct": 14.3,
+          "ci_95": [
+            0.0,
+            24.0
+          ],
+          "threshold": 5.869
+        },
+        "48.0": {
+          "achieved_far_24h": 47.94,
+          "hits": 2,
+          "sensitivity_pct": 14.3,
+          "ci_95": [
+            0.0,
+            24.0
+          ],
+          "threshold": 3.027
+        }
+      },
+      "0.001": {
+        "10.0": {
+          "achieved_far_24h": 14.68,
+          "hits": 3,
+          "sensitivity_pct": 21.4,
+          "ci_95": [
+            0.0,
+            36.0
+          ],
+          "threshold": 10.0
+        },
+        "24.0": {
+          "achieved_far_24h": 23.32,
+          "hits": 3,
+          "sensitivity_pct": 21.4,
+          "ci_95": [
+            0.0,
+            36.0
+          ],
+          "threshold": 7.465
+        },
+        "48.0": {
+          "achieved_far_24h": 47.94,
+          "hits": 2,
+          "sensitivity_pct": 14.3,
+          "ci_95": [
+            0.0,
+            24.0
+          ],
+          "threshold": 3.63
+        }
+      },
+      "0.005": {
+        "10.0": {
+          "achieved_far_24h": 17.27,
+          "hits": 1,
+          "sensitivity_pct": 7.1,
+          "ci_95": [
+            0.0,
+            12.0
+          ],
+          "threshold": 10.0
+        },
+        "24.0": {
+          "achieved_far_24h": 23.75,
+          "hits": 1,
+          "sensitivity_pct": 7.1,
+          "ci_95": [
+            0.0,
+            12.0
+          ],
+          "threshold": 8.079
+        },
+        "48.0": {
+          "achieved_far_24h": 47.94,
+          "hits": 1,
+          "sensitivity_pct": 7.1,
+          "ci_95": [
+            0.0,
+            12.0
+          ],
+          "threshold": 4.567
+        }
+      },
+      "0.01": {
+        "10.0": {
+          "achieved_far_24h": 18.57,
+          "hits": 0,
+          "sensitivity_pct": 0.0,
+          "ci_95": [
+            0.0,
+            0.0
+          ],
+          "threshold": 10.0
+        },
+        "24.0": {
+          "achieved_far_24h": 23.32,
+          "hits": 1,
+          "sensitivity_pct": 7.1,
+          "ci_95": [
+            0.0,
+            12.0
+          ],
+          "threshold": 8.558
+        },
+        "48.0": {
+          "achieved_far_24h": 47.94,
+          "hits": 1,
+          "sensitivity_pct": 7.1,
+          "ci_95": [
+            0.0,
+            12.0
+          ],
+          "threshold": 4.6
+        }
+      },
+      "0.05": {
+        "10.0": {
+          "achieved_far_24h": 27.64,
+          "hits": 0,
+          "sensitivity_pct": 0.0,
+          "ci_95": [
+            0.0,
+            0.0
+          ],
+          "threshold": 10.0
+        },
+        "24.0": {
+          "achieved_far_24h": 27.64,
+          "hits": 0,
+          "sensitivity_pct": 0.0,
+          "ci_95": [
+            0.0,
+            0.0
+          ],
+          "threshold": 10.0
+        },
+        "48.0": {
+          "achieved_far_24h": 47.07,
+          "hits": 0,
+          "sensitivity_pct": 0.0,
+          "ci_95": [
+            0.0,
+            0.0
+          ],
+          "threshold": 5.742
+        }
+      }
+    },
+    "robbins_monro_eta_sweep": {
+      "0.001": {
+        "10.0": {
+          "achieved_far_24h": 22.46,
+          "hits": 3,
+          "sensitivity_pct": 21.4,
+          "ci_95": [
+            0.0,
+            36.0
+          ],
+          "threshold": 10.0
+        },
+        "24.0": {
+          "achieved_far_24h": 23.75,
+          "hits": 3,
+          "sensitivity_pct": 21.4,
+          "ci_95": [
+            0.0,
+            36.0
+          ],
+          "threshold": 9.609
+        },
+        "48.0": {
+          "achieved_far_24h": 46.64,
+          "hits": 4,
+          "sensitivity_pct": 28.6,
+          "ci_95": [
+            0.0,
+            48.0
+          ],
+          "threshold": 5.601
+        }
+      },
+      "0.005": {
+        "10.0": {
+          "achieved_far_24h": 34.55,
+          "hits": 2,
+          "sensitivity_pct": 14.3,
+          "ci_95": [
+            0.0,
+            24.0
+          ],
+          "threshold": 10.0
+        },
+        "24.0": {
+          "achieved_far_24h": 34.55,
+          "hits": 2,
+          "sensitivity_pct": 14.3,
+          "ci_95": [
+            0.0,
+            24.0
+          ],
+          "threshold": 10.0
+        },
+        "48.0": {
+          "achieved_far_24h": 47.94,
+          "hits": 3,
+          "sensitivity_pct": 21.4,
+          "ci_95": [
+            0.0,
+            36.0
+          ],
+          "threshold": 7.666
+        }
+      },
+      "0.01": {
+        "10.0": {
+          "achieved_far_24h": 35.41,
+          "hits": 2,
+          "sensitivity_pct": 14.3,
+          "ci_95": [
+            0.0,
+            24.0
+          ],
+          "threshold": 10.0
+        },
+        "24.0": {
+          "achieved_far_24h": 35.41,
+          "hits": 2,
+          "sensitivity_pct": 14.3,
+          "ci_95": [
+            0.0,
+            24.0
+          ],
+          "threshold": 10.0
+        },
+        "48.0": {
+          "achieved_far_24h": 47.94,
+          "hits": 2,
+          "sensitivity_pct": 14.3,
+          "ci_95": [
+            0.0,
+            24.0
+          ],
+          "threshold": 8.176
+        }
+      },
+      "0.02": {
+        "10.0": {
+          "achieved_far_24h": 43.62,
+          "hits": 2,
+          "sensitivity_pct": 14.3,
+          "ci_95": [
+            0.0,
+            24.0
+          ],
+          "threshold": 10.0
+        },
+        "24.0": {
+          "achieved_far_24h": 43.62,
+          "hits": 2,
+          "sensitivity_pct": 14.3,
+          "ci_95": [
+            0.0,
+            24.0
+          ],
+          "threshold": 10.0
+        },
+        "48.0": {
+          "achieved_far_24h": 47.5,
+          "hits": 2,
+          "sensitivity_pct": 14.3,
+          "ci_95": [
+            0.0,
+            24.0
+          ],
+          "threshold": 9.34
+        }
+      },
+      "0.05": {
+        "10.0": {
+          "achieved_far_24h": 69.1,
+          "hits": 1,
+          "sensitivity_pct": 7.1,
+          "ci_95": [
+            0.0,
+            12.0
+          ],
+          "threshold": 10.0
+        },
+        "24.0": {
+          "achieved_far_24h": 69.1,
+          "hits": 1,
+          "sensitivity_pct": 7.1,
+          "ci_95": [
+            0.0,
+            12.0
+          ],
+          "threshold": 10.0
+        },
+        "48.0": {
+          "achieved_far_24h": 69.1,
+          "hits": 1,
+          "sensitivity_pct": 7.1,
+          "ci_95": [
+            0.0,
+            12.0
+          ],
+          "threshold": 10.0
+        }
+      }
+    }
+  }
+}

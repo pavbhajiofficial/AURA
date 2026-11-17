@@ -1,0 +1,377 @@
+{
+  "execution_metadata": {
+    "harness_git_commit": "b1fc6f7579eecab5115f57b1056e7a65c6513539",
+    "warmup_exclusion_sec": 60.0,
+    "archived_prior_json": "optimization/archive/prior_art_comparison_report_b6283de.json"
+  },
+  "logesparan_or": {
+    "overall_sensitivity": 28.57142857142857,
+    "caught_count": 4,
+    "total_seizures": 14,
+    "overall_fa_24h": 11.17795458955948,
+    "fold_results": {
+      "sub-001": {
+        "selected_threshold": 5.375,
+        "test_hits": 0,
+        "test_sz": 1,
+        "test_sensitivity": 0.0,
+        "test_fa": 1,
+        "test_hours": 13.703888888888887,
+        "test_fa_24h": 1.751327684761017
+      },
+      "sub-002": {
+        "selected_threshold": 7.125,
+        "test_hits": 3,
+        "test_sz": 8,
+        "test_sensitivity": 37.5,
+        "test_fa": 0,
+        "test_hours": 17.807222222222222,
+        "test_fa_24h": 0.0
+      },
+      "sub-004": {
+        "selected_threshold": 4.875,
+        "test_hits": 1,
+        "test_sz": 4,
+        "test_sensitivity": 25.0,
+        "test_fa": 23,
+        "test_hours": 18.5,
+        "test_fa_24h": 29.83783783783784
+      },
+      "sub-011": {
+        "selected_threshold": 5.375,
+        "test_hits": 0,
+        "test_sz": 1,
+        "test_sensitivity": 0.0,
+        "test_fa": 2,
+        "test_hours": 5.813055555555556,
+        "test_fa_24h": 8.257275290294833
+      }
+    },
+    "caught_map": {
+      "sub-001_ses-01_task-szMonitoring_run-07_eeg_sz1": false,
+      "sub-002_ses-01_task-szMonitoring_run-01_eeg_sz1": false,
+      "sub-002_ses-01_task-szMonitoring_run-01_eeg_sz2": false,
+      "sub-002_ses-01_task-szMonitoring_run-02_eeg_sz1": false,
+      "sub-002_ses-01_task-szMonitoring_run-02_eeg_sz2": false,
+      "sub-002_ses-01_task-szMonitoring_run-09_eeg_sz1": true,
+      "sub-002_ses-01_task-szMonitoring_run-09_eeg_sz2": true,
+      "sub-002_ses-01_task-szMonitoring_run-09_eeg_sz3": true,
+      "sub-002_ses-01_task-szMonitoring_run-09_eeg_sz4": false,
+      "sub-004_ses-01_task-szMonitoring_run-01_eeg_sz1": false,
+      "sub-004_ses-01_task-szMonitoring_run-01_eeg_sz2": true,
+      "sub-004_ses-01_task-szMonitoring_run-01_eeg_sz3": false,
+      "sub-004_ses-01_task-szMonitoring_run-01_eeg_sz4": false,
+      "sub-011_ses-01_task-szMonitoring_run-02_eeg_sz1": false
+    },
+    "notifs_by_rec": {
+      "sub-001_ses-01_task-szMonitoring_run-02_eeg": [],
+      "sub-001_ses-01_task-szMonitoring_run-07_eeg": [
+        22609.0
+      ],
+      "sub-002_ses-01_task-szMonitoring_run-01_eeg": [],
+      "sub-002_ses-01_task-szMonitoring_run-02_eeg": [],
+      "sub-002_ses-01_task-szMonitoring_run-09_eeg": [
+        16842.0,
+        22269.0,
+        27770.0
+      ],
+      "sub-004_ses-01_task-szMonitoring_run-01_eeg": [
+        6945.0,
+        8324.0,
+        8554.0,
+        8636.0,
+        11017.0,
+        19254.0,
+        45609.0,
+        46490.0,
+        50049.0,
+        51629.0,
+        54749.0,
+        55090.0,
+        55753.0,
+        56620.0,
+        57828.0,
+        58002.0,
+        58879.0,
+        60345.0,
+        62081.0,
+        64775.0,
+        65299.0,
+        66030.0,
+        66167.0,
+        66375.0
+      ],
+      "sub-011_ses-01_task-szMonitoring_run-02_eeg": [
+        20142.0,
+        20917.0
+      ]
+    }
+  },
+  "logesparan_and": {
+    "overall_sensitivity": 28.57142857142857,
+    "caught_count": 4,
+    "total_seizures": 14,
+    "overall_fa_24h": 33.10394243831077,
+    "fold_results": {
+      "sub-001": {
+        "selected_threshold": 4.0,
+        "test_hits": 0,
+        "test_sz": 1,
+        "test_sensitivity": 0.0,
+        "test_fa": 1,
+        "test_hours": 13.703888888888887,
+        "test_fa_24h": 1.751327684761017
+      },
+      "sub-002": {
+        "selected_threshold": 5.5,
+        "test_hits": 3,
+        "test_sz": 8,
+        "test_sensitivity": 37.5,
+        "test_fa": 0,
+        "test_hours": 17.807222222222222,
+        "test_fa_24h": 0.0
+      },
+      "sub-004": {
+        "selected_threshold": 2.625,
+        "test_hits": 1,
+        "test_sz": 4,
+        "test_sensitivity": 25.0,
+        "test_fa": 75,
+        "test_hours": 18.5,
+        "test_fa_24h": 97.2972972972973
+      },
+      "sub-011": {
+        "selected_threshold": 4.0,
+        "test_hits": 0,
+        "test_sz": 1,
+        "test_sensitivity": 0.0,
+        "test_fa": 1,
+        "test_hours": 5.813055555555556,
+        "test_fa_24h": 4.128637645147417
+      }
+    },
+    "caught_map": {
+      "sub-001_ses-01_task-szMonitoring_run-07_eeg_sz1": false,
+      "sub-002_ses-01_task-szMonitoring_run-01_eeg_sz1": false,
+      "sub-002_ses-01_task-szMonitoring_run-01_eeg_sz2": false,
+      "sub-002_ses-01_task-szMonitoring_run-02_eeg_sz1": false,
+      "sub-002_ses-01_task-szMonitoring_run-02_eeg_sz2": false,
+      "sub-002_ses-01_task-szMonitoring_run-09_eeg_sz1": false,
+      "sub-002_ses-01_task-szMonitoring_run-09_eeg_sz2": true,
+      "sub-002_ses-01_task-szMonitoring_run-09_eeg_sz3": true,
+      "sub-002_ses-01_task-szMonitoring_run-09_eeg_sz4": true,
+      "sub-004_ses-01_task-szMonitoring_run-01_eeg_sz1": false,
+      "sub-004_ses-01_task-szMonitoring_run-01_eeg_sz2": true,
+      "sub-004_ses-01_task-szMonitoring_run-01_eeg_sz3": false,
+      "sub-004_ses-01_task-szMonitoring_run-01_eeg_sz4": false,
+      "sub-011_ses-01_task-szMonitoring_run-02_eeg_sz1": false
+    },
+    "notifs_by_rec": {
+      "sub-001_ses-01_task-szMonitoring_run-02_eeg": [],
+      "sub-001_ses-01_task-szMonitoring_run-07_eeg": [
+        22597.0
+      ],
+      "sub-002_ses-01_task-szMonitoring_run-01_eeg": [],
+      "sub-002_ses-01_task-szMonitoring_run-02_eeg": [],
+      "sub-002_ses-01_task-szMonitoring_run-09_eeg": [
+        22271.0,
+        27796.0,
+        28544.0
+      ],
+      "sub-004_ses-01_task-szMonitoring_run-01_eeg": [
+        6144.0,
+        6922.0,
+        8320.0,
+        8385.0,
+        8555.0,
+        8615.0,
+        11015.0,
+        11209.0,
+        12836.0,
+        13379.0,
+        16140.0,
+        16202.0,
+        16401.0,
+        19251.0,
+        19590.0,
+        23950.0,
+        24030.0,
+        24114.0,
+        24502.0,
+        25200.0,
+        25313.0,
+        27934.0,
+        28032.0,
+        29722.0,
+        31081.0,
+        32867.0,
+        33387.0,
+        35515.0,
+        35589.0,
+        36975.0,
+        37413.0,
+        39645.0,
+        41515.0,
+        42603.0,
+        43094.0,
+        44560.0,
+        44687.0,
+        45609.0,
+        46489.0,
+        48070.0,
+        50048.0,
+        50732.0,
+        51629.0,
+        51754.0,
+        52937.0,
+        54043.0,
+        54748.0,
+        55089.0,
+        55752.0,
+        56128.0,
+        56619.0,
+        57177.0,
+        57827.0,
+        58001.0,
+        58878.0,
+        59124.0,
+        59767.0,
+        60345.0,
+        60420.0,
+        60834.0,
+        61000.0,
+        61314.0,
+        61466.0,
+        62081.0,
+        62756.0,
+        63504.0,
+        63821.0,
+        64250.0,
+        64773.0,
+        65299.0,
+        66029.0,
+        66159.0,
+        66299.0,
+        66374.0,
+        66483.0,
+        66557.0
+      ],
+      "sub-011_ses-01_task-szMonitoring_run-02_eeg": [
+        20176.0
+      ]
+    }
+  },
+  "aura_cusum": {
+    "sensitivity": 42.857142857142854,
+    "caught_count": 6,
+    "total_seizures": 14,
+    "fa_24h": 19.346459866545256,
+    "ci_95": [
+      20.0,
+      63.6
+    ],
+    "null_chance_sensitivity": 1.9285714285714288,
+    "per_patient": {
+      "sub-001": {
+        "selected_threshold": 61.0,
+        "test_hits": 1,
+        "test_sz": 1,
+        "test_sensitivity": 100.0,
+        "test_fa": 21,
+        "test_hours": 13.703888888888887,
+        "test_fa_24h": 36.77788137998136
+      },
+      "sub-002": {
+        "selected_threshold": 95.0,
+        "test_hits": 4,
+        "test_sz": 8,
+        "test_sensitivity": 50.0,
+        "test_fa": 1,
+        "test_hours": 17.807222222222222,
+        "test_fa_24h": 1.3477677596480828
+      },
+      "sub-004": {
+        "selected_threshold": 61.0,
+        "test_hits": 1,
+        "test_sz": 4,
+        "test_sensitivity": 25.0,
+        "test_fa": 23,
+        "test_hours": 18.5,
+        "test_fa_24h": 29.83783783783784
+      },
+      "sub-011": {
+        "selected_threshold": 64.0,
+        "test_hits": 0,
+        "test_sz": 1,
+        "test_sensitivity": 0.0,
+        "test_fa": 0,
+        "test_hours": 5.813055555555556,
+        "test_fa_24h": 0.0
+      }
+    }
+  },
+  "aura_persistence": {
+    "sensitivity": 42.857142857142854,
+    "caught_count": 6,
+    "total_seizures": 14,
+    "fa_24h": 47.72126767081163,
+    "ci_95": [
+      0.0,
+      72.0
+    ],
+    "null_chance_sensitivity": 5.214285714285714,
+    "per_patient": {
+      "sub-001": {
+        "selected_threshold": 7.9,
+        "test_hits": 0,
+        "test_sz": 1,
+        "test_sensitivity": 0.0,
+        "test_fa": 69,
+        "test_hours": 13.703888888888887,
+        "test_fa_24h": 120.84161024851016
+      },
+      "sub-002": {
+        "selected_threshold": 8.0,
+        "test_hits": 6,
+        "test_sz": 8,
+        "test_sensitivity": 75.0,
+        "test_fa": 15,
+        "test_hours": 17.807222222222222,
+        "test_fa_24h": 20.216516394721243
+      },
+      "sub-004": {
+        "selected_threshold": 8.0,
+        "test_hits": 0,
+        "test_sz": 4,
+        "test_sensitivity": 0.0,
+        "test_fa": 27,
+        "test_hours": 18.5,
+        "test_fa_24h": 35.027027027027025
+      },
+      "sub-011": {
+        "selected_threshold": 8.0,
+        "test_hits": 0,
+        "test_sz": 1,
+        "test_sensitivity": 0.0,
+        "test_fa": 0,
+        "test_hours": 5.813055555555556,
+        "test_fa_24h": 0.0
+      }
+    }
+  },
+  "paired_analysis": {
+    "mean_delta_sensitivity": 17.24061789191201,
+    "ci_95_delta_sensitivity": [
+      0.0,
+      50.0
+    ],
+    "p_value_paired": 0.059,
+    "exact_mcnemar_p_value": 0.625,
+    "exact_sign_test_p_value": 0.625,
+    "discordant_pairs": {
+      "aura_only_b": 3,
+      "logesparan_only_c": 1
+    },
+    "overlapping_intervals": true
+  }
+}

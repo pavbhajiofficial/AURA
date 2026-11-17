@@ -1,0 +1,321 @@
+{
+  "execution_metadata": {
+    "harness_git_commit": "b1fc6f7579eecab5115f57b1056e7a65c6513539",
+    "warmup_exclusion_sec": 60.0,
+    "archived_prior_json": "optimization/archive/reproducibility_audit_report_b481dcd.json"
+  },
+  "status": "AUDIT_PASSED_NUMERICAL_PARITY_VERIFIED",
+  "live_numerical_parity_check": {
+    "test_recording": "sub-002_ses-01_task-szMonitoring_run-01_eeg.edf",
+    "windows_tested": 100,
+    "max_absolute_difference": 0.0022995056497165933,
+    "tolerance_atol": 0.001,
+    "parity_passed": true
+  },
+  "dataset": "SeizeIT2 (OpenNeuro ds005873, Creative Commons CC0 1.0 Universal)",
+  "audit_timestamp": "2026-11-09T23:10:20.029037",
+  "total_recording_hours": 55.824,
+  "total_clinical_seizures": 14,
+  "total_feature_windows": 400128,
+  "total_seizure_windows": 2880,
+  "raw_recordings": [
+    {
+      "patient_id": "sub-001",
+      "run": "run-02",
+      "edf_file": "data/seizeit2/sub-001/ses-01/eeg/sub-001_ses-01_task-szMonitoring_run-02_eeg.edf",
+      "edf_sha256": "f89acc0ec6c04d7ccce87c3d9334da1b92563d56590fdd107a7740e83a16ae78",
+      "tsv_file": "data/seizeit2/sub-001/ses-01/eeg/sub-001_ses-01_task-szMonitoring_run-02_events.tsv",
+      "tsv_sha256": "a53cfe440df5b1e074179c540ec0180e013f16cb156167f5c076c444e9f26ebb",
+      "sampling_rate_hz": 256.0,
+      "total_samples": 5072896,
+      "duration_sec": 19816.0,
+      "duration_hours": 5.504,
+      "channels": [
+        "BTEleft SD",
+        "CROSStop SD"
+      ],
+      "seizures": []
+    },
+    {
+      "patient_id": "sub-001",
+      "run": "run-07",
+      "edf_file": "data/seizeit2/sub-001/ses-01/eeg/sub-001_ses-01_task-szMonitoring_run-07_eeg.edf",
+      "edf_sha256": "2031907bf7868276b7829e299c04773fa3efa1241ca3f09266c931d8ecb02f8a",
+      "tsv_file": "data/seizeit2/sub-001/ses-01/eeg/sub-001_ses-01_task-szMonitoring_run-07_events.tsv",
+      "tsv_sha256": "449594b3ea32cc64acca33023b09ddb2a2e571058ba2b9ec4b54505d469133e5",
+      "sampling_rate_hz": 256.0,
+      "total_samples": 7556608,
+      "duration_sec": 29518.0,
+      "duration_hours": 8.199,
+      "channels": [
+        "BTEleft SD",
+        "CROSStop SD"
+      ],
+      "seizures": [
+        {
+          "onset_sec": 16300.0,
+          "duration_sec": 143.0,
+          "type": "sz_foc_ia_m_tonic"
+        }
+      ]
+    },
+    {
+      "patient_id": "sub-002",
+      "run": "run-01",
+      "edf_file": "data/seizeit2/sub-002/ses-01/eeg/sub-002_ses-01_task-szMonitoring_run-01_eeg.edf",
+      "edf_sha256": "3956bb86c16897952b7ddd06c028335013c524ef95f9d2d7ee00f2e35f6d2d8f",
+      "tsv_file": "data/seizeit2/sub-002/ses-01/eeg/sub-002_ses-01_task-szMonitoring_run-01_events.tsv",
+      "tsv_sha256": "54d2ba9b5fff5c656f460994ca050ae9ccfb2f3895844fa8f87142a18c969976",
+      "sampling_rate_hz": 256.0,
+      "total_samples": 2913280,
+      "duration_sec": 11380.0,
+      "duration_hours": 3.161,
+      "channels": [
+        "BTEleft SD",
+        "CROSStop SD"
+      ],
+      "seizures": [
+        {
+          "onset_sec": 4046.0,
+          "duration_sec": 20.0,
+          "type": "sz_foc_a_nm"
+        },
+        {
+          "onset_sec": 10629.0,
+          "duration_sec": 181.0,
+          "type": "sz_foc_ia_m_hyperkinetic"
+        }
+      ]
+    },
+    {
+      "patient_id": "sub-002",
+      "run": "run-02",
+      "edf_file": "data/seizeit2/sub-002/ses-01/eeg/sub-002_ses-01_task-szMonitoring_run-02_eeg.edf",
+      "edf_sha256": "8e42d6e395804f631880a5a0cb4bedcd4384f2351543605c17a7eb093e03d415",
+      "tsv_file": "data/seizeit2/sub-002/ses-01/eeg/sub-002_ses-01_task-szMonitoring_run-02_events.tsv",
+      "tsv_sha256": "3265d913fe50c0e4ce613334d6cff7e813055b3f99c2745acfd5beb22cbaf323",
+      "sampling_rate_hz": 256.0,
+      "total_samples": 6142464,
+      "duration_sec": 23994.0,
+      "duration_hours": 6.665,
+      "channels": [
+        "BTEleft SD",
+        "CROSStop SD"
+      ],
+      "seizures": [
+        {
+          "onset_sec": 5224.0,
+          "duration_sec": 112.0,
+          "type": "sz_foc_a_m_hyperkinetic"
+        },
+        {
+          "onset_sec": 13745.0,
+          "duration_sec": 180.0,
+          "type": "sz_foc_ia_m_hyperkinetic"
+        }
+      ]
+    },
+    {
+      "patient_id": "sub-002",
+      "run": "run-09",
+      "edf_file": "data/seizeit2/sub-002/ses-01/eeg/sub-002_ses-01_task-szMonitoring_run-09_eeg.edf",
+      "edf_sha256": "94f8edfec7dbaa26789af8c4755c816bb0a6620661ea83ad590bc8cc83ea71f0",
+      "tsv_file": "data/seizeit2/sub-002/ses-01/eeg/sub-002_ses-01_task-szMonitoring_run-09_events.tsv",
+      "tsv_sha256": "1217a8350ffa15de6732450bedc389140492fe2f63f6042be307a86ed46d459b",
+      "sampling_rate_hz": 256.0,
+      "total_samples": 7355392,
+      "duration_sec": 28732.0,
+      "duration_hours": 7.981,
+      "channels": [
+        "BTEleft SD",
+        "CROSStop SD"
+      ],
+      "seizures": [
+        {
+          "onset_sec": 16790.0,
+          "duration_sec": 59.0,
+          "type": "sz_foc_ia_m_hyperkinetic"
+        },
+        {
+          "onset_sec": 22216.0,
+          "duration_sec": 118.0,
+          "type": "sz_foc_ia_m_hyperkinetic"
+        },
+        {
+          "onset_sec": 27736.0,
+          "duration_sec": 100.0,
+          "type": "sz_foc_ia_m_hyperkinetic"
+        },
+        {
+          "onset_sec": 28456.0,
+          "duration_sec": 161.0,
+          "type": "sz_foc_ia_m_hyperkinetic"
+        }
+      ]
+    },
+    {
+      "patient_id": "sub-004",
+      "run": "run-01",
+      "edf_file": "data/seizeit2/sub-004/ses-01/eeg/sub-004_ses-01_task-szMonitoring_run-01_eeg.edf",
+      "edf_sha256": "bf361a81316a84fc1651aa27742abf0ff23dc8daee9045a2b9e7484ac92dd101",
+      "tsv_file": "data/seizeit2/sub-004/ses-01/eeg/sub-004_ses-01_task-szMonitoring_run-01_events.tsv",
+      "tsv_sha256": "19a382847b6980111760e53afdfbd3ecc371425383d44047b9a8ca922cee3c13",
+      "sampling_rate_hz": 256.0,
+      "total_samples": 17049600,
+      "duration_sec": 66600.0,
+      "duration_hours": 18.5,
+      "channels": [
+        "BTEleft SD",
+        "CROSStop SD"
+      ],
+      "seizures": [
+        {
+          "onset_sec": 1359.0,
+          "duration_sec": 42.0,
+          "type": "sz_foc_a_nm"
+        },
+        {
+          "onset_sec": 8300.0,
+          "duration_sec": 81.0,
+          "type": "sz_foc_a_nm"
+        },
+        {
+          "onset_sec": 19956.0,
+          "duration_sec": 106.0,
+          "type": "sz_foc_a_nm_behavior"
+        },
+        {
+          "onset_sec": 26559.0,
+          "duration_sec": 85.0,
+          "type": "sz_foc_a_nm_behavior"
+        }
+      ]
+    },
+    {
+      "patient_id": "sub-011",
+      "run": "run-02",
+      "edf_file": "data/seizeit2/sub-011/ses-01/eeg/sub-011_ses-01_task-szMonitoring_run-02_eeg.edf",
+      "edf_sha256": "2de09dc5f181ddace50e5fc5bbcd91e7492a0c3525136d7fafb00a4fab95fd90",
+      "tsv_file": "data/seizeit2/sub-011/ses-01/eeg/sub-011_ses-01_task-szMonitoring_run-02_events.tsv",
+      "tsv_sha256": "e2ed9bccd5827e50a256276b0a3cfba212554057c61f6d366e77628d37215274",
+      "sampling_rate_hz": 256.0,
+      "total_samples": 5357312,
+      "duration_sec": 20927.0,
+      "duration_hours": 5.813,
+      "channels": [
+        "BTEright SD",
+        "CROSStop SD"
+      ],
+      "seizures": [
+        {
+          "onset_sec": 33.0,
+          "duration_sec": 52.0,
+          "type": "sz_foc_ia"
+        }
+      ]
+    }
+  ],
+  "feature_tensors": {
+    "multi_patient_data.npy": {
+      "path": "data_pipeline/features_out\\multi_patient_data.npy",
+      "sha256": "7372b63e158a4025b7e0d5cd6c871e5bd4dce72855998a74be2ca5efd2fefa1c",
+      "size_mb": 97.69
+    },
+    "multi_patient_data_ad8232.npy": {
+      "path": "data_pipeline/features_out\\multi_patient_data_ad8232.npy",
+      "sha256": "d8e074bc5730143f8ecd04179376550b8479cd07560bc28328d894d2a87fecff",
+      "size_mb": 99.02
+    },
+    "seizeit2_72d_bilateral.npz": {
+      "path": "data_pipeline/features_out\\seizeit2_72d_bilateral.npz",
+      "sha256": "8682bdc93d103cae6219f4e42523f75baf1f84b973b217703afa59c7aa3d6497",
+      "size_mb": 50.26
+    },
+    "X_seq.npy": {
+      "path": "data_pipeline/features_out\\X_seq.npy",
+      "sha256": "bd2aa64fcc6ca1cbd75c6f801df67b5bec1cdaa358774069c17bcaf01fa61915",
+      "size_mb": 30.53
+    },
+    "y.npy": {
+      "path": "data_pipeline/features_out\\y.npy",
+      "sha256": "478430cbad2401f09263b71fdfeedf0cfd2dbc972b3a3917b0ca8cba86fe70fb",
+      "size_mb": 1.53
+    },
+    "groups.npy": {
+      "path": "data_pipeline/features_out\\groups.npy",
+      "sha256": "971cbd9009012865d3b1b23990cb91227c08959220201512eb47fa44bee27bce",
+      "size_mb": 65.63
+    },
+    "norm_stats.npz": {
+      "path": "data_pipeline/features_out\\norm_stats.npz",
+      "sha256": "bb0c86fea015fb14ede88740f1a85a9134e47389c3401c3541614d29342bc6aa",
+      "size_mb": 0.0
+    }
+  },
+  "verification_artifacts": {
+    "docs/verification/arm_toolchain_version.txt": {
+      "exists": true,
+      "sha256": "a1bc92de30a4f5c1e04eb8ae8e994219c455bdad010de4334ee07c596f6fa483"
+    },
+    "docs/verification/build_command.txt": {
+      "exists": true,
+      "sha256": "afb7a71053cdbf3103927532b44277d05c22fbdb7ab928b497a1c10dc3ffec12"
+    },
+    "docs/verification/normalizer_nm_output.txt": {
+      "exists": true,
+      "sha256": "8555afc5c0397f49b99a456994a268812a33e39522d67cabeb3101632d436525"
+    },
+    "docs/verification/normalizer_size_output.txt": {
+      "exists": true,
+      "sha256": "6f9f41c288d098a575bb05b98ce628e6cf30a885336cbba796443adc6fa97c90"
+    },
+    "docs/verification/normalizer_size_map_excerpt.txt": {
+      "exists": true,
+      "sha256": "cc5eb44c9b29a0aea75976f8a164926e90fd5855315bb2fc4f38a67a474fea8b"
+    }
+  },
+  "recording_window_breakdown": {
+    "sub-001_ses-01_task-szMonitoring_run-02_eeg": {
+      "patient_id": "sub-001",
+      "total_windows": 39626,
+      "recording_hours": 5.5,
+      "seizure_windows": 0
+    },
+    "sub-001_ses-01_task-szMonitoring_run-07_eeg": {
+      "patient_id": "sub-001",
+      "total_windows": 58904,
+      "recording_hours": 8.18,
+      "seizure_windows": 286
+    },
+    "sub-002_ses-01_task-szMonitoring_run-01_eeg": {
+      "patient_id": "sub-002",
+      "total_windows": 22502,
+      "recording_hours": 3.13,
+      "seizure_windows": 402
+    },
+    "sub-002_ses-01_task-szMonitoring_run-02_eeg": {
+      "patient_id": "sub-002",
+      "total_windows": 47730,
+      "recording_hours": 6.63,
+      "seizure_windows": 584
+    },
+    "sub-002_ses-01_task-szMonitoring_run-09_eeg": {
+      "patient_id": "sub-002",
+      "total_windows": 56954,
+      "recording_hours": 7.91,
+      "seizure_windows": 876
+    },
+    "sub-004_ses-01_task-szMonitoring_run-01_eeg": {
+      "patient_id": "sub-004",
+      "total_windows": 132690,
+      "recording_hours": 18.43,
+      "seizure_windows": 628
+    },
+    "sub-011_ses-01_task-szMonitoring_run-02_eeg": {
+      "patient_id": "sub-011",
+      "total_windows": 41722,
+      "recording_hours": 5.79,
+      "seizure_windows": 104
+    }
+  }
+}

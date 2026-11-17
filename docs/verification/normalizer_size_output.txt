@@ -1,3 +1,24 @@
-# arm-none-eabi-size size_test.elf
-text	   data	    bss	    dec	    hex	filename
-   5212	   1088	    624	   6924	   1b0c	size_test.elf
+=== arm-none-eabi-size -A (System V format) ===
+C:\Users\kurap\OneDrive\Desktop\Semester 3\Embedded Systems Architecture\AURA\AURA\docs\verification\size_test.elf  :
+section            size     addr
+.init                12    32768
+.text              7948    32780
+.fini                12    40728
+.rodata               4    40740
+.ARM.exidx            8    40744
+.eh_frame             4    40752
+.init_array           8   106292
+.fini_array           4   106300
+.data              1076   106304
+.bss               1104   107380
+.comment            121        0
+.debug_frame        588        0
+.ARM.attributes      48        0
+.noinit               0   108484
+Total             10937
+
+
+
+=== arm-none-eabi-size -B (Berkeley format) ===
+   text	   data	    bss	    dec	    hex	filename
+   7988	   1088	   1104	  10180	   27c4	C:\Users\kurap\OneDrive\Desktop\Semester 3\Embedded Systems Architecture\AURA\AURA\docs\verification\size_test.elf

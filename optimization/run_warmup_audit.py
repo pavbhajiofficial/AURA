@@ -16,14 +16,10 @@ Saves audit report to: optimization/warmup_exclusion_audit.json
 
 import os
 import json
-import subprocess
+import sys
 
-
-def get_git_commit():
-    try:
-        return subprocess.check_output(["git", "rev-parse", "HEAD"]).decode().strip()
-    except Exception:
-        return "unknown"
+sys.path.insert(0, "optimization")
+from provenance import build_provenance, archive_existing_json, sha256_file
 
 
 def load_json(path):
@@ -34,9 +30,13 @@ def load_json(path):
 
 
 def main():
+    prov = build_provenance(__file__, config_path="configs/pre_registered_factorial_config_v4.json")
     audit = {
+        "provenance": prov,
         "execution_metadata": {
-            "harness_git_commit": get_git_commit(),
+            "harness_script": "optimization/run_warmup_audit.py",
+            "harness_script_sha256": prov["harness_script_sha256"],
+            "pre_registration_config_sha256": prov["pre_registration_config_sha256"],
             "warmup_exclusion_sec": 60.0,
             "rule": "Alarms at t < 60.0 s (and before estimator initialization) are excluded from seizure hits and counted as false alarms.",
             "target_early_seizure": {
@@ -279,6 +279,8 @@ def main():
         audit["comparisons"]["aura2_cascaded_benchmark"] = comp
 
     out_path = "optimization/warmup_exclusion_audit.json"
+    arch_info = archive_existing_json(out_path)
+    audit["execution_metadata"]["archived_prior_results"] = arch_info
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(audit, f, indent=2)
 

@@ -25,6 +25,9 @@ import mne
 
 sys.path.insert(0, ".")
 sys.path.insert(0, "data_pipeline")
+sys.path.insert(0, "optimization")
+
+from provenance import build_provenance, archive_existing_json, sha256_file
 
 REPORT_PATH = "optimization/reproducibility_audit_report.json"
 
@@ -282,17 +285,15 @@ def main():
     features_audit, per_rec_audit, total_win, total_sz_win = audit_feature_tensors()
     parity_passed, max_diff = verify_live_feature_regeneration()
 
-    try:
-        git_commit = subprocess.check_output(["git", "rev-parse", "HEAD"]).decode().strip()
-    except Exception:
-        git_commit = "unknown"
+    prov = build_provenance(__file__, config_path="configs/pre_registered_factorial_config_v4.json")
 
     verif_files = [
         "docs/verification/arm_toolchain_version.txt",
         "docs/verification/build_command.txt",
         "docs/verification/normalizer_nm_output.txt",
         "docs/verification/normalizer_size_output.txt",
-        "docs/verification/normalizer_size_map_excerpt.txt"
+        "docs/verification/normalizer_size_map_excerpt.txt",
+        "docs/verification/arduino_sketch_sizes.txt"
     ]
     verif_audit = {
         vf: {
@@ -304,11 +305,16 @@ def main():
 
     status_str = "AUDIT_PASSED_NUMERICAL_PARITY_VERIFIED" if parity_passed else "FAILED_PARITY_MISMATCH"
 
+    arch_info = archive_existing_json(REPORT_PATH)
+
     audit_summary = {
+        "provenance": prov,
         "execution_metadata": {
-            "harness_git_commit": git_commit,
+            "harness_script": "scripts/audit_reproducibility.py",
+            "harness_script_sha256": prov["harness_script_sha256"],
+            "pre_registration_config_sha256": prov["pre_registration_config_sha256"],
             "warmup_exclusion_sec": 60.0,
-            "archived_prior_json": "optimization/archive/reproducibility_audit_report_b481dcd.json"
+            "archived_prior_results": arch_info
         },
         "status": status_str,
         "live_numerical_parity_check": {
