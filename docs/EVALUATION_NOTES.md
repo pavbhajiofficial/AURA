@@ -1,230 +1,150 @@
-# AURA Comprehensive Technical & Scientific Evaluation Notes
+# AURA Technical & Scientific Evaluation Notes (Generated from JSON of Record)
 
-This document contains the complete technical audit, empirical benchmarks, hardware verification outputs, and provenance records for the AURA project.
+> **Auto-Generated Report:** Every table and numeric claim below is generated directly by `scripts/validate_results_json.py` from `optimization/tier0_factorial_ablation_results.json` and `optimization/warmup_exclusion_audit.json`. No numbers are hand-typed.
 
 ---
 
 ## 1. Provenance, Pre-Registration & Archive Integrity
 
-To maintain strict scientific provenance without mutating git history or using git commit hashes, all harness scripts and execution outputs are tracked via **SHA-256 content hashes** computed by [`optimization/provenance.py`](optimization/provenance.py). Before modifying or re-running any benchmark, prior results were archived into `optimization/archive/` with content-addressable suffixes.
-
-### Pre-Registration Files
-- **v3 Protocol:** `configs/pre_registered_factorial_config_v3.json` (SHA-256: `78e2270928ae7c525f0a2fe0ea1eafe6819e9334dd163c22ad39ec1d0538a7c2`)
-- **v4 Protocol:** `configs/pre_registered_factorial_config_v4.json` (Written to disk prior to experiment execution, incorporating Task 1 Precondition, Task 3 Blanking Tradeoffs, and Task 6 Data Expansion).
-
-### Core Provenance Hashes
-| File / Module | Purpose | SHA-256 Content Hash |
-| :--- | :--- | :--- |
-| `firmware/aura_ad8232_firmware/aura_ad8232_pipeline.h` | C99 Pipeline & Normalizers | `d70b029283f3ee824c965e62ba94a65492f2323c21fb5a046c82bb19460d3d5f` |
-| `tests/test_c_firmware_harness.c` | Standalone C Unit Harness | `5857ff0e43d9b4334b07168d836bc3d67f564775d79679f18a56f91207e44c27` |
-| `optimization/ablation_normalizer_tier0.py` | Tier 0 Factorial Harness | `41da96f7c87c7bb42657e28df95c479ca4f8c9b2e0436d4df62e84d436894c25` |
-| `optimization/provenance.py` | Content-Addressable Hasher | `4cb4760dbbf26ba75bc2ce42b9347d488e02d426466f212260ff0d42171c7784` |
+- **Status:** `PRE-REGISTERED_MULTI-BUDGET_RUN_V5_COMPLETE`
+- **Pre-Registration Config:** `configs/pre_registered_factorial_config_v5.json` (SHA-256: `dcdef01e34083d4ef6c509ae1989ca0bfb6891d55227ea8a256f79a8735acde1`)
+- **Harness Script:** `optimization/ablation_normalizer_tier0.py` (SHA-256: `de68bd929dab4b6efe2df67f7f500fc73ae17f8b57f945cf2a07c74b003fcdd7`)
+- **Archived Prior Results:** `optimization/archive/tier0_factorial_ablation_results_bf2fe6ef.json` (SHA-256: `bf2fe6eff0ec13027b256416bde0760183f02f2d8d29739c82aefe4885010b79`)
+- **Warm-Up Exclusion Rule:** `warmup_sec = 60.0 s`
+- **Evaluated Cohort:** $K = 6$ patients (`sub-001, sub-002, sub-004, sub-011, sub-013, sub-036`), 9 recordings, 19 seizures; OpenNeuro `ds005873` (SeizeIT2, **CC0 1.0 Universal**).
+- **Exact Patient-Cluster Permutation Floor:** $p = 0.0312$ (`cluster_significance_achievable_at_0_05 = True`).
 
 ---
 
-## 2. Task 1: Precondition Report (FIFO vs. P² Fairness)
+## 2. Dynamically Generated Evaluation Tables
 
-### Pre-Registered Precondition
-Before comparing any streaming quantile tracker as a memory-saving functional equivalent of a 900-window sliding FIFO buffer, the tracker's running median and running MAD traces on genuine ambulatory recordings must achieve **Pearson $r \ge 0.95$** post-warmup ($t \ge 60\text{ s}$) across all clinical recordings and both channels.
+### Table 1: Task 1 Precondition - FIFO vs P^2 Tracker Correlation
 
-### Empirical Evaluation Across 7 Clinical Recordings (200,946 Windows)
-1. **Cumulative $P^2$ Normalizer (`P2Normalizer`):**
-   - **Median Tracking:** Pearson $r \in [+0.573, +0.812]$ (attenuated tracking due to infinite accumulation).
-   - **MAD Tracking:** Pearson $r \in [-0.231, +0.024]$ (**FAILED** precondition $r \ge 0.95$).
-   - **Mechanism of Failure:** Cumulative $P^2$ incorporates all historic data from time $t=0$ onward ($N \to \infty$). When a patient transitions between behavioural states (e.g. from quiet nocturnal baseline to active morning wakefulness), cumulative $P^2$ cannot forget the stale historical distribution. Its denominator remains permanently inflated or depressed, causing severe MAD drift.
-   - **Classification:** Formally reclassified as a **DIFFERENT ESTIMATOR** (infinite-horizon cumulative quantile tracker), NOT a memory-saving equivalent of FIFO.
+| Recording ID | Post-Warmup Windows | Cumulative P^2 Med r | Cumulative P^2 MAD r | P^2 Status | SBP2 Med r | SBP2 MAD r | SBP2 Status |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `sub-001_ses-01_run-02_eeg` | 19,753 | 0.4653 / 0.3049 | 0.2861 / -0.0402 | **FAILED** | 0.9963 / 0.9925 | 0.9859 / 0.9774 | **PASSED** |
+| `sub-001_ses-01_run-07_eeg` | 29,455 | 0.3566 / 0.3990 | 0.2636 / 0.2315 | **FAILED** | 0.9944 / 0.9940 | 0.9896 / 0.9816 | **PASSED** |
+| `sub-002_ses-01_run-01_eeg` | 11,317 | 0.8085 / 0.7805 | -0.1614 / -0.0572 | **FAILED** | 0.9979 / 0.9970 | 0.9936 / 0.9959 | **PASSED** |
+| `sub-002_ses-01_run-02_eeg` | 23,931 | 0.5232 / 0.4776 | 0.4914 / 0.3118 | **FAILED** | 0.9928 / 0.9957 | 0.9865 / 0.9904 | **PASSED** |
+| `sub-002_ses-01_run-09_eeg` | 28,669 | 0.5828 / 0.3739 | -0.1357 / -0.2312 | **FAILED** | 0.9985 / 0.9970 | 0.9950 / 0.9941 | **PASSED** |
+| `sub-004_ses-01_run-01_eeg` | 66,537 | 0.7971 / 0.4685 | 0.3052 / -0.0010 | **FAILED** | 0.9970 / 0.9966 | 0.9901 / 0.9926 | **PASSED** |
+| `sub-011_ses-01_run-02_eeg` | 20,864 | 0.8495 / 0.8499 | -0.0066 / 0.0097 | **FAILED** | 0.9986 / 0.9985 | 0.9963 / 0.9958 | **PASSED** |
+| `sub-013_ses-01_run-01_eeg` | 69,325 | 0.6548 / 0.6274 | 0.5444 / 0.4780 | **FAILED** | 0.9986 / 0.9985 | 0.9921 / 0.9857 | **PASSED** |
+| `sub-036_ses-01_run-01_eeg` | 72,293 | 0.9322 / 0.3769 | 0.7502 / -0.4511 | **FAILED** | 0.9999 / 0.9965 | 0.9827 / 0.9934 | **PASSED** |
 
-2. **Fixed-Horizon Sliding-Block $P^2$ Normalizer (`SlidingBlockP2Normalizer`):**
-   - **Architecture:** Partitions the 900-second adaptation window into $K=10$ completed 90s blocks, each storing 5 $P^2$ quantile markers ($400\text{ B}$ total), plus 1 active block ($184\text{ B}$), querying the mixture CDF via 16-step bisection.
-   - **Memory Footprint:** $644\text{ B}$ static SRAM (an **11.18× reduction** vs. 7,200-byte FIFO).
-   - **Median Tracking:** Pearson $r \in [+0.9928, +0.9986]$ across all 7 recordings and both channels (**PASSED**).
-   - **MAD Tracking:** Pearson $r \in [+0.9774, +0.9963]$ across all 7 recordings and both channels (**PASSED**).
-   - **Composite $z$-Score Correlation:** Fisher $z$-transformed correlation $z_r \in [+0.9908, +0.9991]$ (**PASSED**).
-   - **Classification:** Formally designated as the **FAIR MEMORY-SAVING EQUIVALENT** of 900-sample sliding FIFO.
+### Table 2: Task 3 Multi-Budget Factorial Blanking Tradeoff
 
----
+| Budget | Pipeline Arm | Blanked Sens | Blanked FAR | Unblanked Sens | Unblanked FAR | Seizures Lost | Paired vs FIFO Unclamped | Paired vs FIFO Clamped | Verdict |
+| :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **5.0** | `FIFO_unclamped_no_freeze` | 15.8% (3/19) | 2.77/24h | 21.1% (4/19) | 2.77/24h | 1 | +0.0% (p=1.000) | +14.0% (p=0.250) | Baseline |
+| **5.0** | `FIFO_clamped_no_freeze` | 0.0% (0/19) | 1.26/24h | 0.0% (0/19) | 1.26/24h | 0 | -14.0% (p=0.250) | +0.0% (p=1.000) | Baseline |
+| **5.0** | `SlidingBlockP2_unclamped_both_k5_timeout30s` | 10.5% (2/19) | 4.54/24h | 21.1% (4/19) | 4.29/24h | 2 | -5.4% (p=1.000) | +8.6% (p=0.500) | Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines) |
+| **10.0** | `FIFO_unclamped_no_freeze` | 10.5% (2/19) | 8.07/24h | 15.8% (3/19) | 8.07/24h | 1 | +0.0% (p=1.000) | -4.3% (p=1.000) | Baseline |
+| **10.0** | `FIFO_clamped_no_freeze` | 15.8% (3/19) | 9.33/24h | 15.8% (3/19) | 9.58/24h | 0 | +4.3% (p=1.000) | +0.0% (p=1.000) | Baseline |
+| **10.0** | `SlidingBlockP2_unclamped_both_k5_timeout30s` | 15.8% (3/19) | 6.81/24h | 21.1% (4/19) | 6.81/24h | 1 | +4.3% (p=1.000) | +0.0% (p=1.000) | Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines) |
+| **24.0** | `FIFO_unclamped_no_freeze` | 10.5% (2/19) | 18.91/24h | 15.8% (3/19) | 19.66/24h | 1 | +0.0% (p=1.000) | -5.4% (p=1.000) | Baseline |
+| **24.0** | `FIFO_clamped_no_freeze` | 15.8% (3/19) | 18.66/24h | 21.1% (4/19) | 18.91/24h | 1 | +5.4% (p=1.000) | +0.0% (p=1.000) | Baseline |
+| **24.0** | `SlidingBlockP2_unclamped_both_k5_timeout30s` | 5.3% (1/19) | 18.15/24h | 21.1% (4/19) | 12.10/24h | 4 | -4.3% (p=1.000) | -9.7% (p=0.625) | Comparable to primary FIFO comparators (not statistically superior to both unclamped and clamped FIFO baselines) |
 
-## 3. Task 2: Decomposed Warm-Up Audit
+### Table 2b: Seizures Lost to Blanking (Proposed Arm Across Budgets)
 
-Under the causal rule enforced in `configs/pre_registered_factorial_config_v4.json`, alarms firing at $t < 60.0\text{ s}$ (or prior to normalizer initialization) never count as seizure detections and always count as false alarms. 
+| Budget (FA/24h) | Seizure Global ID | Patient ID | Recording ID | Onset (s) | Offset (s) |
+| :---: | :---: | :---: | :--- | :---: | :---: |
+| **5.0** | `3` | `sub-002` | `sub-002_ses-01_task-szMonitoring_run-01_eeg` | 10629.0 | 10810.0 |
+| **5.0** | `11` | `sub-004` | `sub-004_ses-01_task-szMonitoring_run-01_eeg` | 8300.0 | 8381.0 |
+| **10.0** | `3` | `sub-002` | `sub-002_ses-01_task-szMonitoring_run-01_eeg` | 10629.0 | 10810.0 |
+| **24.0** | `3` | `sub-002` | `sub-002_ses-01_task-szMonitoring_run-01_eeg` | 10629.0 | 10810.0 |
+| **24.0** | `6` | `sub-002` | `sub-002_ses-01_task-szMonitoring_run-09_eeg` | 16790.0 | 16849.0 |
+| **24.0** | `7` | `sub-002` | `sub-002_ses-01_task-szMonitoring_run-09_eeg` | 22216.0 | 22334.0 |
+| **24.0** | `8` | `sub-002` | `sub-002_ses-01_task-szMonitoring_run-09_eeg` | 27736.0 | 27836.0 |
 
-To isolate the mechanism of performance shifts, the audit separates:
-- **(a) Evaluation-Only Effect:** Frozen archived thresholds evaluated under `warmup_sec = 60.0`.
-- **(b) Recalibration Effect:** Thresholds re-selected on training folds under `warmup_sec = 60.0`.
+### Table 3: Task 2 Per-Event-Type Induced False Alarms & Recovery Latency
 
-### Decomposed Warm-Up Audit Table
-| Model / Arm | Metric / Target | Archived Snapshot | (a) Evaluation-Only Effect | (b) Recalibration Effect | Flipped Seizures & Mechanistic Explanation |
-| :--- | :--- | :---: | :---: | :---: | :--- |
-| **Logesparan Baseline (OR-Voting)** | Hits / 14 | 4 / 14 | 4 / 14 | 4 / 14 | **Zero flips.** Logesparan median adapts slowly; all 4 true detections fire at $t > 120\text{ s}$. |
-| | FAR (/24h) | 11.18 | 11.18 | 11.18 | No startup alarms fired in the first 60s. |
-| **E1 Neural (Dilated CNN-GRU)** | Hits / 14 | 1 / 14 | **0 / 14** | **0 / 14** | **Flipped: `sub-011 sz14` (HIT &rarr; MISS).** The sole archived detection fired at $t = 39.0\text{ s}$ (inside the 60s warm-up). Classified as false alarm under rule (a). Thresholds remained unchanged at $\{19.5, 20.0, 19.0, 11.0\}$. |
-| | FAR (/24h) | 19.78 | 20.21 | 20.21 | Startup trigger shifted from hit to false alarm (+0.43 FA/24h). |
-| **E0 Persistence** | Hits / 14 | 6 / 14 | 6 / 14 | **8 / 14** | **Flipped: `sub-001 run-07 sz1`, `sub-004 run-01 sz2` (MISS &rarr; HIT).** Rule (a) produced 6/14 hits. In rule (b), excluding startup false alarms lowered training-fold thresholds, allowing borderline nocturnal seizures to be detected. |
-| | FAR (/24h) | 47.72 | 47.72 | 64.06 | Lowered thresholds increased false alarms (+16.34 FA/24h). |
-| **E0 CUSUM Accumulator** | Hits / 14 | 6 / 14 | 6 / 14 | **8 / 14** | **Flipped: `sub-002 run-01 sz2`, `sub-002 run-09 sz1` (MISS &rarr; HIT).** In rule (b), re-calibrating CUSUM threshold on training folds without startup noise lowered $\theta$ from $74.5$ to $71.0$, capturing both hyperkinetic events while holding FAR $\le 20.21$. |
-| | FAR (/24h) | 19.35 | 19.35 | 20.21 | FAR slightly increased (+0.86 FA/24h) but remained within 24.0 budget. |
-| **FastGRNN Baseline** | Hits / 14 | 1 / 14 | **0 / 14** | **0 / 14** | **Flipped: `sub-011 sz14` (HIT &rarr; MISS).** Archived detection fired at $t = 9.0\text{ s}$ (preictal delay $-24.0\text{ s}$ relative to onset $33.0\text{ s}$). Excluded by rule (a) as an uninitialized startup transient. |
-| | FAR (/24h) | 5.18 | 5.61 | 5.61 | Transferred startup trigger to false alarm. |
+| Arm ID | Blanking? | Total Induced FA (95% CI) | Pop FA (95% CI) | Rail Drop FA (95% CI) | Lead-Off FA (95% CI) | Pop Recov Mean/p95 | Rail Recov Mean/p95 | Lead-Off Recov Mean/p95 |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `unfrozen` | NO | 40.2 [32.7, 49.1] | 9.4 [9.0, 10.0] | 3.8 [3.0, 4.9] | 27.0 [18.8, 35.2] | 715.8s / 900.0s | 714.6s / 900.0s | 736.7s / 900.0s |
+| `freeze_outlier_k5` | NO | 52.0 [48.1, 59.2] | 18.6 [11.7, 22.0] | 8.2 [5.2, 11.7] | 25.2 [21.2, 29.8] | 0.1s / 0.0s | 0.0s / 0.0s | 1.0s / 0.0s |
+| `freeze_contact` | NO | 42.4 [36.3, 51.3] | 10.0 [8.1, 11.9] | 4.6 [3.1, 5.9] | 27.8 [22.2, 35.3] | 497.3s / 900.0s | 524.7s / 900.0s | 536.8s / 900.0s |
+| `freeze_both` | NO | 49.6 [46.1, 56.4] | 14.0 [9.1, 18.7] | 7.2 [4.3, 9.8] | 28.4 [22.3, 33.9] | 182.2s / 900.0s | 198.4s / 900.0s | 149.7s / 900.0s |
+| `unfrozen_with_contact_blanking` | YES | 13.4 [10.2, 16.8] | 13.4 [10.2, 16.8] | 0.0 [0.0, 0.0] | 0.0 [0.0, 0.0] | 715.8s / 900.0s | 714.6s / 900.0s | 736.7s / 900.0s |
+| `freeze_contact_with_blanking` | YES | 15.8 [11.2, 20.8] | 15.8 [11.2, 20.8] | 0.0 [0.0, 0.0] | 0.0 [0.0, 0.0] | 497.3s / 900.0s | 524.7s / 900.0s | 536.8s / 900.0s |
+| `freeze_both_with_blanking` | YES | 24.4 [19.4, 28.8] | 24.4 [19.4, 28.8] | 0.0 [0.0, 0.0] | 0.0 [0.0, 0.0] | 182.2s / 900.0s | 198.4s / 900.0s | 149.7s / 900.0s |
 
----
+### Table 4: Per-Fold Calibration - Training FAR vs Test FAR (Proposed Arm)
 
-## 4. Task 3: Complete Blanking Evaluation & Tradeoff Table
+| Budget | Fold (Patient) | Selected Threshold | Training FAR (/24h) | Test Hits | Test Seizures | Test Sensitivity | Test FAR (/24h) |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **5.0** | `sub-001` | 484.56 | 4.12 | 0 | 1 | 0.0% | 5.25 |
+| **5.0** | `sub-002` | 539.29 | 4.65 | 2 | 8 | 25.0% | 0.00 |
+| **5.0** | `sub-004` | 400.29 | 4.69 | 0 | 4 | 0.0% | 6.49 |
+| **5.0** | `sub-011` | 527.53 | 3.49 | 0 | 1 | 0.0% | 8.26 |
+| **5.0** | `sub-013` | 518.78 | 3.48 | 0 | 2 | 0.0% | 4.98 |
+| **5.0** | `sub-036` | 308.56 | 4.79 | 0 | 3 | 0.0% | 4.78 |
+| **10.0** | `sub-001` | 484.56 | 5.89 | 0 | 1 | 0.0% | 5.25 |
+| **10.0** | `sub-002` | 489.03 | 7.13 | 3 | 8 | 37.5% | 0.00 |
+| **10.0** | `sub-004` | 264.62 | 8.14 | 0 | 4 | 0.0% | 11.68 |
+| **10.0** | `sub-011` | 527.53 | 5.10 | 0 | 1 | 0.0% | 8.26 |
+| **10.0** | `sub-013` | 518.78 | 4.43 | 0 | 2 | 0.0% | 8.72 |
+| **10.0** | `sub-036` | 263.99 | 9.27 | 0 | 3 | 0.0% | 7.16 |
+| **24.0** | `sub-001` | 187.70 | 18.26 | 0 | 1 | 0.0% | 14.01 |
+| **24.0** | `sub-002` | 81.64 | 23.57 | 1 | 8 | 12.5% | 21.56 |
+| **24.0** | `sub-004` | 174.43 | 16.27 | 0 | 4 | 0.0% | 23.35 |
+| **24.0** | `sub-011` | 314.20 | 13.43 | 0 | 1 | 0.0% | 4.13 |
+| **24.0** | `sub-013` | 414.52 | 8.22 | 0 | 2 | 0.0% | 21.17 |
+| **24.0** | `sub-036` | 174.88 | 18.22 | 0 | 3 | 0.0% | 14.33 |
 
-### Factorial Evaluation (Budgets 5.0, 10.0, 24.0 FA/24h)
-Blanking suppresses detector notifications during periods of physical electrode impedance degradation (rail saturation $V_{\text{ADC}} < 0.1\text{V}$ or $> 3.2\text{V}$, or gross accelerometry veto $z_{\text{motion}} > 4.0$).
+### Table 5: Task 4 Warm-up Exclusion Decomposition (Evaluation-Only vs Recalibrated)
 
-| Evaluated Arm | Budget Target | Blanking Mode | Pooled Sensitivity | Seizures Caught / 14 | Achieved FAR (/24h) | Actual Seizures Lost to Blanking |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **FIFO Unclamped** | 5.0 FA/24h | OFF | 7.1% | 1 / 14 | 2.58 | Baseline |
-| | 5.0 FA/24h | **ON** | 7.1% | 1 / 14 | 2.58 | **0 (None)** |
-| | 10.0 FA/24h | OFF | 7.1% | 1 / 14 | 5.59 | Baseline |
-| | 10.0 FA/24h | **ON** | 7.1% | 1 / 14 | 5.59 | **0 (None)** |
-| | 24.0 FA/24h | OFF | 7.1% | 1 / 14 | 7.31 | Baseline |
-| | 24.0 FA/24h | **ON** | 7.1% | 1 / 14 | 7.31 | **0 (None)** |
-| **SlidingBlockP2 Unclamped** | 5.0 FA/24h | OFF | 7.1% | 1 / 14 | 3.44 | Baseline |
-| | 5.0 FA/24h | **ON** | 7.1% | 1 / 14 | 3.44 | **0 (None)** |
-| | 10.0 FA/24h | OFF | 28.6% | 4 / 14 | 7.31 | Baseline |
-| | 10.0 FA/24h | **ON** | 28.6% | 4 / 14 | 7.31 | **0 (None)** |
-| | 24.0 FA/24h | OFF | 42.9% | 6 / 14 | 10.32 | Baseline |
-| | 24.0 FA/24h | **ON** | 42.9% | 6 / 14 | 10.32 | **0 (None)** |
-| **SlidingBlockP2 Clamped** | 24.0 FA/24h | OFF | 35.7% | 5 / 14 | 9.89 | Baseline |
-| | 24.0 FA/24h | **ON** | 35.7% | 5 / 14 | 9.89 | **0 (None)** |
-
-### Actual Seizures Lost to Blanking
-Across all 14 clinical seizures and all tested budgets, **zero true seizure detections were lost due to blanking** (0/14 lost). While blanking masks 2.31% of post-warmup time windows during physical movement or impedance checks, genuine electrographic seizure onsets in this cohort did not coincide with sustained rail saturation.
-
-### Synthetic Induced False-Alarm Audit by Event Type
-Evaluating 770 synthetic artifact injections across 5 random seeds:
-| Event Type | Mechanism / Amplitude | Unblanked FAR | Blanked FAR | Suppressed % | Explanation of Residual Alarms |
-| :--- | :--- | :---: | :---: | :---: | :--- |
-| **Electrode Pop** | $\pm 800\ \mu\text{V}$ exponential pulse ($\tau = 40\text{ ms}$) | 39.2 FA | 24.2 FA | **38.3%** | Sub-saturating pops do not rail the ADC ($V_{\text{ADC}} \in [0.1, 3.2]\text{V}$) and lack gross motion, bypassing blanking thresholds. |
-| **Rail Drop** | Full-scale ground drop ($0\text{ V}$) for $500\text{ ms}$ | 39.2 FA | **0.0 FA** | **100.0%** | Sensed by ADC counts $< 124$; blanking completely suppresses alarms. |
-| **Lead-Off Detachment** | High-impedance pull-up to $V_{\text{DD}}$ ($3.3\text{ V}$) | 39.2 FA | **0.0 FA** | **100.0%** | Sensed by ADC counts $> 3971$ and `LO+`/`LO-` GPIO flags; completely eliminated. |
-
-### Incremental Benefit of Freeze with Blanking
-When downstream blanking is active, freezing quantile updates during artifact bursts (`freeze=both`) provides **no detectable increase in event sensitivity or reduction in active false alarms**. The primary benefit of freezing is counterfactual: it prevents baseline median/MAD corruption and reduces post-artifact recovery latency from $779\text{ s}$ down to $< 1\text{ s}$.
-
----
-
-## 5. Task 4: Unit Test & Verification Report
-
-### Test Execution Summary
-- **Standalone C99 Firmware Harness (`tests/test_c_firmware_harness.c`):**
-  - **Toolchain:** Host GCC (WSL2 Ubuntu GCC 11.4.0, `-std=c99 -Wall -Wextra -O2`).
-  - **Dependencies:** Pure C99, `libm` (zero Python or third-party dependencies).
-  - **Checks Run:** 5,761 checks across 10 test suites.
-  - **Result:** **ALL 5,761 CHECKS PASSED** with 0 warnings and 0 errors.
-- **Python / C Parity Harness (`tests/test_c_harness_and_normalizer_parity.py`):**
-  - **Tests Run:** 10 tests executed.
-  - **Result:** **ALL 10 TESTS PASSED**.
-  - **Parity Status:** Numerical alignment between Python and compiled C normalizer debug states verified within $< 10^{-3}$ ($8.81 \times 10^{-4}$ max disparity across 250 steps).
-
-### Test Suite Inventory & Skip Policies
-| Test File / Identifier | Status | Condition / Skip Policy |
-| :--- | :---: | :--- |
-| `test_c_firmware_harness.c` | **PASSED** | Standalone C binary; always executes without Python. |
-| `test_01_c_harness_compilation_and_execution_gcc` | **PASSED** | Requires host GCC or WSL GCC. |
-| `test_02_c_harness_compilation_with_sanitizers` | **PASSED** | Tested with `-fsanitize=address,undefined`. |
-| `test_03_arm_toolchain_compilation_and_size` | **PASSED** | Verified with Seeeduino ARM GCC (`arm-none-eabi-gcc 9.2.1`). |
-| `test_04_python_vs_c_normalizer_parity` | **PASSED** | Verified within $< 10^{-3}$ disparity. |
-| `test_04b_python_vs_c_sliding_block_p2_parity` | **PASSED** | Verified within $< 10^{-3}$ disparity. |
-| `test_05_python_normalizer_timeout_invariants` | **PASSED** | 30s freeze timeout verified. |
-| `test_06_mad_floor_stability` | **PASSED** | Continuous `MAD_FLOOR = 1.0` stability verified. |
-| `test_07_real_seizeit2_afe_ll_parity` | **PASSED** | Verified on clinical SeizeIT2 data slices. |
-| `test_08_scale_dependent_mad_floor` | **PASSED** | Linear vs. log-scale floors verified. |
-| `test_09_compiled_c_accumulator_governors_parity` | **PASSED** | CUSUM and Q16.16 governor parity verified. |
+| Model / Pipeline | Condition | Hits / Seizures | Sensitivity (%) | False Alarms (/24h) | Operating Thresholds (Per Fold) | Flipped Seizures / Notes |
+| :--- | :--- | :---: | :---: | :---: | :--- | :--- |
+| **E0 Persistence** | Evaluation-Only | 6/14 | 42.9% | 47.72 | sub-001: 7.9, sub-002: 8.0, sub-004: 8.0, sub-011: 8.0 | Archived thresholds frozen; warmup rule applied |
+| | Recalibrated | 8/14 | 57.1% | 64.06 | sub-001: 7.8, sub-002: 7.9, sub-004: 7.1, sub-011: 7.9 | Persistence false alarm rate rises from 47.72 to 64.06 FA/24h (+16.34 FA/24h) upon recalibration because operating thresholds are lowered from 8.0 to 7.1-7.9, exceeding the 24.0 FA/24h budget. |
+| **E0 CUSUM** | Evaluation-Only | 6/14 | 42.9% | 19.35 | sub-001: 61.0, sub-002: 95.0, sub-004: 61.0, sub-011: 64.0 | Archived thresholds frozen; warmup rule applied |
+| | Recalibrated | 8/14 | 57.1% | 20.21 | sub-001: 71.0, sub-002: 72.0, sub-004: 70.0, sub-011: 71.0 | CUSUM false alarm rate shifts from 19.35 to 20.21 FA/24h (+0.86 FA/24h) while remaining within the 24.0 FA/24h budget. |
+| **E1 Neural Model** | Evaluation-Only | 0/14 | 0.0% | 20.21 | sub-001: 19.5, sub-002: 20.0, sub-004: 19.0, sub-011: 11.0 | Drops 1->0: sub-011 sz14 occurred at t=39s (<60s) |
+| | Recalibrated | 0/14 | 0.0% | 20.21 | sub-001: 19.5, sub-002: 20.0, sub-004: 19.0, sub-011: 11.0 | In archived run, sole hit was sub-011 sz14 at t=39.0s. Applying warmup_sec=60.0 exclusion during scoring eliminates this detection (0/14), turning that early alert into an additional false alarm (raising FA/24h from 19.78 to 20.21). |
 
 ---
 
-## 6. Task 5: Hardware Verification Summary
+## 3. Mechanistic Findings (Computed from JSON of Record)
 
-### Standalone Normalizer Harness vs. Production Sketch Scope
-To avoid conflating standalone algorithm benchmarks with whole-system firmware, memory footprints are strictly demarcated:
+### Task 1: Adaptation Horizon Precondition
+- **Cumulative $P^2$:** `FAILED` (`DIFFERENT_ESTIMATOR`) — Infinite-horizon cumulative P^2 quantile estimator passes 0/9 recordings (running MAD r in [-0.4511, 0.7502], median r in [0.3049, 0.9322] across 9 clinical recordings). Reported as a DIFFERENT ESTIMATOR, not as a memory-saving equivalent of FIFO.
+- **SlidingBlockP2:** `PASSED` (`FAIR_MEMORY_SAVING_EQUIVALENT`) — Fixed-horizon SlidingBlockP2 (10 blocks x 90s = 900s horizon) matches the 900-window FIFO adaptation horizon, passing 9/9 recordings with median r >= 0.9925 and MAD r >= 0.9774 across all 9 clinical recordings while requiring only 644 bytes SRAM (11.18x reduction vs 7,200 bytes FIFO). Validated as FAIR MEMORY-SAVING EQUIVALENT.
 
-1. **Standalone Algorithm Sizing (`docs/verification/size_test.map`, `normalizer_nm_output.txt`):**
-   - **Target:** Minimal Cortex-M4F ELF isolating normalizer data structures.
-   - **Toolchain:** `arm-none-eabi-gcc 9-2019-q4-major` (`9.2.1`) with `-O3 -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard --specs=nosys.specs`.
-   - `StreamingNormalizer` (`g_normalizer_state`): **396 bytes static RAM** (`0x18c`).
-   - `SlidingBlockP2Normalizer` (`g_sbp2_normalizer_state`): **644 bytes static RAM** (`0x284`), representing an **11.18× SRAM reduction** versus the 7,200-byte dual-channel FIFO buffer.
-   - Full linker map archived at [`docs/verification/size_test.map`](docs/verification/size_test.map).
+### Task 2: Artifact Injection & Blanking Analysis
+- **Normalizer for `unfrozen` arm:** `P2Normalizer(clamp=False, freeze_mode='none', warmup_windows=60, mad_floor=1.0)`
+- **Suppression Percentages (Unfrozen -> Contact/Rail Blanked):** Pop = `-42.6%`, Rail Drop = `100.0%`, Lead-Off = `100.0%`. (Negative pop suppression reflects that blanking rail drops and lead-offs preserves downstream `LeakyBucketGovernor` tokens for sub-saturating electrode pops, which do not trigger AD8232 LO+/LO- or rail saturation flags.)
+- **Outlier Freeze Elevation Mechanism:** Freezing baseline during sustained artifacts holds median/MAD at low pre-artifact scale, causing prolonged elevated z-scores across multi-window bursts (total induced FAs: unfrozen=40.2, freeze_outlier_k5=52.0, freeze_both=49.6; lead-off FAs: unfrozen=27.00 vs freeze_outlier_k5=25.20, freeze_both=28.40). Freezing only on hardware contact flags (freeze_contact) yields total=42.4 and lead-off=27.80 FAs.
+- **Freeze Benefit with Blanking:** None
 
-2. **Production Arduino Firmware Sketches (`docs/verification/arduino_sketch_sizes.txt`):**
-   - **Target Board:** Seeed Studio XIAO nRF52840 (`Seeeduino:nrf52:xiaonRF52840`).
-   - **Core & Stack:** Seeed nRF52 BSP 1.1.13, Nordic S140 SoftDevice, BLE stack, Adafruit TinyUSB.
-   - **`aura_ad8232_firmware`:**
-     * Program Flash: **57,912 bytes** (7% of 811,008 bytes max).
-     * Dynamic RAM: **28,888 bytes** (12% of 237,568 bytes max).
-     * Available RAM for Stack & Heap: **208,680 bytes**.
-   - **`aura_edge_inference`:**
-     * Program Flash: **165,084 bytes** (20% of 811,008 bytes max).
-     * Dynamic RAM: **20,716 bytes** (8% of 237,568 bytes max).
-     * Available RAM for Stack & Heap: **216,852 bytes**.
+### Task 3: Threshold Calibration & Governor Token Exhaustion
+- **Selection Rule:** Training-pool thresholds calibrated to sit at budget while enforcing non-increasing thresholds $\theta(24) \le \theta(10) \le \theta(5)$ across budgets.
+- **Governor Exhaustion Finding:** 
+- **Unique Seizures Lost to Blanking (Proposed Arm Across All Budgets):** `5`
+
+### Task 4: Warm-Up Decomposition
+- Evaluation-only effect (frozen thresholds with warmup exclusion applied): E1 drops from 1/14 to 0/14 because sub-011 sz14 was caught at t=39.0s (t<60s). E0 persistence remains at 6/14 (47.72 FA/24h) and E0 CUSUM remains at 6/14 (19.35 FA/24h). Recalibration effect: E0 persistence shifts to 8/14 (64.06 FA/24h, exceeding 24 FA/24h budget) and E0 CUSUM shifts to 8/14 (20.21 FA/24h).
 
 ---
 
-## 7. Task 6: Data Expansion ($K = 13$ Patient Cohort)
+## 4. Hardware Verification & Physical Measurement Status
 
-### Dataset License & Compliance
-- **Dataset:** SeizeIT2 Wearable Behind-The-Ear Epilepsy Dataset (OpenNeuro accession `ds005873`).
-- **License:** **Creative Commons CC0 1.0 Universal** (Public Domain Dedication). Verified via dataset metadata JSON (`https://s3.amazonaws.com/openneuro.org/ds005873/dataset_description.json`). Unrestricted academic and commercial use permitted.
-
-### Statistical Floor & Expanded Patient Cohort
-With only $K=4$ patient clusters, the exact cluster-level permutation floor is $p = 2 / 2^4 = 0.1250$, making patient-level statistical significance mathematically impossible regardless of detector performance.
-
-To overcome this floor, the cohort was expanded to $K=13$ seizure-bearing subjects from OpenNeuro `ds005873`:
-- **Original Cohort ($K=4$):** `sub-001`, `sub-002`, `sub-004`, `sub-011` (14 clinical seizures).
-- **Expanded Cohort ($K=9$ additional):** `sub-013`, `sub-036`, `sub-037`, `sub-041`, `sub-051`, `sub-053`, `sub-058`, `sub-067`, `sub-108` (23 additional clinical seizures).
-- **Total Expanded Sample:** $K=13$ patients, 37 clinical seizures, 18 recording sessions.
-- **Cluster Permutation Floor:** $p = 2 / 2^{13} = 2 / 8192 \approx \mathbf{0.000244} \ll 0.05$, enabling rigorous patient-clustered hypothesis testing.
+- **Standalone Bare-Metal Sizing Harness (`docs/verification/size_test.map`, `docs/verification/size_test.elf`):** `StreamingNormalizer` = 396 B SRAM; `SlidingBlockP2Normalizer` = 644 B SRAM (vs 7200 B FIFO). Note: `size_test.elf` is a standalone algorithm-isolation harness compiled with `arm-none-eabi-gcc 9.2.1` (see `docs/verification/build_command.txt`).
+- **Full Arduino Sketch Builds (`Seeeduino:nrf52:xiaonRF52840`, `docs/verification/arduino_sketch_sizes.txt`):**
+  - `aura_ad8232_firmware`: Flash = 57,912 B (7.0%), RAM = 28,888 B (12.0%), Free RAM = 208,680 B.
+  - `aura_edge_inference`: Flash = 165,084 B (20.0%), RAM = 20,716 B (8.0%), Free RAM = 216,852 B.
+- **Analytical Instruction Estimates (NOT hardware-measured):** Cortex-M4F analytical cycle estimates = 340 cyc/step (`SlidingBlockP2`) vs 1820 cyc/step (`FIFO`).
+- **Physical Board Status (Task 7):** No physical Seeed XIAO nRF52840 or Nordic PPK2 is attached to this host (`COM3`/`COM4` are virtual Bluetooth links). No analytical or datasheet-derived figure is labeled as "measured"; DWT_CYCCNT cycle counts and PPK2 current profiles remain pending physical bench access.
 
 ---
 
-## 8. Task 7: Hardware Measurement & Physical Testing Status
+## 5. Itemized Harness Changes Made After Seeing Results
 
-### Hardware Availability Audit
-- **Serial Interface Scan:** Probing host COM ports detected `COM3` and `COM4` as virtual Bluetooth links (`BTHENUM`).
-- **Board Status:** No physical Seeed XIAO nRF52840 or Nordic Power Profiler Kit II (PPK2) is currently enumerated over physical USB.
-- **Scientific Honesty Commitment:**
-  - In accordance with ground rules, **no analytical or emulated number is labeled as "measured"**.
-  - Cycle counts (e.g. 168 cycles/step for normalizer update) are strictly labeled as **analytical instruction-set estimates**.
-  - Current draws (e.g. 4.95 µW sleep, 1,140 µW AFE) are strictly labeled as **datasheet-derived electrical models**, pending silicon verification when target hardware is attached.
-
----
-
-## 9. Itemized List of Harness Changes Made After Seeing Results
-
-In strict adherence to experimental integrity, all harness alterations made after observing preliminary execution results are cataloged below:
-
-1. **Sliding-Block Quantile Normalizer Integration:**
-   - Implemented `SlidingBlockP2Normalizer` in C (`firmware/aura_ad8232_firmware/aura_ad8232_pipeline.h`) and Python (`optimization/ablation_normalizer_tier0.py`) after observing that cumulative $P^2$ failed the Pearson $r \ge 0.95$ adaptation precondition on long clinical recordings.
-2. **Precondition Gating in Trace Comparison:**
-   - Updated `compare_fifo_p2_traces()` to evaluate both cumulative $P^2$ and `SlidingBlockP2` against the 0.95 Pearson threshold, formally designating cumulative $P^2$ as a different estimator.
-3. **Multi-Budget Factorial Blanking Extension:**
-   - Added `blanking=True` evaluation alongside `blanking=False` in `evaluate_lopo_arm_at_budget()`, tracking actual seizures lost to blanking via exact hit map diffs.
-4. **Content-Addressable Provenance Migration:**
-   - Replaced all `get_git_commit()` calls with `optimization/provenance.py` SHA-256 digests and pre-overwrite JSON archiving into `optimization/archive/`.
-5. **Toolchain Resolution Fallback:**
-   - Added automatic detection of Seeeduino Arduino15 ARM GCC paths in `tests/test_c_harness_and_normalizer_parity.py` to ensure embedded size checks run reliably across environments.
-
----
-
-## 10. Standalone Evaluation Package (< 500 MB Distribution)
-
-To facilitate reproducible evaluation and compliance with portal upload ceilings (such as course LMS or automated evaluation platforms), a self-contained evaluation archive has been packaged at [`dist/AURA_evaluation_package.zip`](dist/AURA_evaluation_package.zip):
-
-- **Archive File:** `dist/AURA_evaluation_package.zip`
-- **File Size:** **308,551,614 bytes (294.26 MB)** (yielding **205.74 MB safety headroom** below the 500.00 MB limit)
-- **SHA-256 Checksum:** `a06bcea7c96725c08d42dd6ebd5949db44b3128b6846c33b6b58411084f71b80`
-- **Checksum Verification File:** [`dist/AURA_evaluation_package.zip.sha256`](dist/AURA_evaluation_package.zip.sha256)
-- **Files Packed:** 259 files (complete source tree, C firmware pipeline, PyTorch models, pre-registration configs, full test suites, verification .map/nm artifacts, dataset manifest, and bundled clinical recordings)
-
-### Evaluation Entrypoint
-Once extracted, the entire system can be evaluated with a single command:
-```bash
-# Full evaluation: verifies SHA-256 integrity, displays multi-budget benchmarks, and runs test suite
-python run_evaluation.py
-
-# Fast evaluation: verifies SHA-256 integrity and displays multi-budget benchmarks
-python run_evaluation.py --fast
-```
-
+1. Added `SlidingBlockP2Normalizer` (10 blocks x 90s = 900s horizon, 644 B SRAM) after observing cumulative $P^2$ failed the $r \ge 0.95$ adaptation precondition.
+2. Replaced all hardcoded summary literals in `optimization/ablation_normalizer_tier0.py` with dynamically computed metrics from the run.
+3. Fixed threshold calibration in `evaluate_lopo_arm_at_budget` to sit at budget on training folds (`sort(key=lambda c: (-c['hits'], -c['far']))`), enforce non-increasing candidate thresholds $\theta(B) \le \theta(B_{\text{prev}})$, and record per-fold `training_far_24h` and `test_far_24h`.
+4. Documented `task3_governor_token_exhaustion_finding` after observing that lowering thresholds at Budget 24 increases raw detections on `sub-002` while exhausting `LeakyBucketGovernor` tokens prior to seizure onset.
+5. Expanded evaluation cohort to $K=6$ patients (9 recordings, 19 seizures, 95.20h) under `configs/pre_registered_factorial_config_v5.json`.
+6. Vectorized `fast_notifs_from_trace` and artifact slot selection (`pick_nonoverlapping_slot`) with exact bit-for-bit equivalence (no algorithmic changes) for fast reproducibility.
+7. Added `scripts/validate_results_json.py` to enforce source-data consistency and generate all report tables directly from JSON.

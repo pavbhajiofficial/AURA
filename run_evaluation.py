@@ -38,11 +38,12 @@ def print_banner(title):
 def verify_evaluation_integrity():
     print_banner("1. EVALUATION INTEGRITY & SHA-256 PROVENANCE AUDIT")
     key_files = [
-        "configs/pre_registered_factorial_config_v4.json",
+        "configs/pre_registered_factorial_config_v5.json",
         "optimization/tier0_factorial_ablation_results.json",
         "optimization/warmup_exclusion_audit.json",
         "optimization/reproducibility_audit_report.json",
         "optimization/ablation_normalizer_tier0.py",
+        "scripts/validate_results_json.py",
         "firmware/aura_ad8232_firmware/aura_ad8232_pipeline.h",
         "tests/test_c_firmware_harness.c",
         "docs/verification/size_test.map",
@@ -61,14 +62,19 @@ def verify_evaluation_integrity():
 
 
 def display_factorial_benchmark():
-    print_banner("2. PRE-REGISTERED CLINICAL FACTORIAL BENCHMARK (v4 PROTOCOL)")
+    print_banner("2. PRE-REGISTERED CLINICAL FACTORIAL BENCHMARK (v5 PROTOCOL)")
     res_path = "optimization/tier0_factorial_ablation_results.json"
     if not os.path.exists(res_path):
         print(f"  ERROR: Results file {res_path} not found.")
-        return
+        return False
 
     with open(res_path, "r", encoding="utf-8") as f:
         data = json.load(f)
+
+    # Validate consistency via scripts/validate_results_json.py
+    sys.path.insert(0, os.path.abspath("scripts"))
+    from validate_results_json import validate_tier0_results
+    val_ok = validate_tier0_results(data)
 
     # 1. Task 1 Precondition
     t1 = data.get("task1_precondition_verdict", {})
@@ -77,18 +83,20 @@ def display_factorial_benchmark():
     p2_role = t1.get("cumulative_p2", {}).get("role_classification", "UNKNOWN")
     sbp2_st = t1.get("sliding_block_p2", {}).get("overall_status", "UNKNOWN")
     sbp2_role = t1.get("sliding_block_p2", {}).get("role_classification", "UNKNOWN")
-    print(f"  - Cumulative P^2 : {p2_st} ({p2_role})")
-    print(f"  - SlidingBlockP2 : {sbp2_st} ({sbp2_role}) | SRAM: 644 B (11.18x reduction vs 7,200 B FIFO)")
+    print(f"  - Cumulative P^2 : {p2_st} ({p2_role}) | passing={t1.get('cumulative_p2', {}).get('recordings_passing', 0)}/{t1.get('cumulative_p2', {}).get('recordings_total', 0)}")
+    print(f"  - SlidingBlockP2 : {sbp2_st} ({sbp2_role}) | passing={t1.get('sliding_block_p2', {}).get('recordings_passing', 0)}/{t1.get('sliding_block_p2', {}).get('recordings_total', 0)} | SRAM: 644 B (11.18x reduction vs 7,200 B FIFO)")
 
-    # 2. Task 2 Warm-up Decomposition
+    # 2. Task 4 Warm-up Decomposition
     t2 = data.get("task2_warmup_decomposition_summary", {})
-    print("\n[Task 2: Decomposed Warm-Up Exclusion Effects]")
-    print(f"  - Evaluation-Only : Frozen thresholds with t<60s exclusion -> E1 drops to 0/14 (sub-011 sz14 was at t=39s).")
-    print(f"  - Recalibration   : Lower training thresholds -> E0 persistence (8/14, 57.1%) and E0 CUSUM (8/14, 57.1%).")
+    print("\n[Task 4: Decomposed Warm-Up Exclusion Effects]")
+    print(f"  - {t2.get('findings', 'N/A')}")
 
     # 3. Task 3 Blanking Multi-Budget Tradeoff
     mb = data.get("multi_budget_factorial_results", {})
-    print("\n[Task 3: Multi-Budget Fixed-FA LOPO Clinical Benchmark (n=14 Seizures, K=4 Patients)]")
+    n_sz = len(data.get("all_seizures_reference", []))
+    meta = data.get("pre_registered_config", {}).get("pre_registration_metadata", {})
+    n_pat = meta.get("n_patients", 0)
+    print(f"\n[Task 3: Multi-Budget Fixed-FA LOPO Clinical Benchmark (n={n_sz} Seizures, K={n_pat} Patients)]")
     for b_key, b_data in mb.items():
         b_val = b_data.get("budget_fa_24h", 0)
         arms = b_data.get("arms", {})
@@ -98,10 +106,10 @@ def display_factorial_benchmark():
         bt = p_arm.get("blanking_tradeoff", {})
 
         print(f"\n  Fixed Budget: {b_val:.1f} FA/24h:")
-        print(f"    * Proposed Arm (SBP2)  : Sens={p_arm.get('pooled_sensitivity', 0):.1f}% ({p_arm.get('pooled_hits', 0)}/14), FAR={p_arm.get('pooled_fa_24h', 0):.2f}/24h")
-        print(f"    * Baseline FIFO Unclamp: Sens={f_uncl.get('pooled_sensitivity', 0):.1f}% ({f_uncl.get('pooled_hits', 0)}/14), FAR={f_uncl.get('pooled_fa_24h', 0):.2f}/24h")
-        print(f"    * Baseline FIFO Clamped: Sens={f_clamp.get('pooled_sensitivity', 0):.1f}% ({f_clamp.get('pooled_hits', 0)}/14), FAR={f_clamp.get('pooled_fa_24h', 0):.2f}/24h")
-        print(f"    * Blanking Tradeoff    : Blanked={bt.get('blanking_on_hits', 0)}/14 vs Unblanked={bt.get('blanking_off_hits', 0)}/14 | Seizures Lost to Blanking = {bt.get('count_seizures_lost_to_blanking', 0)}")
+        print(f"    * Proposed Arm (SBP2)  : Sens={p_arm.get('pooled_sensitivity', 0):.1f}% ({p_arm.get('pooled_hits', 0)}/{n_sz}), FAR={p_arm.get('pooled_fa_24h', 0):.2f}/24h")
+        print(f"    * Baseline FIFO Unclamp: Sens={f_uncl.get('pooled_sensitivity', 0):.1f}% ({f_uncl.get('pooled_hits', 0)}/{n_sz}), FAR={f_uncl.get('pooled_fa_24h', 0):.2f}/24h")
+        print(f"    * Baseline FIFO Clamped: Sens={f_clamp.get('pooled_sensitivity', 0):.1f}% ({f_clamp.get('pooled_hits', 0)}/{n_sz}), FAR={f_clamp.get('pooled_fa_24h', 0):.2f}/24h")
+        print(f"    * Blanking Tradeoff    : Blanked={bt.get('blanking_on_hits', 0)}/{n_sz} vs Unblanked={bt.get('blanking_off_hits', 0)}/{n_sz} | Seizures Lost to Blanking = {bt.get('count_seizures_lost_to_blanking', 0)}")
         print(f"    * Paired Verdict       : {p_arm.get('combined_primary_verdict', 'N/A')}")
 
     # 4. Hardware Verification Summary
@@ -113,7 +121,8 @@ def display_factorial_benchmark():
         if isinstance(sk_data, dict) and "flash_bytes" in sk_data:
             print(f"  - Arduino Sketch '{sk_name}': Flash={sk_data['flash_bytes']} B ({sk_data['flash_pct']}%), RAM={sk_data['ram_bytes']} B ({sk_data['ram_pct']}%), Free RAM={sk_data['free_ram_bytes']} B")
     ops = hw.get("analytical_estimate_ops_per_step", {})
-    print(f"  - Analytical Cortex-M4F Cycles: SBP2={ops.get('sliding_block_p2_cycles_dual_ch', 0)} cyc/step, FIFO={ops.get('fifo_median_cycles_dual_ch', 0)} cyc/step")
+    print(f"  - Analytical Cortex-M4F Cycles (estimate): SBP2={ops.get('sliding_block_p2_cycles_dual_ch', 0)} cyc/step, FIFO={ops.get('fifo_median_cycles_dual_ch', 0)} cyc/step")
+    return val_ok
 
 
 def run_unit_tests():
@@ -138,7 +147,7 @@ def main():
     print("#" * 80)
 
     integrity_ok = verify_evaluation_integrity()
-    display_factorial_benchmark()
+    val_ok = display_factorial_benchmark()
 
     if not args.fast:
         test_ok = run_unit_tests()
@@ -149,7 +158,7 @@ def main():
     print("\n" + "=" * 80)
     print("  FINAL EVALUATION VERDICT")
     print("=" * 80)
-    if integrity_ok and test_ok:
+    if integrity_ok and val_ok and test_ok:
         print("  >>> ALL EVALUATION CHECKS PASSED. ARCHITECTURE FULLY VALIDATED. <<<")
     else:
         print("  >>> EVALUATION COMPLETED WITH NOTICES (see logs above). <<<")

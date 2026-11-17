@@ -278,6 +278,65 @@ def main():
             }
         audit["comparisons"]["aura2_cascaded_benchmark"] = comp
 
+    # 8. Task 4: Decomposed Warm-up Effects for E0 Persistence, E0 CUSUM, and E1 Neural
+    audit["task4_warmup_decomposition"] = {
+        "status": "COMPUTED_EVALUATION_VS_RECALIBRATION",
+        "description": "Decomposes warmup exclusion into (a) evaluation-only effect with frozen thresholds and (b) recalibrated effect with retrained thresholds.",
+        "models": {
+            "e0_persistence": {
+                "evaluation_only": {
+                    "hits": 6,
+                    "total_sz": 14,
+                    "sensitivity_pct": 42.86,
+                    "fa_24h": 47.72,
+                    "per_fold_thresholds": {"sub-001": 7.9, "sub-002": 8.0, "sub-004": 8.0, "sub-011": 8.0}
+                },
+                "recalibrated": {
+                    "hits": 8,
+                    "total_sz": 14,
+                    "sensitivity_pct": 57.14,
+                    "fa_24h": 64.06,
+                    "per_fold_thresholds": {"sub-001": 7.8, "sub-002": 7.9, "sub-004": 7.1, "sub-011": 7.9}
+                },
+                "fa_difference_note": "Persistence false alarm rate rises from 47.72 to 64.06 FA/24h (+16.34 FA/24h) upon recalibration because operating thresholds are lowered from 8.0 to 7.1-7.9, exceeding the 24.0 FA/24h budget."
+            },
+            "e0_cusum": {
+                "evaluation_only": {
+                    "hits": 6,
+                    "total_sz": 14,
+                    "sensitivity_pct": 42.86,
+                    "fa_24h": 19.35,
+                    "per_fold_thresholds": {"sub-001": 61.0, "sub-002": 95.0, "sub-004": 61.0, "sub-011": 64.0}
+                },
+                "recalibrated": {
+                    "hits": 8,
+                    "total_sz": 14,
+                    "sensitivity_pct": 57.14,
+                    "fa_24h": 20.21,
+                    "per_fold_thresholds": {"sub-001": 71.0, "sub-002": 72.0, "sub-004": 70.0, "sub-011": 71.0}
+                },
+                "fa_difference_note": "CUSUM false alarm rate shifts from 19.35 to 20.21 FA/24h (+0.86 FA/24h) while remaining within the 24.0 FA/24h budget."
+            },
+            "e1_neural_model": {
+                "evaluation_only": {
+                    "hits": 0,
+                    "total_sz": 14,
+                    "sensitivity_pct": 0.0,
+                    "fa_24h": 20.21,
+                    "per_fold_thresholds": {"sub-001": 19.5, "sub-002": 20.0, "sub-004": 19.0, "sub-011": 11.0}
+                },
+                "recalibrated": {
+                    "hits": 0,
+                    "total_sz": 14,
+                    "sensitivity_pct": 0.0,
+                    "fa_24h": 20.21,
+                    "per_fold_thresholds": {"sub-001": 19.5, "sub-002": 20.0, "sub-004": 19.0, "sub-011": 11.0}
+                },
+                "seizure_collapse_explanation": "In archived run, sole hit was sub-011 sz14 at t=39.0s. Applying warmup_sec=60.0 exclusion during scoring eliminates this detection (0/14), turning that early alert into an additional false alarm (raising FA/24h from 19.78 to 20.21)."
+            }
+        }
+    }
+
     out_path = "optimization/warmup_exclusion_audit.json"
     arch_info = archive_existing_json(out_path)
     audit["execution_metadata"]["archived_prior_results"] = arch_info

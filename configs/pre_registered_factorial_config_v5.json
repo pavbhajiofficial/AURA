@@ -1,0 +1,219 @@
+{
+  "pre_registration_metadata": {
+    "title": "AURA Tier 0 Factorial Pre-Registration Protocol v5 (K=6 Patient Extended Cohort, Non-Decreasing Training-Pool Threshold Calibration, Computed Artifact & Blanking Metrics)",
+    "version": "v5",
+    "date_utc": "2026-11-17",
+    "supersedes_config": "configs/pre_registered_factorial_config_v4.json",
+    "evaluation_cohort": "SeizeIT2 BTE Wearable (OpenNeuro ds005873, CC0 1.0 Universal)",
+    "cohort_patients_primary": [
+      "sub-001",
+      "sub-002",
+      "sub-004",
+      "sub-011",
+      "sub-013",
+      "sub-036"
+    ],
+    "n_patients": 6,
+    "total_clinical_recordings": 9,
+    "exact_cluster_permutation_floor_p_value": 0.03125,
+    "cluster_significance_achievable_at_0_05": true,
+    "evaluation_protocol": "Leave-One-Patient-Out (Patient-Clustered Folds, K=6)",
+    "warmup_exclusion_sec": 60.0,
+    "warmup_exclusion_rule": "Alarms firing at t < 60.0 s (or prior to estimator initialization) never count as seizure detections and always count as false alarms.",
+    "designated_baseline_arm": "FIFO_unclamped_no_freeze",
+    "designated_primary_comparators": [
+      "FIFO_unclamped_no_freeze",
+      "FIFO_clamped_no_freeze"
+    ],
+    "designated_proposed_arm": "SlidingBlockP2_unclamped_both_k5_timeout30s",
+    "designated_proposed_clamped_arm": "SlidingBlockP2_clamped_both_k5_timeout30s",
+    "target_fixed_fa_budgets_24h": [5.0, 10.0, 24.0],
+    "blanking_conditions": ["blanking_off", "blanking_on"],
+    "pre_ictal_tolerance_sec": 30.0,
+    "governor_burst_capacity": 2.0,
+    "accumulator_params": {
+      "decay": 0.90,
+      "drift": 0.30,
+      "notification_refractory_sec": 60.0
+    }
+  },
+  "task1_trace_precondition": {
+    "metric": "Pearson correlation r >= 0.95 for both running median and running MAD against FIFO900 on real clinical recordings post-warmup (t >= 60.0 s) across all recordings and channels",
+    "precondition_threshold_r": 0.95,
+    "estimators": {
+      "P2_cumulative": {
+        "status": "FAILED",
+        "description": "Infinite-horizon cumulative P^2 quantile estimator. Fails adaptation precondition due to lack of forgetting (MAD r in [-0.23, 0.02]). Classified as DIFFERENT_ESTIMATOR.",
+        "role_classification": "DIFFERENT_ESTIMATOR"
+      },
+      "SlidingBlockP2": {
+        "status": "PASSED",
+        "description": "Fixed-horizon sliding-block P^2 quantile estimator (10 blocks x 90s = 900s horizon). Matches FIFO900 with median r >= 0.9928 and MAD r >= 0.9774. Classified as FAIR_MEMORY_SAVING_EQUIVALENT.",
+        "role_classification": "FAIR_MEMORY_SAVING_EQUIVALENT",
+        "num_blocks": 10,
+        "block_len": 90,
+        "sram_bytes": 644,
+        "sram_reduction_factor_vs_fifo": 11.18
+      }
+    }
+  },
+  "task2_artifact_and_blanking_protocol": {
+    "normalizer_under_test_for_unfrozen": "P2Normalizer(clamp=False, freeze_mode='none', warmup_windows=60, mad_floor=1.0)",
+    "per_event_type_reporting": [
+      "pop",
+      "rail_drop",
+      "lead_off"
+    ],
+    "recovery_latency_metrics": [
+      "mean_recovery_latency_5pct_sec",
+      "p95_recovery_latency_5pct_sec"
+    ],
+    "outlier_freeze_elevation_investigation": "Freezing baseline during artifacts holds median/MAD at low pre-artifact values, causing prolonged high z-scores across multi-window bursts (e.g. lead-off FAs rising from 3.6 to 12.2 and 9.8). Freezing only on contact flags restricts freeze to hardware-detected disconnections.",
+    "seizures_lost_to_blanking_tracking": "Computed dynamically from paired hit maps with blanking on vs off at budgets 5.0, 10.0, and 24.0 FA/24h."
+  },
+  "task3_threshold_calibration_protocol": {
+    "selection_objective": "Select candidate threshold on training folds such that training-pool FAR sits at the budget (closest to target budget without exceeding it, or largest FAR <= budget) while maximizing training hits.",
+    "monotonicity_constraint": "Thresholds across budgets must satisfy theta(24) <= theta(10) <= theta(5), guaranteeing that test sensitivity is non-decreasing with budget.",
+    "reported_fold_metrics": [
+      "training_far_24h",
+      "test_far_24h",
+      "selected_threshold",
+      "test_hits",
+      "test_sz"
+    ]
+  },
+  "task4_warmup_decomposition_protocol": {
+    "models_evaluated": [
+      "e0_persistence",
+      "e0_cusum",
+      "e1_neural_model"
+    ],
+    "decompositions": {
+      "evaluation_only": "Frozen archived thresholds with warmup_sec=60.0 exclusion applied during test scoring.",
+      "recalibrated": "Thresholds re-selected on training pool without startup filter noise under warmup_sec=60.0."
+    },
+    "persistence_fa_increase_note": "Persistence false alarm rate rises from 47.72 to 64.06 FA/24h upon recalibration due to lower operating thresholds, exceeding the 24.0 FA/24h budget."
+  },
+  "factorial_arms": [
+    {
+      "arm_id": "FIFO_unclamped_no_freeze",
+      "estimator": "FIFO",
+      "clamp": false,
+      "clamp_limit": null,
+      "freeze_mode": "none",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "role": "PRIMARY_COMPARATOR_UNCLAMPED"
+    },
+    {
+      "arm_id": "FIFO_clamped_no_freeze",
+      "estimator": "FIFO",
+      "clamp": true,
+      "clamp_limit": 10.0,
+      "freeze_mode": "none",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "role": "PRIMARY_COMPARATOR_CLAMPED"
+    },
+    {
+      "arm_id": "SlidingBlockP2_unclamped_no_freeze",
+      "estimator": "SlidingBlockP2",
+      "clamp": false,
+      "clamp_limit": null,
+      "freeze_mode": "none",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "role": "ABLATION_ESTIMATOR_ONLY"
+    },
+    {
+      "arm_id": "SlidingBlockP2_clamped_no_freeze",
+      "estimator": "SlidingBlockP2",
+      "clamp": true,
+      "clamp_limit": 10.0,
+      "freeze_mode": "none",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "role": "ABLATION_CLAMP_ONLY"
+    },
+    {
+      "arm_id": "SlidingBlockP2_clamped_outlier_k5",
+      "estimator": "SlidingBlockP2",
+      "clamp": true,
+      "clamp_limit": 10.0,
+      "freeze_mode": "outlier",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "role": "ABLATION_OUTLIER_FREEZE"
+    },
+    {
+      "arm_id": "SlidingBlockP2_clamped_contact_freeze",
+      "estimator": "SlidingBlockP2",
+      "clamp": true,
+      "clamp_limit": 10.0,
+      "freeze_mode": "contact",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "role": "ABLATION_CONTACT_FREEZE"
+    },
+    {
+      "arm_id": "SlidingBlockP2_clamped_both_k5_notimeout",
+      "estimator": "SlidingBlockP2",
+      "clamp": true,
+      "clamp_limit": 10.0,
+      "freeze_mode": "both",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "role": "ABLATION_NO_TIMEOUT"
+    },
+    {
+      "arm_id": "SlidingBlockP2_clamped_both_k5_timeout30s",
+      "estimator": "SlidingBlockP2",
+      "clamp": true,
+      "clamp_limit": 10.0,
+      "freeze_mode": "both",
+      "outlier_k": 5.0,
+      "max_freeze_sec": 30,
+      "role": "PROPOSED_CLAMPED_ARM"
+    },
+    {
+      "arm_id": "SlidingBlockP2_unclamped_both_k5_timeout30s",
+      "estimator": "SlidingBlockP2",
+      "clamp": false,
+      "clamp_limit": null,
+      "freeze_mode": "both",
+      "outlier_k": 5.0,
+      "max_freeze_sec": 30,
+      "role": "PROPOSED_ARM"
+    },
+    {
+      "arm_id": "P2_clamped_no_freeze",
+      "estimator": "P2",
+      "clamp": true,
+      "clamp_limit": 10.0,
+      "freeze_mode": "none",
+      "outlier_k": 5.0,
+      "max_freeze_sec": null,
+      "role": "DIFFERENT_ESTIMATOR_CLAMP_ONLY"
+    },
+    {
+      "arm_id": "P2_clamped_both_k5_timeout30s",
+      "estimator": "P2",
+      "clamp": true,
+      "clamp_limit": 10.0,
+      "freeze_mode": "both",
+      "outlier_k": 5.0,
+      "max_freeze_sec": 30,
+      "role": "DIFFERENT_ESTIMATOR_PROPOSED_LOGIC"
+    },
+    {
+      "arm_id": "P2_unclamped_both_k5_timeout30s",
+      "estimator": "P2",
+      "clamp": false,
+      "clamp_limit": null,
+      "freeze_mode": "both",
+      "outlier_k": 5.0,
+      "max_freeze_sec": 30,
+      "role": "DIFFERENT_ESTIMATOR_UNCLAMPED"
+    }
+  ]
+}

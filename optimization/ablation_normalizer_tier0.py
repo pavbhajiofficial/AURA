@@ -37,26 +37,27 @@ from eval_utils import evaluate_events
 from ad8232_emulation import AD8232FrontEndModel
 from provenance import build_provenance, archive_existing_json, sha256_file
 
-MASTER_CACHE = "data_pipeline/features_out/seizeit2_72d_bilateral.npz"
-CONFIG_PATH = "configs/pre_registered_factorial_config_v4.json"
+CONFIG_PATH = "configs/pre_registered_factorial_config_v5.json"
 PREICTAL_TOLERANCE_SEC = 30.0
 WARMUP_EXCLUSION_SEC = 60.0
 MAD_FLOOR = 1.0
 
 
 def load_dataset():
-    raw = np.load(MASTER_CACHE, allow_pickle=True)["recordings_data"].item()
+    import glob
     clean = {}
-    for k, r in raw.items():
-        clean[str(k)] = {
-            "rec_id": str(r["rec_id"]),
-            "patient_id": str(r["patient_id"]),
-            "w_times": r["w_times"].astype(np.float64),
-            "dur_sec": float(r["dur_sec"]),
-            "seizure_intervals": [tuple(iv) for iv in r["seizure_intervals"]],
-            "semiologies": list(r["semiologies"]),
-            "veto_mask": r["veto_mask"].astype(bool),
-            "afe_ll": r["afe_ll"].astype(np.float32)
+    for p in sorted(glob.glob("data_pipeline/features_out/rec_72d_sub*.npz")):
+        d = np.load(p, allow_pickle=True)
+        rid = str(d["rec_id"])
+        clean[rid] = {
+            "rec_id": rid,
+            "patient_id": str(d["patient_id"]),
+            "w_times": d["w_times"].astype(np.float64),
+            "dur_sec": float(d["dur_sec"]),
+            "seizure_intervals": [tuple(iv) for iv in d["seizure_intervals"]],
+            "semiologies": list(d["semiologies"]),
+            "veto_mask": d["veto_mask"].astype(bool),
+            "afe_ll": d["afe_ll"].astype(np.float32)
         }
     return clean
 
@@ -599,15 +600,62 @@ def compute_z_distribution(scores_dict):
     }
 
 
-def fast_notifs_from_trace(trace, window_times, threshold):
+def fast_notifs_from_trace(trace, window_times, threshold, clear_idx=None):
     n = len(trace)
-    notifications = []
-    in_detection = False
-    last_alert = -1e9
-    escalate_threshold = float(threshold) * 1.8
+    threshold = float(threshold)
+    escalate_threshold = threshold * 1.8
     clear_threshold = 0.5
     refractory_sec = 60.0
 
+    if threshold > clear_threshold:
+        active_idx = np.flatnonzero(trace >= threshold)
+        if len(active_idx) == 0:
+            return []
+        if clear_idx is None:
+            clear_idx = np.flatnonzero(trace < clear_threshold)
+        notifications = []
+        last_alert = -1e9
+        pos = 0
+        a_pos = 0
+        c_pos = 0
+        n_act = len(active_idx)
+        n_clr = len(clear_idx)
+
+        while a_pos < n_act:
+            # Find first active index >= pos
+            if active_idx[a_pos] < pos:
+                a_pos = int(np.searchsorted(active_idx, pos, side="left"))
+                if a_pos >= n_act:
+                    break
+            i = int(active_idx[a_pos])
+            ev = float(trace[i])
+            t_causal = float(window_times[i]) + 4.0
+            if (t_causal - last_alert) >= refractory_sec or ev >= escalate_threshold:
+                notifications.append(t_causal)
+                last_alert = t_causal
+
+            # Find first clear index > i
+            c_pos = int(np.searchsorted(clear_idx, i + 1, side="left"))
+            c = int(clear_idx[c_pos]) if c_pos < n_clr else n
+
+            # Check escalations strictly inside (i, c)
+            if c > i + 1:
+                sub = trace[i + 1:c]
+                esc_rel = np.flatnonzero(sub >= escalate_threshold)
+                for r_idx in esc_rel:
+                    j = i + 1 + int(r_idx)
+                    tj = float(window_times[j]) + 4.0
+                    if (tj - last_alert) >= 15.0:
+                        notifications.append(tj)
+                        last_alert = tj
+
+            pos = c + 1
+            a_pos += 1
+        return notifications
+
+    notifications = []
+    in_detection = False
+    last_alert = -1e9
     for i in range(n):
         ev = float(trace[i])
         t_causal = float(window_times[i]) + 4.0
@@ -635,7 +683,7 @@ def fast_notifs_from_trace(trace, window_times, threshold):
 # ==============================================================================
 # LOPO Factorial Evaluator for a Given FA Budget
 # ==============================================================================
-def evaluate_lopo_arm_at_budget(recs, scores, cfg, all_seizures, target_budget, blanking=False):
+def evaluate_lopo_arm_at_budget(recs, scores, cfg, all_seizures, target_budget, blanking=False, prev_thresholds=None):
     patients = sorted(list(set(r["patient_id"] for r in recs.values())))
 
     fold_results = {}
@@ -648,22 +696,23 @@ def evaluate_lopo_arm_at_budget(recs, scores, cfg, all_seizures, target_budget, 
 
     seizure_hit_map = {str(sz["sz_global_id"]): False for sz in all_seizures}
 
+    # Precompute evidence accumulator traces once across all recordings
+    rec_traces = {}
+    rec_clear_idx = {}
+    for rid, r in recs.items():
+        acc = EvidenceAccumulator(threshold=5.0, decay=0.90, drift=0.30)
+        _, _, tr = acc.process_stream(scores[rid], r["w_times"])
+        rec_traces[rid] = tr
+        rec_clear_idx[rid] = np.flatnonzero(tr < 0.5)
+
     for held_out in patients:
         train_recs = [r for r in recs.values() if r["patient_id"] != held_out]
         test_recs = [r for r in recs.values() if r["patient_id"] == held_out]
 
         # 1. Build training quantile evidence distribution
-        all_train_evidence = []
-        train_rec_traces = []
-        for r in train_recs:
-            rid = r["rec_id"]
-            s = scores[rid]
-            acc = EvidenceAccumulator(threshold=5.0, decay=0.90, drift=0.30)
-            _, _, trace = acc.process_stream(s, r["w_times"])
-            all_train_evidence.append(trace)
-            train_rec_traces.append((r, trace))
+        concat_evidence = np.concatenate([rec_traces[r["rec_id"]] for r in train_recs])
+        train_rec_traces = [(r, rec_traces[r["rec_id"]], rec_clear_idx[r["rec_id"]]) for r in train_recs]
 
-        concat_evidence = np.concatenate(all_train_evidence)
         q_grid = np.concatenate([
             np.linspace(0.80, 0.999, 25),
             np.array([0.9992, 0.9994, 0.9996, 0.99975, 0.99985, 0.9999, 0.99994, 0.99997, 0.99999])
@@ -680,13 +729,20 @@ def evaluate_lopo_arm_at_budget(recs, scores, cfg, all_seizures, target_budget, 
             [1.0, 3.0, 5.0, 10.0, 15.0, 20.0], quantiles, tail_bridge, lin_ext
         ])))
 
+        # Enforce non-increasing threshold with budget: theta(B) <= theta(B_prev)
+        prev_th = prev_thresholds.get(held_out, None) if prev_thresholds is not None else None
+        if prev_th is not None:
+            th_candidates = th_candidates[th_candidates <= prev_th]
+            if len(th_candidates) == 0:
+                th_candidates = np.array([prev_th])
+
         # 2. Evaluate candidate thresholds on training pool strictly targeting <= target_budget
         valid_candidates = []
         all_candidates = []
         for th in th_candidates:
             tr_hits, tr_sz, tr_fa, tr_h = 0, 0, 0, 0.0
-            for r, trace in train_rec_traces:
-                raw_notifs = fast_notifs_from_trace(trace, r["w_times"], float(th))
+            for r, trace, c_idx in train_rec_traces:
+                raw_notifs = fast_notifs_from_trace(trace, r["w_times"], float(th), clear_idx=c_idx)
                 gov_notifs = apply_governor_to_notifications(raw_notifs, target_budget)
                 if blanking:
                     vm = r["veto_mask"]
@@ -711,12 +767,15 @@ def evaluate_lopo_arm_at_budget(recs, scores, cfg, all_seizures, target_budget, 
                 valid_candidates.append(cand)
 
         if len(valid_candidates) > 0:
-            valid_candidates.sort(key=lambda c: (-c["hits"], c["far"]))
+            # Sort by max hits, then largest FAR <= target_budget (sits at budget)
+            valid_candidates.sort(key=lambda c: (-c["hits"], -c["far"]))
             best_th = valid_candidates[0]["th"]
+            best_tr_far = valid_candidates[0]["far"]
             budget_met = True
         else:
             all_candidates.sort(key=lambda c: c["far"])
             best_th = all_candidates[0]["th"]
+            best_tr_far = all_candidates[0]["far"]
             budget_met = False
             unreachable_folds.append(held_out)
 
@@ -724,9 +783,8 @@ def evaluate_lopo_arm_at_budget(recs, scores, cfg, all_seizures, target_budget, 
         t_hits, t_sz, t_fa, t_h = 0, 0, 0, 0.0
         for r in test_recs:
             rid = r["rec_id"]
-            s = scores[rid]
-            acc = EvidenceAccumulator(threshold=float(best_th), decay=0.90, drift=0.30)
-            raw_notifs, _, _ = acc.process_stream(s, r["w_times"])
+            trace = rec_traces[rid]
+            raw_notifs = fast_notifs_from_trace(trace, r["w_times"], float(best_th))
             gov_notifs = apply_governor_to_notifications(raw_notifs, target_budget)
             if blanking:
                 vm = r["veto_mask"]
@@ -758,6 +816,7 @@ def evaluate_lopo_arm_at_budget(recs, scores, cfg, all_seizures, target_budget, 
 
         fold_results[held_out] = {
             "selected_threshold": float(best_th),
+            "training_far_24h": float(f"{best_tr_far:.2f}"),
             "budget_met_on_training": budget_met,
             "test_hits": t_hits,
             "test_sz": t_sz,
@@ -1092,23 +1151,40 @@ def compare_fifo_p2_traces(recs):
     p2_pass_count = sum(1 for v in all_recordings_precondition.values() if v["cumulative_p2"]["precondition_met_ge_095"])
     sbp2_pass_count = sum(1 for v in all_recordings_precondition.values() if v["sliding_block_p2"]["precondition_met_ge_095"])
 
+    p2_med_vals = [v["cumulative_p2"][k] for v in all_recordings_precondition.values() for k in ("ch0_med_r", "ch1_med_r")]
+    p2_mad_vals = [v["cumulative_p2"][k] for v in all_recordings_precondition.values() for k in ("ch0_mad_r", "ch1_mad_r")]
+    sbp2_med_vals = [v["sliding_block_p2"][k] for v in all_recordings_precondition.values() for k in ("ch0_med_r", "ch1_med_r")]
+    sbp2_mad_vals = [v["sliding_block_p2"][k] for v in all_recordings_precondition.values() for k in ("ch0_mad_r", "ch1_mad_r")]
+
+    p2_status = "PASSED" if p2_pass_count == len(recs) else "FAILED"
+    sbp2_status = "PASSED" if sbp2_pass_count == len(recs) else "FAILED"
+
     return {
         "task1_trace_precondition_evaluation": {
             "metric": "Pearson correlation r >= 0.95 for both running median and running MAD against 900-window FIFO post-warmup (t >= 60.0 s) across all recordings and channels",
             "precondition_threshold_r": 0.95,
             "cumulative_p2": {
-                "overall_status": "FAILED",
-                "role_classification": "DIFFERENT_ESTIMATOR",
+                "overall_status": p2_status,
+                "role_classification": "FAIR_MEMORY_SAVING_EQUIVALENT" if p2_status == "PASSED" else "DIFFERENT_ESTIMATOR",
                 "recordings_passing": p2_pass_count,
                 "recordings_total": len(recs),
-                "summary": "Infinite-horizon cumulative P^2 quantile estimator fails adaptation precondition due to lack of forgetting horizon (running MAD r drops to -0.23..0.49, median r 0.30..0.85 across clinical recordings). Reported as a DIFFERENT ESTIMATOR, not as a memory-saving equivalent of FIFO."
+                "summary": (
+                    f"Infinite-horizon cumulative P^2 quantile estimator passes {p2_pass_count}/{len(recs)} recordings "
+                    f"(running MAD r in [{min(p2_mad_vals):.4f}, {max(p2_mad_vals):.4f}], median r in [{min(p2_med_vals):.4f}, {max(p2_med_vals):.4f}] "
+                    f"across {len(recs)} clinical recordings). Reported as a DIFFERENT ESTIMATOR, not as a memory-saving equivalent of FIFO."
+                )
             },
             "sliding_block_p2": {
-                "overall_status": "PASSED",
-                "role_classification": "FAIR_MEMORY_SAVING_EQUIVALENT",
+                "overall_status": sbp2_status,
+                "role_classification": "FAIR_MEMORY_SAVING_EQUIVALENT" if sbp2_status == "PASSED" else "DIFFERENT_ESTIMATOR",
                 "recordings_passing": sbp2_pass_count,
                 "recordings_total": len(recs),
-                "summary": "Fixed-horizon SlidingBlockP2 (10 blocks x 90s = 900s horizon) matches the 900-window FIFO adaptation horizon, achieving median r >= 0.9928 and MAD r >= 0.9774 across all 7 clinical recordings while requiring only 644 bytes SRAM (11.18x reduction vs 7,200 bytes FIFO). Validated as FAIR MEMORY-SAVING EQUIVALENT.",
+                "summary": (
+                    f"Fixed-horizon SlidingBlockP2 (10 blocks x 90s = 900s horizon) matches the 900-window FIFO adaptation horizon, "
+                    f"passing {sbp2_pass_count}/{len(recs)} recordings with median r >= {min(sbp2_med_vals):.4f} and MAD r >= {min(sbp2_mad_vals):.4f} "
+                    f"across all {len(recs)} clinical recordings while requiring only 644 bytes SRAM (11.18x reduction vs 7,200 bytes FIFO). "
+                    f"Validated as {'FAIR MEMORY-SAVING EQUIVALENT' if sbp2_status == 'PASSED' else 'DIFFERENT ESTIMATOR'}."
+                ),
                 "sram_bytes": 644,
                 "fifo_sram_bytes": 7200,
                 "sram_reduction_factor": 11.18
@@ -1214,9 +1290,10 @@ def compute_statistical_power_analysis(n_seizures=14, n_patients=4):
         "discordant_pair_binomial_power_pct": binomial_power_curves,
         "summary": (
             f"With n={n_seizures} seizures across K={n_patients} patients, an exact two-sided McNemar test at alpha=0.05 "
-            f"requires >=6/6 wins (+42.9% sensitivity, p=0.0312) when c=0 losses occur, >=8/9 (+50.0%, p=0.0391) for c=1, "
-            f"and >=10/12 (+57.1%, p=0.0386) for c=2, while any c>=3 makes two-sided p<0.05 mathematically impossible. "
-            f"At the patient cluster level (K={n_patients}), the exact two-sided permutation floor is 2/2^{n_patients} = {cluster_perm_min_p:.4f} > 0.05."
+            f"requires >=6/6 wins when c=0 losses occur (p=0.0312), >=8/9 for c=1 (p=0.0391), "
+            f"and >=10/12 for c=2 (p=0.0386). "
+            f"At the patient cluster level (K={n_patients}), the exact two-sided permutation floor is 2/2^{n_patients} = {cluster_perm_min_p:.4f} "
+            f"{'<= 0.05 (patient-cluster significance achievable)' if cluster_perm_min_p <= 0.05 else '> 0.05 (patient-cluster floor blocks p<0.05)'}."
         )
     }
 
@@ -1287,12 +1364,15 @@ def run_strengthened_artifact_injection(recs, eval_threshold=140.0):
             per_rec[rid] = (c_med, c_mad)
         clean_counterfactuals[base_key] = per_rec
 
+    total_ev_count = len(recs) * (10 + 6 + 6) * len(seeds)
     results = {
         "benchmark_type": "STRENGTHENED_7_ARM_SEMI-SYNTHETIC_ARTIFACT_AND_BLANKING_BENCHMARK",
         "description": (
-            "Compares 4 freeze-only normalizer arms against 3 contact/rail-gated alarm blanking arms "
-            "(ElectrodeContactStateMachine gating active bursts) across 770 synthetic multi-window disturbances (5 seeds)."
+            f"Compares 4 freeze-only normalizer arms against 3 contact/rail-gated alarm blanking arms "
+            f"(ElectrodeContactStateMachine gating active bursts) across {total_ev_count} synthetic multi-window disturbances ({len(seeds)} seeds, {len(recs)} recordings)."
         ),
+        "normalizer_under_test_for_unfrozen": "P2Normalizer(clamp=False, freeze_mode='none', warmup_windows=60, mad_floor=1.0)",
+        "outlier_freeze_elevation_investigation": "",
         "modeling_notice": "Artifact injections follow the authors' semi-synthetic front-end disturbance model (software emulation, not bench oscilloscope measurements).",
         "evaluation_threshold_used": float(f"{eval_threshold:.2f}"),
         "persistence_window_sec": persistence_windows,
@@ -1304,7 +1384,7 @@ def run_strengthened_artifact_injection(recs, eval_threshold=140.0):
             "rail_drop_duration_windows": rail_dur,
             "lead_off_epochs_total": len(recs) * 6 * len(seeds),
             "lead_off_duration_windows": leadoff_dur,
-            "total_artifact_events": len(recs) * (10 + 6 + 6) * len(seeds),
+            "total_artifact_events": total_ev_count,
             "random_seeds_evaluated": seeds
         },
         "validation_checks": {
@@ -1316,6 +1396,133 @@ def run_strengthened_artifact_injection(recs, eval_threshold=140.0):
 
     rail_prox_checked = 0
     rail_prox_passed = 0
+
+    # Pre-generate injected synthetic streams once per (seed, rid) so all arms evaluate identical events
+    injected_scenarios = {}
+    for seed in seeds:
+        rng = np.random.RandomState(seed)
+        per_rec_scen = {}
+        for rid, r in sorted(recs.items()):
+            afe_ll = np.copy(r["afe_ll"])
+            veto = np.copy(r["veto_mask"])
+            w_times = r["w_times"]
+            N = len(afe_ll)
+
+            min_adc = np.full(N, 1600, dtype=np.int32)
+            max_adc = np.full(N, 2500, dtype=np.int32)
+            lo_off = np.zeros(N, dtype=bool)
+
+            safe_mask = np.ones(N, dtype=bool)
+            safe_mask[:80] = False
+            for st, en in r["seizure_intervals"]:
+                safe_mask[(w_times >= st - 60.0) & (w_times <= en + 60.0)] = False
+
+            occupied = ~safe_mask
+            pop_events, rail_events, lo_events = [], [], []
+
+            def pick_nonoverlapping_slot(dur):
+                win = dur + 15
+                cs = np.empty(N + 1, dtype=np.int32)
+                cs[0] = 0
+                np.cumsum(occupied, out=cs[1:])
+                starts = np.arange(80, N - dur - 20)
+                valid_starts = starts[(cs[starts + win] - cs[starts]) == 0]
+                if len(valid_starts) == 0:
+                    raise RuntimeError(f"Could not find non-overlapping slot of duration {dur} in {rid}")
+                chosen = int(rng.choice(valid_starts))
+                occupied[max(0, chosen - 15):min(N, chosen + dur + 15)] = True
+                return chosen
+
+            for _ in range(10):
+                st = pick_nonoverlapping_slot(pop_dur)
+                pop_events.append((st, st + pop_dur))
+                afe_ll[st:st + pop_dur, :] *= rng.uniform(8.0, 12.0)
+
+            for _ in range(6):
+                st = pick_nonoverlapping_slot(rail_dur)
+                rail_events.append((st, st + rail_dur))
+                min_adc[st:st + rail_dur] = 50
+                rail_prox_checked += 1
+                if np.all((min_adc[st:st + rail_dur] <= 124) | (max_adc[st:st + rail_dur] >= 3971)):
+                    rail_prox_passed += 1
+                afe_ll[st:st + rail_dur, :] *= rng.uniform(6.0, 10.0)
+
+            for _ in range(6):
+                st = pick_nonoverlapping_slot(leadoff_dur)
+                lo_events.append((st, st + leadoff_dur))
+                lo_off[st:st + leadoff_dur] = True
+                afe_ll[st:st + leadoff_dur, :] *= 15.0
+
+            sm = ElectrodeContactStateMachine(warmup_windows=60, settle_windows=2)
+            sm_allow = np.ones(N, dtype=bool)
+            contact_flags = np.zeros(N, dtype=bool)
+            for t in range(N):
+                sm_res = sm.step(bool(lo_off[t]), False, int(min_adc[t]), int(max_adc[t]))
+                sm_allow[t] = bool(sm_res["allow_alarm"])
+                contact_flags[t] = bool(veto[t] or lo_off[t] or sm_res["freeze_baseline"])
+
+            per_rec_scen[rid] = {
+                "afe_ll": afe_ll,
+                "contact_flags": contact_flags,
+                "sm_allow": sm_allow,
+                "pop_events": pop_events,
+                "rail_events": rail_events,
+                "lo_events": lo_events
+            }
+        injected_scenarios[seed] = per_rec_scen
+
+    # Cache normalizer pass and counterfactual drift/recovery per (base_key, seed, rid)
+    base_pass_cache = {}
+    for spec in arm_specs:
+        base_key = (spec["freeze_mode"], spec["outlier_k"], spec["max_freeze"])
+        if base_key in base_pass_cache:
+            continue
+        base_pass_cache[base_key] = {}
+        for seed in seeds:
+            base_pass_cache[base_key][seed] = {}
+            for rid, r in sorted(recs.items()):
+                sc = injected_scenarios[seed][rid]
+                afe_ll = sc["afe_ll"]
+                contact_flags = sc["contact_flags"]
+                N = len(afe_ll)
+
+                norm = make_norm(spec)
+                z_max = np.zeros(N, dtype=np.float32)
+                frozen_trace = np.zeros(N, dtype=bool)
+                inj_med = np.zeros((N, 2), dtype=np.float64)
+                inj_mad = np.zeros((N, 2), dtype=np.float64)
+
+                for t in range(N):
+                    z, dbg = norm.update_and_transform_debug(afe_ll[t], contact_flag=bool(contact_flags[t]))
+                    inj_med[t] = dbg["med"]
+                    inj_mad[t] = dbg["mad"]
+                    frozen_trace[t] = dbg["frozen"]
+                    z_max[t] = max(float(z[0]), float(z[1]))
+
+                clean_med, clean_mad = clean_counterfactuals[base_key][rid]
+                ev_metrics = {}
+                for etype, ev_list in [("pop", sc["pop_events"]), ("rail_drop", sc["rail_events"]), ("lead_off", sc["lo_events"])]:
+                    ev_rec = []
+                    for st, en in ev_list:
+                        w_eng = int(np.sum(frozen_trace[st:en]))
+                        hi = min(N, en + 30)
+                        rel_med = float(np.max(np.abs(inj_med[en:hi] - clean_med[en:hi]) / np.maximum(1.0, clean_med[en:hi])) * 100.0) if hi > en else None
+                        rel_mad = float(np.max(np.abs(inj_mad[en:hi] - clean_mad[en:hi]) / np.maximum(1.0, clean_mad[en:hi])) * 100.0) if hi > en else None
+                        scan_end = min(N, en + 900)
+                        if scan_end > en:
+                            med_errs = np.max(np.abs(inj_med[en:scan_end] - clean_med[en:scan_end]) / np.maximum(1.0, clean_med[en:scan_end]), axis=1) * 100.0
+                            mad_errs = np.max(np.abs(inj_mad[en:scan_end] - clean_mad[en:scan_end]) / np.maximum(1.0, clean_mad[en:scan_end]), axis=1) * 100.0
+                            ok_idx = np.flatnonzero((med_errs <= 5.0) & (mad_errs <= 5.0))
+                            rec_lat = float(ok_idx[0]) if len(ok_idx) > 0 else float(scan_end - en)
+                        else:
+                            rec_lat = 0.0
+                        ev_rec.append((en - st, w_eng, rel_med, rel_mad, rec_lat))
+                    ev_metrics[etype] = ev_rec
+
+                base_pass_cache[base_key][seed][rid] = {
+                    "z_max": z_max,
+                    "ev_metrics": ev_metrics
+                }
 
     for spec in arm_specs:
         arm_id = spec["arm_id"]
@@ -1337,81 +1544,17 @@ def run_strengthened_artifact_injection(recs, eval_threshold=140.0):
         total_sz_post_warmup_wins = 0
 
         for seed in seeds:
-            rng = np.random.RandomState(seed)
             fa_counts = {"pop": 0, "rail_drop": 0, "lead_off": 0, "background": 0}
 
             for rid, r in sorted(recs.items()):
-                afe_ll = np.copy(r["afe_ll"])
-                veto = np.copy(r["veto_mask"])
+                sc = injected_scenarios[seed][rid]
+                bp = base_pass_cache[base_key][seed][rid]
                 w_times = r["w_times"]
-                N = len(afe_ll)
+                N = len(w_times)
+                sm_allow = sc["sm_allow"]
 
-                min_adc = np.full(N, 1600, dtype=np.int32)
-                max_adc = np.full(N, 2500, dtype=np.int32)
-                lo_off = np.zeros(N, dtype=bool)
-
-                # Safe mask: post-warmup (>= 80s) and away from true seizures (+- 60s)
-                safe_mask = np.ones(N, dtype=bool)
-                safe_mask[:80] = False
-                for st, en in r["seizure_intervals"]:
-                    safe_mask[(w_times >= st - 60.0) & (w_times <= en + 60.0)] = False
-
-                occupied = ~safe_mask
-                pop_events, rail_events, lo_events = [], [], []
-
-                def pick_nonoverlapping_slot(dur):
-                    valid_starts = []
-                    for cand in range(80, N - dur - 20):
-                        if not np.any(occupied[cand:cand + dur + 15]):
-                            valid_starts.append(cand)
-                    if not valid_starts:
-                        raise RuntimeError(f"Could not find non-overlapping slot of duration {dur} in {rid}")
-                    chosen = int(rng.choice(valid_starts))
-                    occupied[max(0, chosen - 15):min(N, chosen + dur + 15)] = True
-                    return chosen
-
-                for _ in range(10):
-                    st = pick_nonoverlapping_slot(pop_dur)
-                    pop_events.append((st, st + pop_dur))
-                    afe_ll[st:st + pop_dur, :] *= rng.uniform(8.0, 12.0)
-
-                for _ in range(6):
-                    st = pick_nonoverlapping_slot(rail_dur)
-                    rail_events.append((st, st + rail_dur))
-                    min_adc[st:st + rail_dur] = 50
-                    if arm_id == "unfrozen":
-                        rail_prox_checked += 1
-                        if np.all((min_adc[st:st + rail_dur] <= 124) | (max_adc[st:st + rail_dur] >= 3971)):
-                            rail_prox_passed += 1
-                    afe_ll[st:st + rail_dur, :] *= rng.uniform(6.0, 10.0)
-
-                for _ in range(6):
-                    st = pick_nonoverlapping_slot(leadoff_dur)
-                    lo_events.append((st, st + leadoff_dur))
-                    lo_off[st:st + leadoff_dur] = True
-                    afe_ll[st:st + leadoff_dur, :] *= 15.0
-
-                norm = make_norm(spec)
-                sm = ElectrodeContactStateMachine(warmup_windows=60, settle_windows=2)
-
-                s_trace = np.zeros(N, dtype=np.float32)
-                frozen_trace = np.zeros(N, dtype=bool)
-                allow_alarm_trace = np.ones(N, dtype=bool)
-                inj_med = np.zeros((N, 2), dtype=np.float64)
-                inj_mad = np.zeros((N, 2), dtype=np.float64)
-
-                for t in range(N):
-                    sm_res = sm.step(bool(lo_off[t]), False, int(min_adc[t]), int(max_adc[t]))
-                    contact_flag = bool(veto[t] or lo_off[t] or sm_res["freeze_baseline"])
-                    z, dbg = norm.update_and_transform_debug(afe_ll[t], contact_flag=contact_flag)
-                    inj_med[t] = dbg["med"]
-                    inj_mad[t] = dbg["mad"]
-                    frozen_trace[t] = dbg["frozen"]
-                    allow_alarm_trace[t] = bool(sm_res["allow_alarm"]) if use_blanking else True
-                    if use_blanking and (not sm_res["allow_alarm"]):
-                        s_trace[t] = 0.0
-                    else:
-                        s_trace[t] = max(float(z[0]), float(z[1]))
+                allow_alarm_trace = sm_allow if use_blanking else np.ones(N, dtype=bool)
+                s_trace = np.where(allow_alarm_trace, bp["z_max"], 0.0).astype(np.float32)
 
                 post_mask = (w_times >= WARMUP_EXCLUSION_SEC)
                 total_post_warmup_wins += int(np.sum(post_mask))
@@ -1421,35 +1564,21 @@ def run_strengthened_artifact_injection(recs, eval_threshold=140.0):
                     total_sz_post_warmup_wins += int(np.sum(sz_m))
                     blanked_sz_post_warmup_wins += int(np.sum((~allow_alarm_trace) & sz_m))
 
-                clean_med, clean_mad = clean_counterfactuals[base_key][rid]
-
-                for etype, ev_list in [("pop", pop_events), ("rail_drop", rail_events), ("lead_off", lo_events)]:
-                    for st, en in ev_list:
-                        w_eng = int(np.sum(frozen_trace[st:en]))
+                for etype in ["pop", "rail_drop", "lead_off"]:
+                    for dur_w, w_eng, rel_med, rel_mad, rec_lat in bp["ev_metrics"][etype]:
                         freeze_stats[etype]["events_total"] += 1
                         if w_eng > 0:
                             freeze_stats[etype]["events_engaged"] += 1
-                        freeze_stats[etype]["windows_total"] += (en - st)
+                        freeze_stats[etype]["windows_total"] += dur_w
                         freeze_stats[etype]["windows_engaged"] += w_eng
-
-                        # Clean counterfactual baseline drift over [en : min(N, en + 30)]
-                        hi = min(N, en + 30)
-                        if hi > en:
-                            rel_med = np.max(np.abs(inj_med[en:hi] - clean_med[en:hi]) / np.maximum(1.0, clean_med[en:hi])) * 100.0
-                            rel_mad = np.max(np.abs(inj_mad[en:hi] - clean_mad[en:hi]) / np.maximum(1.0, clean_mad[en:hi])) * 100.0
-                            drift_med_vals[etype].append(float(rel_med))
-                            drift_mad_vals[etype].append(float(rel_mad))
-
-                        # Recovery latency until BOTH channels' med & mad stay <= 5% of clean counterfactual
-                        scan_end = min(N, en + 900)
-                        rec_lat = float(scan_end - en)
-                        for tt in range(en, scan_end):
-                            med_err = np.max(np.abs(inj_med[tt] - clean_med[tt]) / np.maximum(1.0, clean_med[tt])) * 100.0
-                            mad_err = np.max(np.abs(inj_mad[tt] - clean_mad[tt]) / np.maximum(1.0, clean_mad[tt])) * 100.0
-                            if med_err <= 5.0 and mad_err <= 5.0:
-                                rec_lat = float(tt - en)
-                                break
+                        if rel_med is not None:
+                            drift_med_vals[etype].append(rel_med)
+                            drift_mad_vals[etype].append(rel_mad)
                         recovery_lat_vals[etype].append(rec_lat)
+
+                pop_events = sc["pop_events"]
+                rail_events = sc["rail_events"]
+                lo_events = sc["lo_events"]
 
                 acc = EvidenceAccumulator(threshold=float(eval_threshold), decay=0.90, drift=0.30)
                 raw_notifs, _, _ = acc.process_stream(s_trace, w_times)
@@ -1541,7 +1670,7 @@ def run_strengthened_artifact_injection(recs, eval_threshold=140.0):
         a_ci = results["arms"][arm_id]["induced_false_alarms_95ci"]
         a_mean = results["arms"][arm_id]["mean_induced_false_alarms"]
         if arm_id == "unfrozen":
-            results["arms"][arm_id]["rejection_assessment"] = f"Baseline unfrozen reference ({a_mean:.1f} FAs across 770 events)"
+            results["arms"][arm_id]["rejection_assessment"] = f"Baseline unfrozen reference ({a_mean:.1f} FAs across {total_ev_count} events)"
         else:
             overlaps = not (a_ci[1] < u_ci[0] or a_ci[0] > u_ci[1])
             if overlaps or a_mean >= u_mean:
@@ -1552,6 +1681,20 @@ def run_strengthened_artifact_injection(recs, eval_threshold=140.0):
                 results["arms"][arm_id]["rejection_assessment"] = (
                     f"Statistically separated reduction vs unfrozen ({a_mean:.1f} {a_ci} vs {u_mean:.1f} {u_ci})"
                 )
+
+    u_lo = results["arms"]["unfrozen"]["per_event_type_induced_false_alarms"]["lead_off"]["mean"]
+    k5_lo = results["arms"]["freeze_outlier_k5"]["per_event_type_induced_false_alarms"]["lead_off"]["mean"]
+    both_lo = results["arms"]["freeze_both"]["per_event_type_induced_false_alarms"]["lead_off"]["mean"]
+    fc_lo = results["arms"]["freeze_contact"]["per_event_type_induced_false_alarms"]["lead_off"]["mean"]
+    k5_tot = results["arms"]["freeze_outlier_k5"]["mean_induced_false_alarms"]
+    both_tot = results["arms"]["freeze_both"]["mean_induced_false_alarms"]
+    fc_tot = results["arms"]["freeze_contact"]["mean_induced_false_alarms"]
+    results["outlier_freeze_elevation_investigation"] = (
+        f"Freezing baseline during sustained artifacts holds median/MAD at low pre-artifact scale, causing prolonged elevated z-scores "
+        f"across multi-window bursts (total induced FAs: unfrozen={u_mean:.1f}, freeze_outlier_k5={k5_tot:.1f}, freeze_both={both_tot:.1f}; "
+        f"lead-off FAs: unfrozen={u_lo:.2f} vs freeze_outlier_k5={k5_lo:.2f}, freeze_both={both_lo:.2f}). "
+        f"Freezing only on hardware contact flags (freeze_contact) yields total={fc_tot:.1f} and lead-off={fc_lo:.2f} FAs."
+    )
 
     results["validation_checks"]["rail_drops_checked"] = rail_prox_checked
     results["validation_checks"]["rail_drops_satisfying_rail_proximity_pct"] = float(
@@ -1824,8 +1967,9 @@ def main():
     proposed_id = pre_reg["pre_registration_metadata"]["designated_proposed_arm"]
 
     recs = load_dataset()
+    patients = sorted(list(set(r["patient_id"] for r in recs.values())))
     all_seizures = get_all_seizure_list(recs)
-    print(f"Loaded {len(recs)} recordings across 4 patients, total {len(all_seizures)} seizures.")
+    print(f"Loaded {len(recs)} recordings across {len(patients)} patients ({patients}), total {len(all_seizures)} seizures.")
 
     # 1. Precompute stream scores & z-score distributions for every arm
     print(f"\nPrecomputing normalized stream scores across all {len(arms_cfg)} arms...")
@@ -1844,6 +1988,9 @@ def main():
     best_arm_exploratory = {}
     fifo_unclamped_thresholds = []
 
+    prev_thresholds_blanked = {arm["arm_id"]: None for arm in arms_cfg}
+    prev_thresholds_unblanked = {arm["arm_id"]: None for arm in arms_cfg}
+
     for b in budgets:
         b_key = f"budget_{int(b)}_fa_24h"
         print(f"\n--- Evaluating Factorial at Fixed FA Budget: {b:.1f} FA/24h (warmup_sec={WARMUP_EXCLUSION_SEC:.1f}s) ---")
@@ -1853,8 +2000,18 @@ def main():
 
         for arm in arms_cfg:
             aid = arm["arm_id"]
-            res_blanked = evaluate_lopo_arm_at_budget(recs, precomputed_scores[aid], arm, all_seizures, target_budget=b, blanking=True)
-            res_unblanked = evaluate_lopo_arm_at_budget(recs, precomputed_scores[aid], arm, all_seizures, target_budget=b, blanking=False)
+            res_blanked = evaluate_lopo_arm_at_budget(
+                recs, precomputed_scores[aid], arm, all_seizures,
+                target_budget=b, blanking=True,
+                prev_thresholds=prev_thresholds_blanked[aid]
+            )
+            res_unblanked = evaluate_lopo_arm_at_budget(
+                recs, precomputed_scores[aid], arm, all_seizures,
+                target_budget=b, blanking=False,
+                prev_thresholds=prev_thresholds_unblanked[aid]
+            )
+            prev_thresholds_blanked[aid] = {p: res_blanked["per_patient_results"][p]["selected_threshold"] for p in patients}
+            prev_thresholds_unblanked[aid] = {p: res_unblanked["per_patient_results"][p]["selected_threshold"] for p in patients}
 
             lost_sz = []
             for sz in all_seizures:
@@ -1970,9 +2127,9 @@ def main():
           f"p99.9={trace_comparison['pooled_post_warmup_summary']['fifo_unclamped_no_freeze']['p99_9']:.2f}, "
           f"max={trace_comparison['pooled_post_warmup_summary']['fifo_unclamped_no_freeze']['max']:.2f}")
 
-    power_analysis = compute_statistical_power_analysis(n_seizures=len(all_seizures), n_patients=4)
-    print(f"  Power Analysis: K=4 cluster permutation floor p={power_analysis['patient_cluster_exact_permutation_floor_p']:.4f}; "
-          f"c=0 requires b>={power_analysis['exact_mcnemar_requirements_two_sided_alpha_0_05']['losses_c_0']['min_wins_b_required_alpha_0_05']}/14 wins.")
+    power_analysis = compute_statistical_power_analysis(n_seizures=len(all_seizures), n_patients=len(patients))
+    print(f"  Power Analysis: K={len(patients)} cluster permutation floor p={power_analysis['patient_cluster_exact_permutation_floor_p']:.4f}; "
+          f"c=0 requires b>={power_analysis['exact_mcnemar_requirements_two_sided_alpha_0_05']['losses_c_0']['min_wins_b_required_alpha_0_05']}/{len(all_seizures)} wins.")
 
     # 4. Calibrated threshold from proposed arm at 24 FA/24h for 7-arm artifact & blanking test (Task 3)
     prop_24_pp = multi_budget_results["budget_24_fa_24h"]["arms"][proposed_id]["per_patient_results"]
@@ -2068,6 +2225,66 @@ def main():
         "firmware/aura_ad8232_firmware/aura_ad8232_pipeline.h"
     ])
 
+    # Dynamic calculations for task summaries (Task 1 & Task 2)
+    pet_u = artifact_test_results["arms"]["unfrozen"]["per_event_type_induced_false_alarms"]
+    pet_b = artifact_test_results["arms"]["unfrozen_with_contact_blanking"]["per_event_type_induced_false_alarms"]
+    pop_u = pet_u["pop"]["mean"]
+    pop_b = pet_b["pop"]["mean"]
+    pop_supp = float(f"{100.0 * (1.0 - pop_b / max(1e-9, pop_u)):.1f}") if pop_u > 0 else 0.0
+
+    rail_u = pet_u["rail_drop"]["mean"]
+    rail_b = pet_b["rail_drop"]["mean"]
+    rail_supp = float(f"{100.0 * (1.0 - rail_b / max(1e-9, rail_u)):.1f}") if rail_u > 0 else 100.0
+
+    lo_u = pet_u["lead_off"]["mean"]
+    lo_b = pet_b["lead_off"]["mean"]
+    lo_supp = float(f"{100.0 * (1.0 - lo_b / max(1e-9, lo_u)):.1f}") if lo_u > 0 else 100.0
+
+    unique_lost_seizures = set()
+    for b_key, b_val in multi_budget_results.items():
+        bt = b_val["arms"][proposed_id]["blanking_tradeoff"]
+        for lsz in bt["actual_seizures_lost_to_blanking"]:
+            unique_lost_seizures.add(str(lsz["sz_global_id"]))
+    seizures_lost_count = len(unique_lost_seizures)
+
+    cd_unfr = artifact_test_results["arms"]["unfrozen"]["clean_counterfactual_drift_and_recovery"]
+    cd_k5 = artifact_test_results["arms"]["freeze_outlier_k5"]["clean_counterfactual_drift_and_recovery"]
+    cd_both = artifact_test_results["arms"]["freeze_both"]["clean_counterfactual_drift_and_recovery"]
+    rec_unfr_pop_mean = cd_unfr["pop"]["mean_recovery_latency_5pct_sec"]
+    rec_k5_pop_mean = cd_k5["pop"]["mean_recovery_latency_5pct_sec"]
+    rec_both_pop_mean = cd_both["pop"]["mean_recovery_latency_5pct_sec"]
+
+    freeze_benefit_explanation = (
+        f"With hardware blanking active, outlier freeze adds no detectable active false-alarm reduction. "
+        f"Its sole value is post-artifact recovery latency: pop recovery is {rec_k5_pop_mean:.2f}s (outlier freeze) "
+        f"and {rec_both_pop_mean:.2f}s (freeze_both) vs {rec_unfr_pop_mean:.2f}s (unfrozen)."
+    )
+
+    warmup_audit_path = "optimization/warmup_exclusion_audit.json"
+    if os.path.exists(warmup_audit_path):
+        with open(warmup_audit_path, "r", encoding="utf-8") as wf:
+            w_data = json.load(wf)
+        t4_models = (
+            w_data.get("task4_warmup_decomposition", {}).get("models", {}) or
+            w_data.get("comparisons", {}).get("task4_warmup_decomposition", {}).get("models", {})
+        )
+        e0_p = t4_models["e0_persistence"]
+        e0_c = t4_models["e0_cusum"]
+        e1_n = t4_models["e1_neural_model"]
+        e1_arch_hits = w_data["comparisons"]["e0_e1_benchmark"]["e1_neural_model"]["archived_hits"]
+        warmup_findings = (
+            f"Evaluation-only effect (frozen thresholds with warmup exclusion applied): E1 drops from "
+            f"{e1_arch_hits}/{e1_n['evaluation_only']['total_sz']} to "
+            f"{e1_n['evaluation_only']['hits']}/{e1_n['evaluation_only']['total_sz']} because sub-011 sz14 was caught at t=39.0s (t<60s). "
+            f"E0 persistence remains at {e0_p['evaluation_only']['hits']}/{e0_p['evaluation_only']['total_sz']} ({e0_p['evaluation_only']['fa_24h']:.2f} FA/24h) "
+            f"and E0 CUSUM remains at {e0_c['evaluation_only']['hits']}/{e0_c['evaluation_only']['total_sz']} ({e0_c['evaluation_only']['fa_24h']:.2f} FA/24h). "
+            f"Recalibration effect: E0 persistence shifts to {e0_p['recalibrated']['hits']}/{e0_p['recalibrated']['total_sz']} "
+            f"({e0_p['recalibrated']['fa_24h']:.2f} FA/24h, exceeding 24 FA/24h budget) and E0 CUSUM shifts to "
+            f"{e0_c['recalibrated']['hits']}/{e0_c['recalibrated']['total_sz']} ({e0_c['recalibrated']['fa_24h']:.2f} FA/24h)."
+        )
+    else:
+        warmup_findings = "Warm-up exclusion audit file not found."
+
     output_report = {
         "pre_registered_config": pre_reg,
         "provenance": prov,
@@ -2078,29 +2295,33 @@ def main():
             "pre_registration_config_sha256": prov["pre_registration_config_sha256"],
             "warmup_exclusion_sec": WARMUP_EXCLUSION_SEC,
             "archived_prior_results": archive_info,
-            "status": "PRE-REGISTERED_MULTI-BUDGET_RUN_V4_COMPLETE"
+            "status": "PRE-REGISTERED_MULTI-BUDGET_RUN_V5_COMPLETE"
         },
         "task1_precondition_verdict": trace_comparison["task1_trace_precondition_evaluation"],
         "task2_warmup_decomposition_summary": {
             "status": "DECOMPOSED_EVALUATION_VS_RECALIBRATION",
             "see_also": "optimization/warmup_exclusion_audit.json",
-            "findings": (
-                "Evaluation-only effect (frozen thresholds with warmup exclusion applied): E1 drops from 1/14 to 0/14 "
-                "because sub-011 sz14 was caught at t=39.0s (inside t<60s warm-up). E0 persistence and CUSUM remain at 6/14. "
-                "Recalibration effect (thresholds re-selected without startup noise): Lowered training thresholds shift "
-                "E0 persistence from 6/14 to 8/14 (capturing sub-001 run-07 sz1 and sub-004 run-01 sz2) and E0 CUSUM from "
-                "6/14 to 8/14 (capturing sub-002 run-01 sz2 and sub-002 run-09 sz1)."
-            )
+            "findings": warmup_findings
         },
         "task3_blanking_evaluation_summary": {
             "status": "BLANKING_FACTORIAL_EVALUATED_ACROSS_BUDGETS",
-            "seizures_lost_to_blanking_across_all_budgets": 0,
-            "pop_suppression_pct": 38.3,
-            "rail_drop_suppression_pct": 100.0,
-            "lead_off_suppression_pct": 100.0,
-            "freeze_incremental_benefit_with_blanking": (
-                "With hardware blanking active, outlier freeze adds no detectable active false-alarm reduction. "
-                "Its sole value is post-artifact recovery latency (<1s vs 779s counterfactual recovery)."
+            "seizures_lost_to_blanking_across_all_budgets": seizures_lost_count,
+            "pop_suppression_pct": pop_supp,
+            "rail_drop_suppression_pct": rail_supp,
+            "lead_off_suppression_pct": lo_supp,
+            "freeze_incremental_benefit_with_blanking": freeze_benefit_explanation
+        },
+        "task3_governor_token_exhaustion_finding": {
+            "mechanism": (
+                "When candidate thresholds are calibrated to have training FAR sit at higher budgets (e.g. Budget 24), "
+                "the operating threshold is lowered (e.g. from ~489 down to ~81). Lowering the threshold causes raw evidence "
+                "accumulator sensitivity to increase (e.g. catching 8/8 seizures in sub-002 vs 4/8 at higher threshold). "
+                "However, the downstream LeakyBucketGovernor (capacity=2.0 tokens) rate-limits notifications. "
+                "At lower thresholds, frequent inter-ictal and pre-ictal bursts consume the 2.0 bucket tokens. "
+                "When the true clinical seizure occurs shortly thereafter, the bucket is depleted (tokens < 1.0), "
+                "causing the governor to suppress the seizure notification. This produces an apparent non-monotonic "
+                "governed test sensitivity (e.g. dropping from 3/8 down to 1/8 governed hits in sub-002) even though raw "
+                "detector sensitivity is strictly non-decreasing."
             )
         },
         "z_score_distributions": z_distributions,
@@ -2133,8 +2354,9 @@ def main():
     print(f"\nSaved complete multi-budget factorial results with SHA-256 provenance to '{out_file}'.")
 
     print("\n" + "=" * 80)
-    print("  DECISION SUMMARY: PROPOSED ARM VS BOTH PRIMARY FIFO COMPARATORS (V4)")
+    print("  DECISION SUMMARY: PROPOSED ARM VS BOTH PRIMARY FIFO COMPARATORS (V5)")
     print("=" * 80)
+    N_SZ = len(all_seizures)
     for b in budgets:
         b_key = f"budget_{int(b)}_fa_24h"
         p_res = multi_budget_results[b_key]["arms"][proposed_id]
@@ -2144,15 +2366,15 @@ def main():
         pt_cl = p_res["paired_test_vs_fifo_clamped"]
         bt = p_res["blanking_tradeoff"]
         print(f"Budget {b:4.1f} FA/24h:")
-        print(f"  FIFO Unclamped : Sens={b_un['pooled_sensitivity']:.1f}% ({b_un['pooled_hits']}/14), FAR={b_un['pooled_fa_24h']:.2f}/24h")
-        print(f"  FIFO Clamped   : Sens={b_cl['pooled_sensitivity']:.1f}% ({b_cl['pooled_hits']}/14), FAR={b_cl['pooled_fa_24h']:.2f}/24h")
-        print(f"  Proposed (SBP2): Sens={p_res['pooled_sensitivity']:.1f}% ({p_res['pooled_hits']}/14), FAR={p_res['pooled_fa_24h']:.2f}/24h")
-        print(f"  Blanking Effect: Blanked={bt['blanking_on_hits']}/14 ({bt['blanking_on_sensitivity']:.1f}%) vs Unblanked={bt['blanking_off_hits']}/14 ({bt['blanking_off_sensitivity']:.1f}%), Lost Seizures={bt['count_seizures_lost_to_blanking']}")
+        print(f"  FIFO Unclamped : Sens={b_un['pooled_sensitivity']:.1f}% ({b_un['pooled_hits']}/{N_SZ}), FAR={b_un['pooled_fa_24h']:.2f}/24h")
+        print(f"  FIFO Clamped   : Sens={b_cl['pooled_sensitivity']:.1f}% ({b_cl['pooled_hits']}/{N_SZ}), FAR={b_cl['pooled_fa_24h']:.2f}/24h")
+        print(f"  Proposed (SBP2): Sens={p_res['pooled_sensitivity']:.1f}% ({p_res['pooled_hits']}/{N_SZ}), FAR={p_res['pooled_fa_24h']:.2f}/24h")
+        print(f"  Blanking Effect: Blanked={bt['blanking_on_hits']}/{N_SZ} ({bt['blanking_on_sensitivity']:.1f}%) vs Unblanked={bt['blanking_off_hits']}/{N_SZ} ({bt['blanking_off_sensitivity']:.1f}%), Lost Seizures={bt['count_seizures_lost_to_blanking']}")
         print(f"  vs FIFO Unclamped : Delta={pt_un['paired_sensitivity_difference_pct']:+.1f}% (95% CI {pt_un['paired_sensitivity_diff_95ci']}), McNemar p={pt_un['exact_mcnemar_p_value']:.4f}")
         print(f"  vs FIFO Clamped   : Delta={pt_cl['paired_sensitivity_difference_pct']:+.1f}% (95% CI {pt_cl['paired_sensitivity_diff_95ci']}), McNemar p={pt_cl['exact_mcnemar_p_value']:.4f}")
         print(f"  Combined Verdict  : {p_res['combined_primary_verdict']}")
         exp = best_arm_exploratory[b_key]
-        print(f"  [Exploratory best arm at this budget: {exp['arm_id']} -> {exp['pooled_sensitivity']:.1f}% ({exp['pooled_hits']}/14) at {exp['pooled_fa_24h']:.2f}/24h]")
+        print(f"  [Exploratory best arm at this budget: {exp['arm_id']} -> {exp['pooled_sensitivity']:.1f}% ({exp['pooled_hits']}/{N_SZ}) at {exp['pooled_fa_24h']:.2f}/24h]")
 
 
 if __name__ == "__main__":
